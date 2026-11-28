@@ -333,6 +333,7 @@ import type { RealtimeLegUpdate } from "@/lib/vedett-route/realtimeRefresh/extra
 import { recommendedExitText, selectStationGuidanceDisplay, stationExitGuidanceText, stationPreviewText } from "@/lib/vedett-route/stationInfrastructure/display";
 import SavedPlacesPanel from "@/components/vedett-utvonal/SavedPlacesPanel";
 import { savedPlaceToRouteLocation } from "@/lib/vedett-route/savedPlaces/adapt";
+import { isRailLikeTransitMode, transitModeLabelHu } from "@/lib/vedett-route/transitModeCategories";
 // SPRINT 8.5 — a MEGLÉVŐ 8.3 engine (csak export/signature szinten
 // használva itt): a React komponens SOHA nem implementál saját alert-
 // relevancia logikát, kizárólag a leg-shape konverziót (toDisruptionRelevanceLegs)
@@ -501,7 +502,8 @@ const TRANSIT_MODE_LABELS: Record<string, string> = {
 
 function transitModeLabel(mode?: string): string {
   if (!mode) return "";
-  return TRANSIT_MODE_LABELS[mode] ?? mode;
+  // MÁV–GYSEV kompatibilitás: a vasút-jellegű módok (LONG_DISTANCE stb.) magyar megnevezése; ismeretlen módra nem a nyers enum.
+  return TRANSIT_MODE_LABELS[mode] ?? transitModeLabelHu(mode);
 }
 
 // Vizuális megkülönböztetés a felhasználó kérése alapján: kék busz, sárga
@@ -519,6 +521,8 @@ const TRANSIT_MODE_BADGE: Record<string, { emoji: string; className: string }> =
 };
 
 function transitModeBadge(mode?: string): { emoji: string; className: string } {
+  // MÁV–GYSEV kompatibilitás: vasút-jellegű módok vonat-ikont kapnak (a vonatpótló busz mód szerint BUS/COACH marad busz).
+  if (mode && !TRANSIT_MODE_BADGE[mode] && isRailLikeTransitMode(mode)) return TRANSIT_MODE_BADGE.RAIL;
   return (mode && TRANSIT_MODE_BADGE[mode]) || { emoji: "🚏", className: "bg-gray-100 text-gray-700" };
 }
 

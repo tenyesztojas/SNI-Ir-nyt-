@@ -97,9 +97,17 @@ function transitVehicleNoun(transitMode: string | undefined): string | undefined
       return "villamos";
     case "SUBWAY":
       return "metró";
+    // MÁV–GYSEV kompatibilitás: minden vasút-jellegű MOTIS mód "vonat"; COACH "busz" (vonatpótló busz mód szerint BUS/COACH, nem vonat).
     case "RAIL":
     case "REGIONAL_RAIL":
+    case "REGIONAL_FAST_RAIL":
+    case "LONG_DISTANCE":
+    case "HIGHSPEED_RAIL":
+    case "NIGHT_RAIL":
+    case "SUBURBAN":
       return "vonat";
+    case "COACH":
+      return "busz";
     case "TROLLEYBUS":
       return "trolibusz";
     default:

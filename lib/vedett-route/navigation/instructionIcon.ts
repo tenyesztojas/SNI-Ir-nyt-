@@ -39,6 +39,7 @@
 
 import type { NavigationInstructionKind } from "./instructions.ts";
 import type { WalkManoeuvreKind } from "./walkManoeuvre.ts";
+import { isRailLikeTransitMode } from "../transitModeCategories.ts";
 
 export type NavigationIconType =
   | "walk-straight"
@@ -63,7 +64,8 @@ export type NavigationIconType =
 // stringet. "REGIONAL_RAIL" a specifikáció kérésére a RAIL vödörbe esik —
 // jelenleg egyetlen ismert MOTIS válaszban sem fordul elő, de HA valaha
 // előfordulna, a RAIL-lel egyenértékű, sosem kitalált jelentésű.
-const RAIL_LIKE_TRANSIT_MODES = new Set(["RAIL", "REGIONAL_RAIL"]);
+// MÁV–GYSEV kompatibilitás: a közös besorolásból (LONG_DISTANCE, HIGHSPEED_RAIL, NIGHT_RAIL, REGIONAL_FAST_RAIL, SUBURBAN is vasút-jellegű).
+const RAIL_LIKE_TRANSIT_MODES = { has: (mode: string) => isRailLikeTransitMode(mode) };
 
 /**
  * Pure helper: a MÁR MEGLÉVŐ JourneyLeg.transitMode nyers string mezőből
@@ -72,7 +74,7 @@ const RAIL_LIKE_TRANSIT_MODES = new Set(["RAIL", "REGIONAL_RAIL"]);
  * AIRPLANE, ODM, FLEX) -> "transit-generic", SOSEM kitalálva.
  */
 export function resolveTransitIconType(transitMode: string | null | undefined): NavigationIconType {
-  if (transitMode === "BUS") return "transit-bus";
+  if (transitMode === "BUS" || transitMode === "COACH") return "transit-bus";
   if (transitMode === "TRAM") return "transit-tram";
   if (transitMode === "SUBWAY") return "transit-subway";
   if (transitMode && RAIL_LIKE_TRANSIT_MODES.has(transitMode)) return "transit-rail";

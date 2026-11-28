@@ -59,8 +59,12 @@ describe("resolveInstructionIcon — TRANSIT (RIDE)", () => {
     assert.equal(resolveTransitIconType("REGIONAL_RAIL"), "transit-rail");
   });
 
-  test("unsupported/ambiguous modes (COACH/FERRY/AIRPLANE/trolley/unknown/missing) -> safe transit-generic fallback", () => {
-    assert.equal(resolveTransitIconType("COACH"), "transit-generic");
+  test("MÁV–GYSEV kompatibilitás: COACH busz-ikon; LONG_DISTANCE/HIGHSPEED/NIGHT/REGIONAL_FAST vasút-ikon", () => {
+    assert.equal(resolveTransitIconType("COACH"), "transit-bus");
+    for (const m of ["LONG_DISTANCE", "HIGHSPEED_RAIL", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "SUBURBAN"]) assert.equal(resolveTransitIconType(m), "transit-rail", m);
+  });
+
+  test("unsupported/ambiguous modes (FERRY/AIRPLANE/trolley/unknown/missing) -> safe transit-generic fallback", () => {
     assert.equal(resolveTransitIconType("FERRY"), "transit-generic");
     assert.equal(resolveTransitIconType("TROLLEYBUS"), "transit-generic");
     assert.equal(resolveTransitIconType(null), "transit-generic");

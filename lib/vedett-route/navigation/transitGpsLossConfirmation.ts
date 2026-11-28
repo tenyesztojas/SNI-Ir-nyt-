@@ -256,10 +256,16 @@ export function transitOnboardQuestionText(scope: TransitOnboardScope | null): T
       };
     case "RAIL":
     case "REGIONAL_RAIL":
+    case "REGIONAL_FAST_RAIL":
+    case "LONG_DISTANCE":
+    case "HIGHSPEED_RAIL":
+    case "NIGHT_RAIL":
+    case "SUBURBAN":
       return { primary: "Még mindig a vonaton vagy?", secondary: null };
     case "TRAM":
       return { primary: "Még mindig a villamoson vagy?", secondary: null };
     case "BUS":
+    case "COACH":
       return { primary: "Még mindig a buszon vagy?", secondary: null };
     case "TROLLEYBUS":
       return { primary: "Még mindig a trolibuszon vagy?", secondary: null };

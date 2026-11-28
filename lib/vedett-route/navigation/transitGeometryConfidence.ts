@@ -34,7 +34,8 @@ export type TransitGeometryConfidence = "USABLE" | "WEAK";
  * SZÁNDÉKOSAN nem tartalmaz: a sprint spec kizárólag akkor engedi a
  * BUS-viselkedés módosítását, ha elkerülhetetlen — itt nem az.
  */
-const RAIL_GUIDED_TRANSIT_MODES: ReadonlySet<string> = new Set(["RAIL", "REGIONAL_RAIL", "SUBWAY", "TRAM"]);
+// MÁV–GYSEV kompatibilitás: a vasút-jellegű módok (LONG_DISTANCE stb.) is vezetett pályához kötöttek.
+const RAIL_GUIDED_TRANSIT_MODES: ReadonlySet<string> = new Set(["RAIL", "REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "LONG_DISTANCE", "HIGHSPEED_RAIL", "NIGHT_RAIL", "SUBURBAN", "SUBWAY", "TRAM"]);
 
 /**
  * Minimális pontszám, ami alatt a leg SAJÁT geometriáját (legCoordinates,

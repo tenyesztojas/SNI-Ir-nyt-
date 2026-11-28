@@ -15,6 +15,7 @@
 
 import type { Journey, PersonalizationWeights, SensoryFactorKey, SensoryFactorResult, SensoryScore } from "./types.ts";
 import { weightForFactor } from "./personalization.ts";
+import { transitModeCategory } from "./transitModeCategories.ts";
 
 // Ez a "base" súly KIZÁRÓLAG a confidence (adatlefedettség) számításához
 // használt, a felhasználói preferenciától FÜGGETLEN fontosság-becslés —
@@ -38,7 +39,8 @@ function clamp100(v: number): number {
 function countModeSwitches(journey: Journey): number {
   const transitModes = journey.legs
     .filter((leg) => leg.mode === "TRANSIT")
-    .map((leg) => leg.transitMode ?? "TRANSIT");
+    // MÁV–GYSEV kompatibilitás: a módváltás a KATEGÓRIÁK közti váltás (pl. LONG_DISTANCE -> REGIONAL_RAIL vonat->vonat, BUS -> COACH busz->busz nem módváltás).
+    .map((leg) => (leg.transitMode ? transitModeCategory(leg.transitMode) : "TRANSIT"));
   let switches = 0;
   for (let i = 1; i < transitModes.length; i++) {
     if (transitModes[i] !== transitModes[i - 1]) switches++;
