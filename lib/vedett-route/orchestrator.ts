@@ -13,6 +13,18 @@
 // lásd motisTypes.ts és a hivatalos openapi.yaml.
 
 import { fetchMotisPlan } from "./motisClient.ts";
+import {
+  ADAPTIVE_WALK_REQUEST_BUDGET_MS,
+  ADAPTIVE_WALK_WARNING,
+  buildAdaptiveWalkMotisParams,
+  computeAdaptiveWalkInfo,
+  computeFallbackDeadlineMs,
+  computeFallbackTimeoutSeconds,
+  filterItinerariesByWalkLimit,
+  isAdaptiveWalkFallbackEnabled,
+  resolveAdaptiveWalkLimitSeconds,
+  shouldAttemptAdaptiveWalkFallback,
+} from "./adaptiveWalkFallback.ts";
 import { computeSensoryScore } from "./sensoryEngine.ts";
 import { deduplicateJourneys, computeJourneyFingerprint } from "./fingerprint.ts";
 import { rankJourneys } from "./ranking.ts";
@@ -547,11 +559,15 @@ export async function searchVedettRoutes(
   options: {
     communityLoadProvider?: CommunityLoadProvider;
     now?: Date;
+    // ADAPTÍV GYALOGLÁSI FALLBACK — tesztelhető óra (ms); alapértelmezés Date.now.
+    clockMs?: () => number;
     // BKK STATION INTELLIGENCE (2026-10-07) — opcionális, tájékoztató
     // állomás-guidance a TRANSIT lábakhoz. Provider nélkül a válasz BITRE a régi.
     stationInfrastructureProvider?: StationInfrastructureProvider;
   } = {}
 ): Promise<OrchestratedSearchResult | OrchestratorErrorResult> {
+  const clockMs = options.clockMs ?? Date.now;
+  const searchStartedAtMs = clockMs();
   const weights = normalizePersonalizationWeights(weightsInput);
   const fromPlace = `${request.from.lat},${request.from.lon}`;
   const toPlace = `${request.to.lat},${request.to.lon}`;
@@ -651,6 +667,7 @@ export async function searchVedettRoutes(
   // eszkaláció) — a `radius` paraméter KIZÁRÓLAG ebben az egyetlen hívásban
   // jelenik meg, a fenti két normál kérésben soha.
   let expandedAccessSearch = false;
+  const lastMileFallbackAttempted = shouldAttemptLastMileFallback(defaultResult, calmerResult, rawItineraries.length);
   if (shouldAttemptLastMileFallback(defaultResult, calmerResult, rawItineraries.length)) {
     // Csak diagnosztikai célra: melyik válaszból (alap vagy metrómentes)
     // származott az explicit 0 n_start_offsets/n_dest_offsets, ami a
@@ -699,6 +716,52 @@ export async function searchVedettRoutes(
     }
   }
 
+  // ADAPTÍV GYALOGLÁSI FALLBACK — lásd adaptiveWalkFallback.ts. Csak akkor, ha mindkét normál kérés SIKERESEN,
+  // érvényes (tömb-alakú) válasszal futott le, 0 útvonalat adtak, a last-mile (radius) fallback NEM indult (összesen
+  // legfeljebb EGY további keresés), és a teljes kérés időkeretéből van elég maradék. A kérés ugyanazokat a
+  // stepFree/Bubi/arriveBy paramétereket kapja, mint a normál (az akadálymentességi és szenzoros szűrés lent változatlanul
+  // lefut rajta); explicit felhasználói gyaloglási maximum NINCS a jelenlegi modellben, ezért nem tételezünk fel ilyet.
+  let adaptiveWalkAttempted = false;
+  const remainingBudgetMs = ADAPTIVE_WALK_REQUEST_BUDGET_MS - (clockMs() - searchStartedAtMs);
+  if (
+    shouldAttemptAdaptiveWalkFallback({
+      defaultResult,
+      calmerResult,
+      combinedItineraryCount: rawItineraries.length,
+      otherFallbackAttempted: lastMileFallbackAttempted,
+      remainingBudgetMs,
+      enabled: isAdaptiveWalkFallbackEnabled(),
+    })
+  ) {
+    adaptiveWalkAttempted = true;
+    const walkLimitSeconds = resolveAdaptiveWalkLimitSeconds() as number;
+    vedettRouteLog("routing_error", "info", { reason: "adaptive_walk_fallback_triggered", walkLimitSeconds, remainingBudgetMs });
+    const adaptiveResult = await fetchMotisPlan({
+      fromPlace,
+      toPlace,
+      time: request.departAt,
+      numItineraries: 6,
+      ...buildAdaptiveWalkMotisParams(walkLimitSeconds),
+      timeout: computeFallbackTimeoutSeconds(remainingBudgetMs),
+      totalDeadlineMs: computeFallbackDeadlineMs(remainingBudgetMs),
+      ...stepFreeMotisParams,
+      ...bubiMotisParams,
+      ...arriveByParams,
+    });
+    if (adaptiveResult.ok) {
+      const candidates: MotisItinerary[] = [...(adaptiveResult.data.itineraries ?? []), ...(adaptiveResult.data.direct ?? [])];
+      const withinLimit = filterItinerariesByWalkLimit(candidates, walkLimitSeconds);
+      if (withinLimit.length > 0) {
+        rawItineraries = withinLimit;
+        vedettRouteLog("routing_error", "info", { reason: "adaptive_walk_fallback_succeeded", kept: withinLimit.length, dropped: candidates.length - withinLimit.length });
+      } else {
+        vedettRouteLog("routing_error", "info", { reason: "adaptive_walk_fallback_empty", candidates: candidates.length });
+      }
+    } else {
+      vedettRouteLog("routing_error", "info", { reason: "adaptive_walk_fallback_failed" });
+    }
+  }
+
   if (rawItineraries.length === 0) {
     vedettRouteLog("routing_error", "info", { reason: "no_itineraries_returned" });
     return { ok: false, reason: "no_route_found", message: "Nem található útvonal a megadott helyek és időpont között." };
@@ -708,7 +771,11 @@ export async function searchVedettRoutes(
   // molBubiRequestActive context EBBŐL a keresésből (request.molBubiEnabled)
   // származik, SOHA nem a visszakapott legekből találgatva.
   const molBubiRequestActive = Boolean(request.molBubiEnabled);
-  let journeys = rawItineraries.map((it) => mapMotisItineraryToJourney(it, displayNames, molBubiRequestActive));
+  let journeys = rawItineraries.map((it) => {
+    const journey = mapMotisItineraryToJourney(it, displayNames, molBubiRequestActive);
+    const adaptiveWalk = adaptiveWalkAttempted ? computeAdaptiveWalkInfo(it) : undefined;
+    return adaptiveWalk ? { ...journey, adaptiveWalk } : journey;
+  });
 
   // ARRIVE-BY TERVEZÉS (2026-09-24, spec 4. pont: "csak olyan journey
   // elfogadható aminek arrivalTime <= requested arrive-by") — VÉDEKEZŐ,
@@ -828,7 +895,13 @@ export async function searchVedettRoutes(
     // de nem BIZONYÍTOTTAN nem-elérhető) útvonal egyaránt megjelenhet —
     // a PARTIALLY_UNKNOWN külön figyelmeztetést kap a UI-ban (spec 6. pont
     // felhasználói nyelve, lásd types.ts Journey.accessibilityStatus).
-    const eligible = withAccessibility.filter((journey) => isEligibleForStepFreeResults(journey.accessibilityStatus!));
+    // ADAPTÍV GYALOGLÁSI FALLBACK + kötelező lépcsőmentesség: a fallback-útvonalaknál az ismeretlen (PARTIALLY_UNKNOWN)
+    // állapot NEM elég — csak az igazolt (KNOWN_ACCESSIBLE) maradhat. A normál keresés meglévő szabálya változatlan.
+    const eligible = withAccessibility.filter((journey) =>
+      adaptiveWalkAttempted
+        ? journey.accessibilityStatus === "KNOWN_ACCESSIBLE"
+        : isEligibleForStepFreeResults(journey.accessibilityStatus!)
+    );
 
     // hasVehicleConflict (MOTIS és GTFS trips.txt egymásnak ellentmondó
     // jelzése, spec 9. pont) KIZÁRÓLAG szerver-oldali diagnosztikai
@@ -913,6 +986,14 @@ export async function searchVedettRoutes(
 
   const missingFactorsUnion = Array.from(new Set(withSensory.flatMap((j) => j.sensory?.missingFactors ?? [])));
 
+  // ADAPTÍV GYALOGLÁSI FALLBACK — a figyelmeztetés CSAK akkor jelenik meg, ha a VÉGSŐ (szűrt, rangsorolt) listában van olyan
+  // útvonal, amelynek első/utolsó gyaloglása a TÉNYLEGES útvonaladatok szerint hosszabb az alap korlátnál. Normál találatnál nincs.
+  const adaptiveSeconds = ranked.flatMap((r) => {
+    const w = r.journey.adaptiveWalk;
+    return w ? [w.approachWalkSeconds ?? 0, w.egressWalkSeconds ?? 0] : [];
+  });
+  const adaptiveWalkResult = adaptiveSeconds.length > 0 ? { maxMinutes: Math.ceil(Math.max(...adaptiveSeconds) / 60) } : null;
+
   return {
     ok: true,
     journeys: ranked,
@@ -923,6 +1004,13 @@ export async function searchVedettRoutes(
       motisImportedAt: process.env.VEDETT_MOTIS_DATA_IMPORTED_AT ?? null,
     },
     serviceAlerts,
+    ...(adaptiveWalkResult
+      ? {
+          adaptiveWalkSearch: true as const,
+          adaptiveWalkWarning: ADAPTIVE_WALK_WARNING,
+          adaptiveWalkMaxMinutes: adaptiveWalkResult.maxMinutes,
+        }
+      : {}),
     // MOTIS LAST-MILE OFFSET FALLBACK — CSAK akkor true/jelen, ha a fenti
     // rawItineraries ténylegesen a radius=1500 fallback keresésből
     // származik (lásd feljebb) — normál találatnál mindkét mező hiányzik

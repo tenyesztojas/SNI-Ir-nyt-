@@ -306,8 +306,11 @@ describe("searchVedettRoutes — MOTIS last-mile offset fallback, integrációs 
     const result = await searchVedettRoutes(baseRequest);
     assert.equal(result.ok, false);
     if (!result.ok) assert.equal(result.reason, "no_route_found");
-    assert.equal(calls.length, 2, "debugOutput hiányában NEM indulhat radius=1500 fallback");
-    assert.ok(calls.every((c) => !c.isRadius));
+    // Az ADAPTÍV GYALOGLÁSI FALLBACK (adaptiveWalkFallback.ts, külön mechanizmus) érvényes üres válasznál EGY további,
+    // maxPre/PostTransitTime-os keresést indít; a radius=1500 last-mile fallback továbbra sem indulhat debugOutput nélkül.
+    assert.equal(calls.length, 3, "2 normál + pontosan 1 adaptív gyaloglási fallback");
+    assert.equal(calls.filter((c) => c.url.includes("maxPreTransitTime=")).length, 1);
+    assert.ok(calls.every((c) => !c.isRadius), "debugOutput hiányában NEM indulhat radius=1500 fallback");
   });
 
   test("2) normál kérés 0 itineraryt ad + explicit n_dest_offsets=0 (mindkét ág sikeres) -> pontosan EGY radius=1500 retry indul", async () => {

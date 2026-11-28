@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Journey, JourneyLeg, OrchestratedSearchResult, PersonalizationWeights, RankedJourney, RankingLabel, ServiceAlert } from "@/lib/vedett-route/types";
 import type { AccessibilityResultStatus } from "@/lib/vedett-route/accessibility";
+import { ADAPTIVE_WALK_WARNING, formatAdaptiveWalkDetail } from "@/lib/vedett-route/adaptiveWalkFallback";
 import dynamic from "next/dynamic";
 import { useGeolocation } from "@/lib/hooks/useGeolocation";
 import { useRouteNavigation } from "@/lib/hooks/useRouteNavigation";
@@ -3181,6 +3182,15 @@ function RankedJourneyCard({
           </span>
         )}
       </div>
+
+      {/* ADAPTÍV GYALOGLÁSI FALLBACK — ÚTVONALANKÉNT: csak annál a kártyánál jelenik meg, amelynek saját első/utolsó
+          gyaloglása az alap korlátnál hosszabb; a percek ugyanennek az útvonalnak a tényleges szakaszidejéből jönnek. */}
+      {journey.adaptiveWalk && (
+        <p className="mt-2 rounded border border-sni-bluedark/30 bg-sni-bluedark/5 p-2 text-xs text-sni-bluedark" data-testid="adaptive-walk-warning">
+          {ADAPTIVE_WALK_WARNING}
+          {formatAdaptiveWalkDetail(journey.adaptiveWalk)}
+        </p>
+      )}
 
       <div className="mt-2 flex items-baseline justify-between">
         <p className="text-xl font-bold text-sni-text">{formatDurationMinutes(journey.totalDurationMinutes)}</p>

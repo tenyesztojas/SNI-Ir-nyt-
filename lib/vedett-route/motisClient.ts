@@ -82,6 +82,9 @@ function buildQuery(params: MotisPlanParams): URLSearchParams {
   // motisTypes.ts MotisPlanParams.radius kommentje); a normál/elsődleges
   // kérésben SOHA nincs jelen.
   if (params.radius !== undefined) q.set("radius", String(params.radius));
+  // ADAPTÍV GYALOGLÁSI FALLBACK — lásd motisTypes.ts; csak a fallback-kérésben van jelen.
+  if (params.maxPreTransitTime !== undefined) q.set("maxPreTransitTime", String(params.maxPreTransitTime));
+  if (params.maxPostTransitTime !== undefined) q.set("maxPostTransitTime", String(params.maxPostTransitTime));
   // AKADÁLYMENTES / LÉPCSŐMENTES MVP (2026-09-11, Task C2) — VPS runtime-
   // teszttel bizonyított paraméterek (lásd motisTypes.ts MotisPlanParams
   // kommentje) — KIZÁRÓLAG akkor jelennek meg, ha az orchestrator.ts
@@ -184,12 +187,21 @@ async function fetchWithSingleRetryOnNetworkError(
   headers: HeadersInit | undefined,
   timeoutMs: number,
   method: "GET" | "POST" = "GET",
-  body?: string
+  body?: string,
+  // ADAPTÍV GYALOGLÁSI FALLBACK — opcionális KEMÉNY teljes határidő (ms): az első kísérlet, a 250 ms várakozás és a retry
+  // együtt SEM léphetik túl. Nélküle (minden más hívó) a viselkedés változatlan.
+  totalDeadlineMs?: number
 ): Promise<FetchOutcome> {
-  const first = await performFetch(url, headers, timeoutMs, method, body);
+  const startedAt = Date.now();
+  const first = await performFetch(url, headers, totalDeadlineMs !== undefined ? Math.min(timeoutMs, totalDeadlineMs) : timeoutMs, method, body);
   if (!first.networkError) return first;
+  let retryTimeoutMs = timeoutMs;
+  if (totalDeadlineMs !== undefined) {
+    retryTimeoutMs = Math.min(timeoutMs, totalDeadlineMs - (Date.now() - startedAt) - 250);
+    if (retryTimeoutMs < 500) return first; // nincs elég keret: nincs retry
+  }
   await new Promise((resolve) => setTimeout(resolve, 250));
-  return performFetch(url, headers, timeoutMs, method, body);
+  return performFetch(url, headers, retryTimeoutMs, method, body);
 }
 
 export async function fetchMotisPlan(params: MotisPlanParams): Promise<MotisPlanResult> {
@@ -211,7 +223,7 @@ export async function fetchMotisPlan(params: MotisPlanParams): Promise<MotisPlan
 
   const outcome =
     target.mode === "route_service"
-      ? await fetchWithSingleRetryOnNetworkError(url, headers, timeoutMs)
+      ? await fetchWithSingleRetryOnNetworkError(url, headers, timeoutMs, "GET", undefined, params.totalDeadlineMs)
       : await performFetch(url, headers, timeoutMs);
 
   if (outcome.timeoutError) {
@@ -260,7 +272,21 @@ export async function fetchMotisPlan(params: MotisPlanParams): Promise<MotisPlan
     };
   }
 
+  // HTTP 200, de szerkezetileg érvénytelen /plan válasz: az `itineraries` hiányzik, null vagy nem tömb (a `direct`, ha
+  // jelen van, szintén tömb kell legyen). Kontrollált routing_error — a hívó (orchestrator) ilyenkor nem indít fallbacket.
+  if (!isValidPlanShape(outcome.json)) {
+    vedettRouteLog("malformed_response", "error", { mode: target.mode, status: outcome.status, reason: "invalid_plan_shape" });
+    return { ok: false, reason: "routing_error", status: outcome.status, message: "A routing motor hibás választ adott." };
+  }
   return { ok: true, data: outcome.json as MotisPlanResponse };
+}
+
+export function isValidPlanShape(json: unknown): boolean {
+  if (!json || typeof json !== "object" || Array.isArray(json)) return false;
+  const o = json as { itineraries?: unknown; direct?: unknown };
+  if (!Array.isArray(o.itineraries)) return false;
+  if (o.direct !== undefined && !Array.isArray(o.direct)) return false;
+  return true;
 }
 
 // SPRINT 9 (DIRECT TRIP REALTIME LOOKUP, 2026-09-23) — GET /api/v6/trip

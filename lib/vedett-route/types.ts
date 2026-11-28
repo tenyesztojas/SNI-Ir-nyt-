@@ -219,6 +219,8 @@ export interface Journey {
   fingerprint?: string; // Sprint 2: itinerary-dedup kulcs
   sensory?: SensoryScore; // Sprint 2: Sensory Engine V1 kimenet
   walkingDistanceMeters?: number; // csak akkor, ha MINDEN gyaloglási lábhoz volt valós MOTIS távolság-adat
+  // ADAPTÍV GYALOGLÁSI FALLBACK — csak akkor van jelen, ha az első/utolsó gyaloglás > az alap MOTIS-korlát (900 s). Tényleges leg-időtartamból.
+  adaptiveWalk?: { approachWalkSeconds?: number; egressWalkSeconds?: number };
   // AKADÁLYMENTES / LÉPCSŐMENTES MVP (2026-09-11, Task C2-től a NYERS MOTIS
   // itinerary legs-ekből számolva, lásd orchestrator.ts
   // classifyItineraryStepFreeAccessibility() hívása és accessibility.ts) —
@@ -372,4 +374,11 @@ export interface OrchestratedSearchResult {
   // hotfix specifikáció 7. pontja). A kliens ezt közvetlenül megjelenítheti,
   // nincs benne semmilyen belső azonosító vagy métert.
   accessWarning?: string;
+  // ADAPTÍV GYALOGLÁSI FALLBACK — true CSAK akkor, ha a normál keresés érvényes, de üres választ adott, és a
+  // visszaadott útvonalak az egyetlen, korlátozott gyaloglási fallbackból származnak ÉS legalább egyiknél az első/utolsó
+  // gyaloglás ténylegesen hosszabb az alap MOTIS-korlátnál. Normál találatnál hiányzik. Additív, visszafelé kompatibilis.
+  adaptiveWalkSearch?: boolean;
+  adaptiveWalkWarning?: string;
+  /** A rangsorolt útvonalak közül a leghosszabb tényleges megközelítő/céloldali gyaloglás, percben (útvonaladatból). */
+  adaptiveWalkMaxMinutes?: number;
 }

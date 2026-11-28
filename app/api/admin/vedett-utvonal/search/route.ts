@@ -17,6 +17,7 @@ import { geocodeAddress, isAmbiguousGeocodeResult, type GeocodeResult } from "@/
 import { searchVedettRoutes } from "@/lib/vedett-route/orchestrator";
 import { createServerCommunityLoadProvider } from "@/lib/vedett-route/communityReports/communityLoadBatch";
 import { buildRouteCacheKey, getCached, setCached } from "@/lib/vedett-route/routeCache";
+import { isAdaptiveWalkFallbackEnabled } from "@/lib/vedett-route/adaptiveWalkFallback";
 import type { OrchestratedSearchResult } from "@/lib/vedett-route/types";
 import type { OrchestratorErrorResult } from "@/lib/vedett-route/orchestrator";
 import { vedettRouteLog } from "@/lib/vedett-route/logger";
@@ -276,6 +277,7 @@ export async function POST(request: Request) {
     departAtMinute: departAt.slice(0, 16),
     weights: weights ?? null,
     timeMode,
+    adaptiveWalkFallback: isAdaptiveWalkFallbackEnabled() ? "on" : "off",
     stepFreeRequired: stepFree,
     // MOL BUBI PHASE 1 — Bubi preferencia is a cache-kulcs része (lásd
     // routeCache.ts), különben egy más Bubi-preferenciával cache-elt válasz

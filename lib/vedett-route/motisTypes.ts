@@ -204,6 +204,12 @@ export interface MotisPlanParams {
   // (elsődleges) MOTIS kérés SOHA nem állítja be ezt a mezőt, lásd
   // orchestrator.ts searchVedettRoutes() fejléc-kommentje.
   radius?: number; // méter
+  // ADAPTÍV GYALOGLÁSI FALLBACK — MOTIS v6 /plan első/utolsó mérföld gyaloglási idő korlát (másodperc, alapértelmezés 900).
+  // KIZÁRÓLAG az adaptiveWalkFallback.ts által vezérelt egyetlen fallback-kérésben kap értéket; a normál kérésben SOHA.
+  maxPreTransitTime?: number;
+  maxPostTransitTime?: number;
+  // KLIENS-OLDALI (a MOTIS-nak NEM küldött) kemény teljes határidő ms-ban az adaptív fallback-kéréshez: első kísérlet + retry-várakozás + retry.
+  totalDeadlineMs?: number;
   // AKADÁLYMENTES / LÉPCSŐMENTES MVP (2026-09-11, Task C2, spec 1/6. pont)
   // — VPS RUNTIME-TESZTTEL BIZONYÍTOTT MOTIS v2.11.2 paraméterek (NEM
   // találgatás — lásd a feature riport "MOTIS v2.11.2 runtime" szakasza):
