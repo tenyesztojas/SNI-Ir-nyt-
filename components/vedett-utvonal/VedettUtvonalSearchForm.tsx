@@ -4503,6 +4503,9 @@ export default function VedettUtvonalSearchForm({
   const [pendingStreetLevelResubmit, setPendingStreetLevelResubmit] = useState(false);
   // formRef — a street-level re-submit useEffect-ből hívja requestSubmit()-ot
   const formRef = useRef<HTMLFormElement>(null);
+  // Futó útvonalkeresés megszakítója: új keresés / elnavigálás megszakítja az előzőt (a szerver is leállítja a MOTIS-kéréseket).
+  const searchAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => { searchAbortRef.current?.abort(); }, []);
   const [weights, setWeights] = useState<PersonalizationWeights>(
     initialFavoritePreset?.weights ?? {
       transfers: 1,
@@ -5072,6 +5075,9 @@ export default function VedettUtvonalSearchForm({
       return;
     }
 
+    searchAbortRef.current?.abort();
+    const searchController = new AbortController();
+    searchAbortRef.current = searchController;
     setLoading(true);
     try {
       // B2/B3 — CURRENT_LOCATION esetén a szerver felé a STRUKTURÁLT
@@ -5126,12 +5132,23 @@ export default function VedettUtvonalSearchForm({
       };
       const analyticsAuthState = isAuthenticated ? "authenticated" : "anonymous";
       trackVedettRouteEvent("route_search", { authState: analyticsAuthState });
-      const res = await fetch("/api/admin/vedett-utvonal/search", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = (await res.json()) as SearchApiResponse;
+      let res: Response;
+      let data: SearchApiResponse;
+      try {
+        res = await fetch("/api/admin/vedett-utvonal/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: searchController.signal,
+        });
+        data = (await res.json()) as SearchApiResponse;
+      } catch (fetchError) {
+        // A saját megszakításunk (új keresés / elnavigálás) nem hiba: nem jelenítünk meg hibaüzenetet.
+        if (searchController.signal.aborted) return;
+        throw fetchError;
+      }
+      // Késői válasz egy már felülírt/megszakított keresésről nem írhat felül újabb állapotot.
+      if (searchController.signal.aborted) return;
       setResult(data);
       setLiveRerouteContext(data.ok ? buildLiveRerouteSearchContext(body) : null);
       trackVedettRouteEvent(data.ok ? "route_search_success" : "route_search_error", {
@@ -5200,7 +5217,7 @@ export default function VedettUtvonalSearchForm({
       setResult({ ok: false, reason: "routing_engine_unavailable", message: "Az útvonaltervezés átmenetileg nem érhető el." });
       trackVedettRouteEvent("route_search_error", { authState: isAuthenticated ? "authenticated" : "anonymous", result: "error" });
     } finally {
-      setLoading(false);
+      if (searchAbortRef.current === searchController) setLoading(false);
     }
   }
 

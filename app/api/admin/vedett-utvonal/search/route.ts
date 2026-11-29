@@ -310,6 +310,7 @@ export async function POST(request: Request) {
     // Közösségi terhelés a rangsoroláshoz (fail-open; kikapcsolható a
     // VEDETT_ROUTE_COMMUNITY_RANKING_ENABLED=false env-vel).
     {
+      signal: request.signal,
       ...(process.env.VEDETT_ROUTE_COMMUNITY_RANKING_ENABLED === "false" ? {} : { communityLoadProvider: createServerCommunityLoadProvider() }),
       // BKK STATION INTELLIGENCE (2026-10-07) — ugyanaz a flag kapcsolja,
       // mint a kliens oldali boarding/station guidance-t (alapból KI).
@@ -318,6 +319,11 @@ export async function POST(request: Request) {
         : {}),
     }
   );
+
+  // Megszakított kérés eredménye (félbehagyott keresés) SOHA nem kerülhet a cache-be.
+  if (request.signal.aborted) {
+    return NextResponse.json({ ok: false, reason: "routing_engine_unavailable", message: "A keresés megszakadt." }, { status: 499 });
+  }
 
   setCached(cacheKey, result);
 

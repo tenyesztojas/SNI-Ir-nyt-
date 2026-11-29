@@ -210,6 +210,9 @@ export interface MotisPlanParams {
   maxPostTransitTime?: number;
   // KLIENS-OLDALI (a MOTIS-nak NEM küldött) kemény teljes határidő ms-ban az adaptív fallback-kéréshez: első kísérlet + retry-várakozás + retry.
   totalDeadlineMs?: number;
+  // KLIENS-OLDALI (a MOTIS-nak NEM küldött) megszakító jel: a bejövő HTTP-kérés megszakadása (a felhasználó új keresést indított / elnavigált)
+  // leállítja a MOTIS-kérést és kizárja az újrapróbálkozást.
+  signal?: AbortSignal;
   // AKADÁLYMENTES / LÉPCSŐMENTES MVP (2026-09-11, Task C2, spec 1/6. pont)
   // — VPS RUNTIME-TESZTTEL BIZONYÍTOTT MOTIS v2.11.2 paraméterek (NEM
   // találgatás — lásd a feature riport "MOTIS v2.11.2 runtime" szakasza):

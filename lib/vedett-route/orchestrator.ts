@@ -14,6 +14,7 @@
 
 import { fetchMotisPlan } from "./motisClient.ts";
 import {
+  ADAPTIVE_WALK_MIN_REMAINING_MS,
   ADAPTIVE_WALK_REQUEST_BUDGET_MS,
   ADAPTIVE_WALK_WARNING,
   buildAdaptiveWalkMotisParams,
@@ -564,9 +565,14 @@ export async function searchVedettRoutes(
     // BKK STATION INTELLIGENCE (2026-10-07) — opcionális, tájékoztató
     // állomás-guidance a TRANSIT lábakhoz. Provider nélkül a válasz BITRE a régi.
     stationInfrastructureProvider?: StationInfrastructureProvider;
+    // KLIENS-MEGSZAKÍTÁS — a bejövő HTTP-kérés jele; leállítja a MOTIS-kéréseket és a további fázisokat.
+    signal?: AbortSignal;
   } = {}
 ): Promise<OrchestratedSearchResult | OrchestratorErrorResult> {
   const clockMs = options.clockMs ?? Date.now;
+  const signal = options.signal;
+  const abortedResult = (): OrchestratorErrorResult => ({ ok: false, reason: "routing_engine_unavailable", message: "A keresés megszakadt." });
+  if (signal?.aborted) return abortedResult();
   const searchStartedAtMs = clockMs();
   const weights = normalizePersonalizationWeights(weightsInput);
   const fromPlace = `${request.from.lat},${request.from.lon}`;
@@ -616,7 +622,7 @@ export async function searchVedettRoutes(
   };
 
   const [defaultResult, calmerResult, serviceAlerts, nearbyJourneys] = await Promise.all([
-    fetchMotisPlan({ fromPlace, toPlace, time: request.departAt, numItineraries: 6, ...stepFreeMotisParams, ...bubiMotisParams, ...arriveByParams }),
+    fetchMotisPlan({ fromPlace, toPlace, time: request.departAt, numItineraries: 6, ...stepFreeMotisParams, ...bubiMotisParams, ...arriveByParams, signal }),
     fetchMotisPlan({
       fromPlace,
       toPlace,
@@ -626,6 +632,7 @@ export async function searchVedettRoutes(
       ...stepFreeMotisParams,
       ...bubiMotisParams,
       ...arriveByParams,
+      signal,
     }),
     fetchServiceAlertsSafely(),
     // NEARBY TRANSIT ACCESS SPRINT (2026-09-18) — a normál MOTIS hívásokkal
@@ -651,6 +658,8 @@ export async function searchVedettRoutes(
       : request.stepFreeRequired ? Promise.resolve<Journey[]>([]) : fetchNearbyTransitAccessJourneys(request, displayNames),
   ]);
 
+  if (signal?.aborted) return abortedResult();
+
   if (!defaultResult.ok && !calmerResult.ok) {
     return { ok: false, reason: defaultResult.reason, message: defaultResult.message };
   }
@@ -667,8 +676,12 @@ export async function searchVedettRoutes(
   // eszkaláció) — a `radius` paraméter KIZÁRÓLAG ebben az egyetlen hívásban
   // jelenik meg, a fenti két normál kérésben soha.
   let expandedAccessSearch = false;
-  const lastMileFallbackAttempted = shouldAttemptLastMileFallback(defaultResult, calmerResult, rawItineraries.length);
-  if (shouldAttemptLastMileFallback(defaultResult, calmerResult, rawItineraries.length)) {
+  // IDŐKERET: a last-mile fallback is a kérés teljes keretéből gazdálkodik (ugyanaz a keret és kemény határidő, mint az adaptív fallbacknél),
+  // különben a két normál kérés + a fallback + retry túllépné a függvény maxDuration értékét.
+  const lastMileRemainingMs = ADAPTIVE_WALK_REQUEST_BUDGET_MS - (clockMs() - searchStartedAtMs);
+  const lastMileFallbackAttempted =
+    shouldAttemptLastMileFallback(defaultResult, calmerResult, rawItineraries.length) && lastMileRemainingMs >= ADAPTIVE_WALK_MIN_REMAINING_MS;
+  if (lastMileFallbackAttempted) {
     // Csak diagnosztikai célra: melyik válaszból (alap vagy metrómentes)
     // származott az explicit 0 n_start_offsets/n_dest_offsets, ami a
     // fallbacket ténylegesen kiváltotta (lásd shouldAttemptLastMileFallback()
@@ -683,6 +696,12 @@ export async function searchVedettRoutes(
       nStartOffsetsCalmer: calmerDebug?.n_start_offsets,
     });
 
+    // időkeret + kliens-megszakítás (lásd lastMileRemainingMs)
+    const lastMileBudgetParams = {
+      timeout: computeFallbackTimeoutSeconds(lastMileRemainingMs),
+      totalDeadlineMs: computeFallbackDeadlineMs(lastMileRemainingMs),
+      signal,
+    };
     const fallbackResult = await fetchMotisPlan({
       fromPlace,
       toPlace,
@@ -697,6 +716,7 @@ export async function searchVedettRoutes(
       ...stepFreeMotisParams,
       ...bubiMotisParams,
       ...arriveByParams,
+      ...lastMileBudgetParams,
     });
 
     if (fallbackResult.ok) {
@@ -742,6 +762,7 @@ export async function searchVedettRoutes(
       time: request.departAt,
       numItineraries: 6,
       ...buildAdaptiveWalkMotisParams(walkLimitSeconds),
+      signal,
       timeout: computeFallbackTimeoutSeconds(remainingBudgetMs),
       totalDeadlineMs: computeFallbackDeadlineMs(remainingBudgetMs),
       ...stepFreeMotisParams,
@@ -761,6 +782,8 @@ export async function searchVedettRoutes(
       vedettRouteLog("routing_error", "info", { reason: "adaptive_walk_fallback_failed" });
     }
   }
+
+  if (signal?.aborted) return abortedResult();
 
   if (rawItineraries.length === 0) {
     vedettRouteLog("routing_error", "info", { reason: "no_itineraries_returned" });
@@ -879,6 +902,7 @@ export async function searchVedettRoutes(
     // minimális, strukturális alak (lásd accessibility.ts) — a sidecar
     // válaszából épített index strukturálisan kompatibilis vele, nincs
     // szükség külön adapter/mapping rétegre.
+    if (signal?.aborted) return abortedResult();
     const index: AccessibilityIndexLike | null = await lookupAccessibilityIndexForItineraries(rawLegsByJourney);
     let anyVehicleConflict = false;
 

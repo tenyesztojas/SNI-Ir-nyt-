@@ -132,6 +132,7 @@ interface FetchOutcome {
   parseError?: boolean;
   networkError?: boolean;
   timeoutError?: boolean;
+  aborted?: boolean;
 }
 
 async function performFetch(
@@ -144,14 +145,18 @@ async function performFetch(
   // mert az továbbra is a 3-paraméteres alakban hívja ezt a függvényt).
   // A POST /api/route (fetchMotisWalkingRoute) hívja meg method/body-val.
   method: "GET" | "POST" = "GET",
-  body?: string
+  body?: string,
+  // Opcionális hívói megszakító jel (kliens-megszakítás); nélküle a viselkedés változatlan.
+  abortSignal?: AbortSignal
 ): Promise<FetchOutcome> {
+  if (abortSignal?.aborted) return { ok: false, aborted: true };
   try {
+    const timeoutSignal = AbortSignal.timeout(Math.min(timeoutMs, MAX_TIMEOUT_MS));
     const res = await fetch(url, {
       method,
       headers,
       body,
-      signal: AbortSignal.timeout(Math.min(timeoutMs, MAX_TIMEOUT_MS)),
+      signal: abortSignal ? AbortSignal.any([timeoutSignal, abortSignal]) : timeoutSignal,
       cache: "no-store",
     });
 
@@ -167,6 +172,7 @@ async function performFetch(
       return { ok: false, status: res.status, parseError: true };
     }
   } catch (err) {
+    if (abortSignal?.aborted) return { ok: false, aborted: true };
     const isTimeout = err instanceof Error && err.name === "TimeoutError";
     if (isTimeout) return { ok: false, timeoutError: true };
     return { ok: false, networkError: true };
@@ -190,18 +196,20 @@ async function fetchWithSingleRetryOnNetworkError(
   body?: string,
   // ADAPTÍV GYALOGLÁSI FALLBACK — opcionális KEMÉNY teljes határidő (ms): az első kísérlet, a 250 ms várakozás és a retry
   // együtt SEM léphetik túl. Nélküle (minden más hívó) a viselkedés változatlan.
-  totalDeadlineMs?: number
+  totalDeadlineMs?: number,
+  abortSignal?: AbortSignal
 ): Promise<FetchOutcome> {
   const startedAt = Date.now();
-  const first = await performFetch(url, headers, totalDeadlineMs !== undefined ? Math.min(timeoutMs, totalDeadlineMs) : timeoutMs, method, body);
-  if (!first.networkError) return first;
+  const first = await performFetch(url, headers, totalDeadlineMs !== undefined ? Math.min(timeoutMs, totalDeadlineMs) : timeoutMs, method, body, abortSignal);
+  if (!first.networkError || first.aborted || abortSignal?.aborted) return first;
   let retryTimeoutMs = timeoutMs;
   if (totalDeadlineMs !== undefined) {
     retryTimeoutMs = Math.min(timeoutMs, totalDeadlineMs - (Date.now() - startedAt) - 250);
     if (retryTimeoutMs < 500) return first; // nincs elég keret: nincs retry
   }
   await new Promise((resolve) => setTimeout(resolve, 250));
-  return performFetch(url, headers, retryTimeoutMs, method, body);
+  if (abortSignal?.aborted) return { ok: false, aborted: true };
+  return performFetch(url, headers, retryTimeoutMs, method, body, abortSignal);
 }
 
 export async function fetchMotisPlan(params: MotisPlanParams): Promise<MotisPlanResult> {
@@ -223,8 +231,14 @@ export async function fetchMotisPlan(params: MotisPlanParams): Promise<MotisPlan
 
   const outcome =
     target.mode === "route_service"
-      ? await fetchWithSingleRetryOnNetworkError(url, headers, timeoutMs, "GET", undefined, params.totalDeadlineMs)
-      : await performFetch(url, headers, timeoutMs);
+      ? await fetchWithSingleRetryOnNetworkError(url, headers, timeoutMs, "GET", undefined, params.totalDeadlineMs, params.signal)
+      : await performFetch(url, headers, timeoutMs, "GET", undefined, params.signal);
+
+  if (outcome.aborted) {
+    // Kliens-megszakítás: nem infrastruktúra-hiba, nem cache-elhető eredmény (a hívó az abort jelet maga is ellenőrzi).
+    vedettRouteLog("routing_engine_unavailable", "info", { mode: target.mode, reason: "client_aborted" });
+    return { ok: false, reason: "routing_engine_unavailable", message: "Az útvonaltervezés átmenetileg nem érhető el." };
+  }
 
   if (outcome.timeoutError) {
     vedettRouteLog("timeout", "error", { mode: target.mode });
