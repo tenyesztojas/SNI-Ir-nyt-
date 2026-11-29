@@ -19,4 +19,4 @@
 // motisIdNormalization.ts fejlece "Fazis 2" megjegyzese) -- a manifest
 // provider mezo viszont pusztan diagnosztikai string, sosem kerul MOTIS-
 // kompozit-ID ertelmezesre.
-export type TransitProviderId = "BKK" | "MAV_RAIL" | "MAV_BUS" | "VOLAN";
+export type TransitProviderId = "BKK" | "MAV_RAIL" | "MAV_BUS" | "VOLAN" | "GYSEV_RAIL";

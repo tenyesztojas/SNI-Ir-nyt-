@@ -69,6 +69,8 @@ const DATASET_PROVIDERS: Record<string, TransitProviderId> = {
   // ember-olvashato diagnosztikat ad a manifest.provider mezonek).
   mavgtfs: "MAV_RAIL",
   volangtfs: "VOLAN",
+  // GYSEV (negyedik dataset): csak manifest-diagnosztika; a sidecar dataset-agnosztikus (env-lista).
+  gysevgtfs: "GYSEV_RAIL",
 };
 
 function resolveProvider(dataset: string): TransitProviderId {

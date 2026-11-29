@@ -7,7 +7,9 @@
 
 import type { AccessibilityResultStatus, AccessibilityStatus } from "./accessibility.ts";
 
-export type TransitProviderId = "BKK" | "MAV_RAIL" | "MAV_BUS";
+// GYSEV_RAIL: csak ÁLLOMÁSKERESÉSI/megjelenítési címke (gysevgtfs sidecar dataset). NEM kerül a
+// motisIdNormalization / accessibility-lookup regiszterekbe: a GYSEV MOTIS-ID-k továbbra is UNKNOWN-ra esnek (biztonságos).
+export type TransitProviderId = "BKK" | "MAV_RAIL" | "MAV_BUS" | "GYSEV_RAIL";
 
 export interface ServiceAlert {
   id: string;

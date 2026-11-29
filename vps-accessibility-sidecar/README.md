@@ -58,7 +58,7 @@ jogosultságok szerint kell beállítania (ez NEM feltételezhető innen).
 |---|---|---|
 | `ACCESSIBILITY_SIDECAR_AUTH_TOKEN` | igen | Bearer token, amit a Caddy/Next.js oldal is ismer. **Külön** secret, mint a `ROUTE_SERVICE_AUTH_TOKEN` — sosem ugyanaz. |
 | `ACCESSIBILITY_SIDECAR_PORT` | nem (default 8082) | localhost-only bind port. |
-| `ACCESSIBILITY_SIDECAR_DATASETS` | nem (default "bkkgtfs") | vesszővel elválasztott dataset-lista. |
+| `ACCESSIBILITY_SIDECAR_DATASETS` | nem (default "bkkgtfs") | vesszővel elválasztott dataset-lista. Országos integrációhoz: `bkkgtfs,mavgtfs,volangtfs,gysevgtfs` (VPS-oldali, jóváhagyás után). |
 | `ACCESSIBILITY_DATA_ROOT` | nem (default `/srv/vedett-route/accessibility`) | csak teszteléshez érdemes felülírni. |
 
 A token generálásához: `openssl rand -hex 32`.

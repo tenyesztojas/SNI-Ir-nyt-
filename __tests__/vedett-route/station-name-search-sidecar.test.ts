@@ -45,10 +45,10 @@ const MARTONVASAR_SIDECAR_CANDIDATE: StationSearchSidecarCandidate = {
 };
 
 describe("resolveSidecarDatasetHints — MEGLÉVŐ szinonima-felismerésre épülő, HATÁROLT dataset routing", () => {
-  test("vasút-jellegű szinonima (vasútállomás/vonatállomás/pályaudvar/állomás) -> [mavgtfs]", () => {
+  test("vasút-jellegű szinonima (vasútállomás/vonatállomás/pályaudvar/állomás) -> [mavgtfs, gysevgtfs] (közös vasúti állomások)", () => {
     for (const word of ["vasútállomás", "vonatállomás", "pályaudvar", "állomás"]) {
       const hints = resolveSidecarDatasetHints(normalizeStationQuery(`Martonvásár ${word}`));
-      assert.deepEqual(hints, ["mavgtfs"], `váratlan hint "${word}"-re`);
+      assert.deepEqual([...hints].sort(), ["gysevgtfs", "mavgtfs"], `váratlan hint "${word}"-re`);
     }
   });
 
@@ -66,9 +66,9 @@ describe("resolveSidecarDatasetHints — MEGLÉVŐ szinonima-felismerésre épü
     }
   });
 
-  test("nincs felismert szinonima -> a HATÁROLT (nem korlátlan), jelenleg 3 ismert dataset mindegyike", () => {
+  test("nincs felismert szinonima -> a HATÁROLT (nem korlátlan), jelenleg 4 ismert dataset mindegyike", () => {
     const hints = resolveSidecarDatasetHints(normalizeStationQuery("Budapest-Kelenföld"));
-    assert.deepEqual([...hints].sort(), ["bkkgtfs", "mavgtfs", "volangtfs"]);
+    assert.deepEqual([...hints].sort(), ["bkkgtfs", "gysevgtfs", "mavgtfs", "volangtfs"]);
   });
 
   test("SOSEM hardkódol varos-/helynevet a routing-döntésben (a fixture-nevek Martonvásár/Népliget/Kossuth tér csak a teszt saját bemenete, nem a routing logika része)", () => {
@@ -76,7 +76,7 @@ describe("resolveSidecarDatasetHints — MEGLÉVŐ szinonima-felismerésre épü
     const a = resolveSidecarDatasetHints(normalizeStationQuery("Aárgyeleg vasútállomás"));
     const b = resolveSidecarDatasetHints(normalizeStationQuery("Zöttyvész vasútállomás"));
     assert.deepEqual(a, b);
-    assert.deepEqual(a, ["mavgtfs"]);
+    assert.deepEqual([...a].sort(), ["gysevgtfs", "mavgtfs"]);
   });
 });
 

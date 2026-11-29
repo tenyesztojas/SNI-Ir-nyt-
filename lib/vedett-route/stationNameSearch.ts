@@ -85,10 +85,11 @@ const NORMALIZED_STATION_SYNONYMS = new Set(
 // (metro/HEV/megallo/megallohely -- BKK jellegu) a "bkkgtfs"-re. NINCS
 // varos-/helynev semmilyen formaban ebben a tablaban.
 const STATION_SYNONYM_TO_SIDECAR_DATASET: Record<string, string[]> = {
-  [normalizeForPrefixMatch("vasútállomás")]: ["mavgtfs"],
-  [normalizeForPrefixMatch("vonatállomás")]: ["mavgtfs"],
-  [normalizeForPrefixMatch("pályaudvar")]: ["mavgtfs"],
-  [normalizeForPrefixMatch("állomás")]: ["mavgtfs"],
+  // Vasút-jellegű szó: MÁV ÉS GYSEV (közös fizikai állomások, pl. Sopron/Szombathely) — a dedupe egyesíti őket.
+  [normalizeForPrefixMatch("vasútállomás")]: ["mavgtfs", "gysevgtfs"],
+  [normalizeForPrefixMatch("vonatállomás")]: ["mavgtfs", "gysevgtfs"],
+  [normalizeForPrefixMatch("pályaudvar")]: ["mavgtfs", "gysevgtfs"],
+  [normalizeForPrefixMatch("állomás")]: ["mavgtfs", "gysevgtfs"],
   [normalizeForPrefixMatch("buszpályaudvar")]: ["volangtfs"],
   [normalizeForPrefixMatch("buszállomás")]: ["volangtfs"],
   [normalizeForPrefixMatch("megállóhely")]: ["bkkgtfs"],
@@ -103,7 +104,7 @@ const STATION_SYNONYM_TO_SIDECAR_DATASET: Record<string, string[]> = {
 // kereses ezt a HATAROLT (jelenleg haromelemu), NEM a jovoben
 // vegtelenul bovulo halmazt kerdezi le -- soha nem egy dinamikusan
 // novekvo/korlatlan fan-outot.
-const ALL_KNOWN_SIDECAR_DATASETS = ["bkkgtfs", "mavgtfs", "volangtfs"] as const;
+const ALL_KNOWN_SIDECAR_DATASETS = ["bkkgtfs", "mavgtfs", "volangtfs", "gysevgtfs"] as const;
 
 /**
  * A normalizeStationQuery() mar felismert szinonima-szavai alapjan
@@ -208,6 +209,8 @@ export interface GtfsStationCandidate {
   lat: number;
   lon: number;
   rank: StationMatchRank;
+  /** Ugyanazon fizikai állomás más szolgáltatónál (MÁV↔GYSEV) szereplő azonosítói — megőrizve, nem duplikálva. */
+  alternateProviderIds?: { provider: TransitProviderId; id: string }[];
 }
 
 export interface StationProviderConfig {
@@ -307,12 +310,40 @@ export function matchGtfsStopsByQuery(
 // vágányos állomás minden vágánya külön stop_id-vel, de azonos nevű):
 // a normalizált NÉV az egyedi kulcs, az első (legjobb rangú, mert a lista
 // már rendezett) példányt tartjuk meg.
+const SHARED_RAIL_PROVIDERS = new Set<TransitProviderId>(["MAV_RAIL", "GYSEV_RAIL"]);
+const SHARED_STATION_MAX_DISTANCE_M = 400;
+
+function distanceMeters(aLat: number, aLon: number, bLat: number, bLon: number): number {
+  const rad = Math.PI / 180;
+  const dLat = (bLat - aLat) * rad;
+  const dLon = (bLon - aLon) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+// A közös fizikai állomást (azonos normalizált név + <400 m, MÁV↔GYSEV) EGY találatként mutatjuk, de a másik
+// szolgáltató azonosítóját az `alternateProviderIds`-ben megőrizzük. Névegyezés egyedül NEM elég (távoli azonos nevű megállók).
 function dedupeStationCandidates(candidates: GtfsStationCandidate[]): GtfsStationCandidate[] {
   const seen = new Set<string>();
   const result: GtfsStationCandidate[] = [];
   for (const candidate of candidates) {
-    const key = `${candidate.provider}:${normalizeForPrefixMatch(candidate.label)}`;
+    const normalizedLabel = normalizeForPrefixMatch(candidate.label);
+    const key = `${candidate.provider}:${normalizedLabel}`;
     if (seen.has(key)) continue;
+    if (SHARED_RAIL_PROVIDERS.has(candidate.provider)) {
+      const twin = result.find(
+        (r) =>
+          r.provider !== candidate.provider &&
+          SHARED_RAIL_PROVIDERS.has(r.provider) &&
+          normalizeForPrefixMatch(r.label) === normalizedLabel &&
+          distanceMeters(r.lat, r.lon, candidate.lat, candidate.lon) <= SHARED_STATION_MAX_DISTANCE_M,
+      );
+      if (twin) {
+        seen.add(key);
+        twin.alternateProviderIds = [...(twin.alternateProviderIds ?? []), { provider: candidate.provider, id: candidate.id }];
+        continue;
+      }
+    }
     seen.add(key);
     result.push(candidate);
   }
@@ -372,6 +403,7 @@ async function defaultSidecarStationSearch(query: string, dataset: string): Prom
 function sidecarDatasetToStationConfig(dataset: string): { provider: TransitProviderId; type: "transit_station" | "transit_stop" } {
   if (dataset === "mavgtfs") return { provider: "MAV_RAIL", type: "transit_station" };
   if (dataset === "volangtfs") return { provider: "MAV_BUS", type: "transit_stop" };
+  if (dataset === "gysevgtfs") return { provider: "GYSEV_RAIL", type: "transit_station" };
   return { provider: "BKK", type: "transit_stop" };
 }
 
@@ -453,7 +485,10 @@ export async function findGtfsStationCandidates(
   collected.sort((a, b) => {
     const rankDiff = RANK_ORDER[a.rank] - RANK_ORDER[b.rank];
     if (rankDiff !== 0) return rankDiff;
-    return a.label.localeCompare(b.label, "hu");
+    const labelDiff = a.label.localeCompare(b.label, "hu");
+    if (labelDiff !== 0) return labelDiff;
+    // determinisztikus elsőbbség azonos névnél: MÁV a GYSEV előtt
+    return Number(a.provider === "GYSEV_RAIL") - Number(b.provider === "GYSEV_RAIL");
   });
 
   return dedupeStationCandidates(collected).slice(0, limit);
@@ -479,6 +514,7 @@ export interface UnifiedPlaceSearchResult extends AddressLikeResult {
   type: "address" | "transit_station" | "transit_stop";
   source: "mapbox" | "gtfs";
   provider?: TransitProviderId;
+  alternateProviderIds?: { provider: TransitProviderId; id: string }[];
 }
 
 /**
@@ -506,6 +542,7 @@ export function mergeAddressAndStationResults(
     type: candidate.type,
     source: "gtfs",
     provider: candidate.provider,
+    ...(candidate.alternateProviderIds ? { alternateProviderIds: candidate.alternateProviderIds } : {}),
   }));
   const addressUnified: UnifiedPlaceSearchResult[] = addressResults.map((result) => ({
     ...result,

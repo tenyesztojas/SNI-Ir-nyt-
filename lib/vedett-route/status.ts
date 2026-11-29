@@ -18,7 +18,7 @@ export interface ProviderStatusEntry {
 
 export interface VedettRouteStatus {
   featureFlag: { enabled: boolean; accessLevel: string };
-  providers: Record<TransitProviderId, ProviderStatusEntry>;
+  providers: Record<Exclude<TransitProviderId, "GYSEV_RAIL">, ProviderStatusEntry>;
   routingEngine: {
     provider: "MOTIS";
     // "route_service" = az éles, VPS-en futó HTTPS route service-en
