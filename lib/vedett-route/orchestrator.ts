@@ -897,11 +897,16 @@ export async function searchVedettRoutes(
     // felhasználói nyelve, lásd types.ts Journey.accessibilityStatus).
     // ADAPTÍV GYALOGLÁSI FALLBACK + kötelező lépcsőmentesség: a fallback-útvonalaknál az ismeretlen (PARTIALLY_UNKNOWN)
     // állapot NEM elég — csak az igazolt (KNOWN_ACCESSIBLE) maradhat. A normál keresés meglévő szabálya változatlan.
-    const eligible = withAccessibility.filter((journey) =>
+    const eligibleCandidates = withAccessibility.filter((journey) =>
       adaptiveWalkAttempted
         ? journey.accessibilityStatus === "KNOWN_ACCESSIBLE"
         : isEligibleForStepFreeResults(journey.accessibilityStatus!)
     );
+    // KÖTELEZŐ LÉPCSŐMENTESSÉG: ha van IGAZOLT (KNOWN_ACCESSIBLE) útvonal, a nem igazolt (PARTIALLY_UNKNOWN) útvonal NEM versenyezhet
+    // vele a rangsorban (különben egy gyorsabb, de nem igazolt út megelőzhetné). Nem igazolt útvonal csak akkor marad, ha igazolt
+    // nincs — ekkor a UI továbbra is a "nem igazolt" címkét mutatja, sosem igazoltként.
+    const verifiedCandidates = eligibleCandidates.filter((journey) => journey.accessibilityStatus === "KNOWN_ACCESSIBLE");
+    const eligible = verifiedCandidates.length > 0 ? verifiedCandidates : eligibleCandidates;
 
     // hasVehicleConflict (MOTIS és GTFS trips.txt egymásnak ellentmondó
     // jelzése, spec 9. pont) KIZÁRÓLAG szerver-oldali diagnosztikai

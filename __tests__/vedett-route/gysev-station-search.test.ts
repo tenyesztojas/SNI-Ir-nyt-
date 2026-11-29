@@ -67,3 +67,81 @@ test("a GYSEV sidecar-hiba nem állítja meg a MÁV találatokat", async () => {
   assert.equal(r.length, 1);
   assert.equal(r[0].provider, "MAV_RAIL");
 });
+
+// --- Deduplikáció: távoli, azonos nevű állomások nem tűnhetnek el ---------------------------------
+
+test("azonos szolgáltatón belül a távoli, azonos nevű megállók külön maradnak; az azonos azonosító/közeli duplikátum egyesül", async () => {
+  const r = await findGtfsStationCandidates("Templom tér", noLocal, 8, sidecarFor({
+    bkkgtfs: [
+      { stopId: "bkkgtfs_A", name: "Templom tér", lat: 47.50, lon: 19.00 },
+      { stopId: "bkkgtfs_B", name: "Templom tér", lat: 47.60, lon: 19.20 }, // ~17 km-re: másik megálló
+      { stopId: "bkkgtfs_A", name: "Templom tér", lat: 47.50, lon: 19.00 }, // ugyanaz az azonosító: duplikátum
+    ],
+  }));
+  assert.deepEqual(r.map((c) => c.id).sort(), ["bkkgtfs_A", "bkkgtfs_B"]);
+});
+
+test("MÁV↔GYSEV azonos név, de 300 m távolság: bizonytalan azonosság -> külön találatok, mindkét azonosító látszik", async () => {
+  const r = await findGtfsStationCandidates("Csorna", noLocal, 8, sidecarFor({
+    mavgtfs: [{ stopId: "mavgtfs_M", name: "Csorna", lat: 47.6100, lon: 17.2500 }],
+    gysevgtfs: [{ stopId: "gysevgtfs_G", name: "Csorna", lat: 47.6127, lon: 17.2500 }],
+  }));
+  assert.equal(r.length, 2);
+  assert.deepEqual(r.map((c) => c.provider).sort(), ["GYSEV_RAIL", "MAV_RAIL"]);
+  assert.ok(r.every((c) => !c.alternateProviderIds));
+});
+
+// --- A gysevgtfs hibája nem akadályozza a többi dataset keresését (VALÓDI sidecar-kliens, mockolt fetch) ---
+
+import { beforeEach, afterEach } from "node:test";
+const origFetch = globalThis.fetch;
+const origEnv = { ...process.env };
+beforeEach(() => {
+  process.env.ACCESSIBILITY_SIDECAR_URL = "https://sidecar.invalid/accessibility";
+  process.env.ACCESSIBILITY_SIDECAR_AUTH_TOKEN = "test-token";
+  process.env.ACCESSIBILITY_SIDECAR_TIMEOUT_MS = "150";
+});
+afterEach(() => { globalThis.fetch = origFetch; process.env = { ...origEnv }; });
+
+function okBody(dataset: string, stops: Row[]) {
+  return { status: "ok", dataset, stops };
+}
+type GysevMode = "http404" | "http500" | "timeout" | "network" | "badjson" | "unavailable" | "not_loaded";
+function mockFetch(gysev: GysevMode) {
+  const asked: string[] = [];
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    const { dataset } = JSON.parse(String(init?.body));
+    asked.push(dataset);
+    if (dataset === "gysevgtfs") {
+      switch (gysev) {
+        case "http404": return { ok: false, status: 404, json: async () => ({}) } as unknown as Response;
+        case "http500": return { ok: false, status: 500, json: async () => ({}) } as unknown as Response;
+        case "network": throw new TypeError("fetch failed");
+        case "badjson": return { ok: true, status: 200, json: async () => { throw new SyntaxError("x"); } } as unknown as Response;
+        case "unavailable": return { ok: true, status: 200, json: async () => ({ status: "unavailable", dataset }) } as unknown as Response;
+        case "not_loaded": return { ok: true, status: 200, json: async () => ({ status: "ok", dataset, stops: [] }) } as unknown as Response;
+        case "timeout":
+          return await new Promise<Response>((_res, rej) => init?.signal?.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError"))));
+      }
+    }
+    const rows: Record<string, Row[]> = {
+      mavgtfs: [{ stopId: "mavgtfs_V", name: "Vác", lat: 47.78, lon: 19.13 }],
+      bkkgtfs: [{ stopId: "bkkgtfs_V", name: "Vác körút", lat: 47.51, lon: 19.07 }],
+      volangtfs: [{ stopId: "volangtfs_V", name: "Vác autóbusz-állomás", lat: 47.779, lon: 19.131 }],
+    };
+    return { ok: true, status: 200, json: async () => okBody(dataset, rows[dataset] ?? []) } as unknown as Response;
+  }) as typeof fetch;
+  return asked;
+}
+
+for (const mode of ["http404", "http500", "timeout", "network", "badjson", "unavailable", "not_loaded"] as GysevMode[]) {
+  test(`gysevgtfs ${mode}: a MÁV/BKK/Volán találatok megmaradnak, nincs kivétel`, async () => {
+    const asked = mockFetch(mode);
+    const r = await findGtfsStationCandidates("Vác", noLocal);
+    assert.ok(asked.includes("gysevgtfs"), "a GYSEV datasetet is megkérdezte");
+    assert.equal(asked.length, 4);
+    const providers = r.map((c) => c.provider).sort();
+    assert.deepEqual(providers, ["BKK", "MAV_BUS", "MAV_RAIL"]);
+    assert.ok(r.every((c) => c.provider !== "GYSEV_RAIL"));
+  });
+}

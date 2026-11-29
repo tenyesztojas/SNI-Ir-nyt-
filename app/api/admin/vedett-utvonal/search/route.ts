@@ -26,6 +26,11 @@ import { getServerStationInfrastructureProvider } from "@/lib/vedett-route/stati
 import { resolveManualFieldOrStation } from "@/lib/vedett-route/stationNameSearch";
 import { getAccessibilityIndex } from "@/lib/vedett-route/providers/staticFileProvider";
 
+// TELJES KÉRÉS IDŐKERET: normál keresés (route-service timeout + 1 hálózati retry) + last-mile/adaptív fallback (<= 20 s a keresés
+// kezdetétől, lásd adaptiveWalkFallback.ts ADAPTIVE_WALK_REQUEST_BUDGET_MS) + akadálymentességi sidecar (<= 8 s). A függvény
+// platform-időkorlátját ehhez igazítjuk, hogy a fallback ne a Vercel alapértelmezett limitjén szakadjon meg.
+export const maxDuration = 30;
+
 export async function POST(request: Request) {
   const auth = await requireVedettRoutePublicRead(request, { label: "search", limit: 20, windowMs: 60_000 });
   if (!auth.ok) return auth.response;

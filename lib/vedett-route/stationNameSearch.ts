@@ -311,7 +311,12 @@ export function matchGtfsStopsByQuery(
 // a normalizált NÉV az egyedi kulcs, az első (legjobb rangú, mert a lista
 // már rendezett) példányt tartjuk meg.
 const SHARED_RAIL_PROVIDERS = new Set<TransitProviderId>(["MAV_RAIL", "GYSEV_RAIL"]);
-const SHARED_STATION_MAX_DISTANCE_M = 400;
+// Ugyanazon szolgáltatón belüli duplikátum (pl. helyi index + sidecar ugyanabból a feedből): csak azonos stop-azonosító,
+// vagy azonos normalizált név ÉS nagyon közeli koordináta (<= 60 m) számít ugyanannak. Távoli, azonos nevű megálló külön marad.
+const SAME_PROVIDER_DUPLICATE_MAX_DISTANCE_M = 60;
+// MÁV↔GYSEV közös fizikai állomás: azonos normalizált név ÉS <= 150 m. Ez NEM bizonyíték, csak heurisztika: bizonytalan
+// esetben (nagyobb távolság) a találatok külön maradnak, a szolgáltatói azonosítók mindig megmaradnak.
+const SHARED_STATION_MAX_DISTANCE_M = 150;
 
 function distanceMeters(aLat: number, aLon: number, bLat: number, bLon: number): number {
   const rad = Math.PI / 180;
@@ -321,15 +326,18 @@ function distanceMeters(aLat: number, aLon: number, bLat: number, bLon: number):
   return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-// A közös fizikai állomást (azonos normalizált név + <400 m, MÁV↔GYSEV) EGY találatként mutatjuk, de a másik
-// szolgáltató azonosítóját az `alternateProviderIds`-ben megőrizzük. Névegyezés egyedül NEM elég (távoli azonos nevű megállók).
 function dedupeStationCandidates(candidates: GtfsStationCandidate[]): GtfsStationCandidate[] {
-  const seen = new Set<string>();
   const result: GtfsStationCandidate[] = [];
   for (const candidate of candidates) {
     const normalizedLabel = normalizeForPrefixMatch(candidate.label);
-    const key = `${candidate.provider}:${normalizedLabel}`;
-    if (seen.has(key)) continue;
+    const sameProviderDuplicate = result.some(
+      (r) =>
+        r.provider === candidate.provider &&
+        (r.id === candidate.id ||
+          (normalizeForPrefixMatch(r.label) === normalizedLabel &&
+            distanceMeters(r.lat, r.lon, candidate.lat, candidate.lon) <= SAME_PROVIDER_DUPLICATE_MAX_DISTANCE_M)),
+    );
+    if (sameProviderDuplicate) continue;
     if (SHARED_RAIL_PROVIDERS.has(candidate.provider)) {
       const twin = result.find(
         (r) =>
@@ -339,12 +347,10 @@ function dedupeStationCandidates(candidates: GtfsStationCandidate[]): GtfsStatio
           distanceMeters(r.lat, r.lon, candidate.lat, candidate.lon) <= SHARED_STATION_MAX_DISTANCE_M,
       );
       if (twin) {
-        seen.add(key);
         twin.alternateProviderIds = [...(twin.alternateProviderIds ?? []), { provider: candidate.provider, id: candidate.id }];
         continue;
       }
     }
-    seen.add(key);
     result.push(candidate);
   }
   return result;
