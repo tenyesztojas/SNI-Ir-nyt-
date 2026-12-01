@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { rateLimiter } from "./lib/rate-limit/index";
 import { MAP_STYLE_URL } from "./lib/vedett-route/mapStyle";
+import { isPreviewDeployment, isPreviewBlockedPath, previewSupabaseProblem } from "./lib/preview-isolation";
 
 const supabaseUrl     = process.env.NEXT_PUBLIC_SUPABASE_URL  ?? "";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
@@ -152,6 +153,17 @@ const SECURITY_HEADERS: Record<string, string> = {
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const ip   = getClientIp(request);
+
+  // ── Preview izoláció (fail-closed; csak VERCEL_ENV=preview) ────────────────
+  if (isPreviewDeployment()) {
+    const problem = previewSupabaseProblem();
+    if (problem) {
+      return new NextResponse(JSON.stringify({ error: "preview-isolation", reason: problem }), { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
+    if (isPreviewBlockedPath(path)) {
+      return new NextResponse(JSON.stringify({ error: "preview-isolation", reason: "production-only-route" }), { status: 404, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
+  }
 
   // ── Rate limiting ──────────────────────────────────────────────────────────
   const rule = matchRule(path);

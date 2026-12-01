@@ -63,6 +63,7 @@
 import { MemoryRateLimiter } from './memory'
 import { UpstashRateLimiter } from './upstash'
 import type { RateLimiter } from './types'
+import { isPreviewDeployment } from '../preview-isolation'
 
 /**
  * Eldönti, hogy valódi, szigorú production környezetben futunk-e.
@@ -107,6 +108,13 @@ function hasUpstashCredentials(): boolean {
 }
 
 function createRateLimiter(): RateLimiter {
+  // Preview: fail-closed – az Upstash/Redis (KV) hitelesítő adatokat IGNORÁLJUK, mindig a példányon belüli memória-limiter fut,
+  // így a Preview semmilyen megosztott (éles) Redis-állapotba nem ír (VERCEL_ENV alapú; nincs új flag).
+  if (isPreviewDeployment()) {
+    console.warn('[RateLimit] Preview deployment: Upstash/Redis ignored, in-memory limiter (isolation).')
+    return new MemoryRateLimiter()
+  }
+
   if (isStrictProductionEnvironment()) {
     if (!hasUpstashCredentials()) {
       // Fail-closed: valódi production környezetben

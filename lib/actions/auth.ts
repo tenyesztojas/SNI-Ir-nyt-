@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { isPreviewDeployment, previewSiteUrl } from "@/lib/preview-isolation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { safeReturnPath, isVedettUtvonalReturnPath } from "@/lib/pwa/safeReturnPath";
@@ -59,7 +60,13 @@ export async function signUpAction(
   // next-tel. Normál webes regisztrációnál nincs emailRedirectTo (változatlan).
   const rawNext = String(formData.get("next") ?? "");
   const fromVedettUtvonal = isVedettUtvonalReturnPath(rawNext);
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://vedettsarok.hu";
+  // Preview-ban a megerősítő link NEM az éles domainre (NEXT_PUBLIC_SITE_URL / vedettsarok.hu) mutat, hanem a Preview saját hosztjára.
+  let siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://vedettsarok.hu";
+  if (isPreviewDeployment()) {
+    const pv = previewSiteUrl(headers().get("x-forwarded-host") ?? headers().get("host"));
+    if (!pv) return { error: "Preview-környezetben a regisztráció nem érhető el (izoláció)." };
+    siteUrl = pv;
+  }
   const { data, error } = await supabase.auth.signUp({
     email,
     password,

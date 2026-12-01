@@ -13,6 +13,7 @@ import PWASessionTracker from "@/components/PWASessionTracker";
 import SignOutDataCleanup from "@/components/SignOutDataCleanup";
 import AnalyticsConsent from "@/components/analytics/AnalyticsConsent";
 import { AccessibilityProvider } from "@/components/accessibility/AccessibilityProvider";
+import { isPreviewDeployment } from "@/lib/preview-isolation";
 
 export const metadata: Metadata = {
   title: "VédettSarok \u2013 Autizmus- és ADHD-barát helyek iránytűje",
@@ -114,7 +115,7 @@ export default function RootLayout({
         {/* Google Analytics – CSAK explicit hozzájárulás után töltődik be (Basic consent).
             A gtag.js betöltése/config a kliensoldali AnalyticsConsent komponensben történik;
             page_location: origin+pathname, page_referrer: üres (lásd lib/analytics/consent.ts). */}
-        <AnalyticsConsent measurementId="G-T748C867DW" nonce={nonce} />
+        {!isPreviewDeployment() && <AnalyticsConsent measurementId="G-T748C867DW" nonce={nonce} />}
       </body>
     </html>
   );

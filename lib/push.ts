@@ -1,5 +1,6 @@
 import webpush from "web-push";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isPreviewDeployment } from "@/lib/preview-isolation";
 
 let vapidInitialized = false;
 
@@ -13,6 +14,7 @@ function initVapid() {
 }
 
 export async function sendAdminPush(title: string, body: string, url = "/admin") {
+  if (isPreviewDeployment()) return; // Preview: push soha nem megy ki
   try {
     initVapid();
     if (!vapidInitialized) return;

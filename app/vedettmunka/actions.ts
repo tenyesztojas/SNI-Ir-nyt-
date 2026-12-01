@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Resend } from "resend";
+import { getResend } from "@/lib/resend";
 import { sendAdminPush } from "@/lib/push";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const resend = getResend();
 
 // ─── Munkáltatói regisztráció ───────────────────────────────────
 

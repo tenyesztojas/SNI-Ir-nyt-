@@ -1,3 +1,4 @@
+import { assertSupabaseEnvSafe } from "@/lib/preview-isolation";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
@@ -7,6 +8,7 @@ const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 // Szerver oldali (Server Component / Server Action / Route Handler) kliens.
 // Cookie-alapú session-t kezel az @supabase/ssr segítségével.
 export function createClient() {
+  assertSupabaseEnvSafe();
   const cookieStore = cookies();
 
   return createServerClient(supabaseUrl, supabaseAnonKey, {

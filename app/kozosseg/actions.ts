@@ -7,6 +7,7 @@ import { findCityCoordinates, BUDAPEST_DISTRICT_COORDINATES } from "@/lib/commun
 import type { CommunityRole, MessagePrivacy } from "@/lib/community/types";
 import { getReportSeverity, calcRetentionUntil } from "@/lib/community/types";
 import { sendAdminPush } from "@/lib/push";
+import { isPreviewDeployment } from "@/lib/preview-isolation";
 
 // ── Nominatim geocoding (szerver oldalon, API kulcs nélkül) ──
 async function geocodeWithNominatim(
@@ -65,6 +66,7 @@ async function getApproximateCoords(
 
 // ── Push értesítés küldése egy usernek ──────────────────────
 async function sendPushToUser(userId: string, title: string, body: string, url: string) {
+  if (isPreviewDeployment()) return; // Preview: push soha nem megy ki
   try {
     const admin = createAdminClient();
     const { data: subs } = await admin

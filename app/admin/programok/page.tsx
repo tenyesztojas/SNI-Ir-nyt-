@@ -1,9 +1,11 @@
+import { assertSupabaseEnvSafe } from "@/lib/preview-isolation";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdmin } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 
 function supabaseAdmin() {
+  assertSupabaseEnvSafe();
   return createAdmin(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!
