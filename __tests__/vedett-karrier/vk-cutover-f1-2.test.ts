@@ -1,0 +1,59 @@
+/**
+ * Védett Karrier – F1.2 cutover migráció invariánsai (statikus ellenőrzés)
+ * DB-szintű bizonyítás: supabase/tests/vedett-karrier/run_vk_cutover_test.sh
+ * Futtatás: node --test --experimental-strip-types __tests__/vedett-karrier/vk-cutover-f1-2.test.ts
+ */
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync, existsSync } from 'node:fs'
+
+const MIG = readFileSync('supabase/migrations/20261211000200_vedett_karrier_vk_employers_cutover.sql', 'utf8')
+const CODE = MIG.replace(/--.*$/gm, '')
+
+describe('F1.2 cutover – adatbiztonság', () => {
+  it('nem töröl adatot, táblát vagy oszlopot', () => {
+    assert.doesNotMatch(CODE, /DELETE\s+FROM|TRUNCATE|DROP\s+TABLE|DROP\s+COLUMN/i)
+  })
+  it('nem másol a régi employers táblából', () => {
+    assert.doesNotMatch(CODE, /INSERT\s+INTO\s+public\.vk_employers|FROM\s+public\.employers\b/i)
+  })
+  it('archivál és menti az előző állapotot', () => {
+    assert.match(CODE, /legacy_archived_from_status = status/)
+    assert.match(CODE, /status\s+= 'archived'/)
+    assert.match(CODE, /status\s+= 'closed'/)
+    assert.match(CODE, /legacy_archived_from_is_active = is_active/)
+  })
+  it('a régi FK ON DELETE SET NULL lesz (nincs kaszkádtörlés)', () => {
+    assert.match(CODE, /REFERENCES public\.employers\(id\) ON DELETE SET NULL/)
+  })
+})
+
+describe('F1.2 cutover – jogosultság', () => {
+  it('mind a 9 régi employers-alapú VK-policyt eltávolítja', () => {
+    const drops = CODE.match(/DROP POLICY IF EXISTS "(vk_employer_workplaces: employer_|vk_job_roles: employer_|job_role_env_values: employer_|vk_opp_employer_own_)[^"]*"/g) ?? []
+    assert.equal(drops.length, 9)
+  })
+  it('a publikus olvasás vk_employers-tulajdont és jóváhagyást követel', () => {
+    const pub = CODE.match(/CREATE POLICY "[^"]*public[^"]*"[\s\S]*?;/g) ?? []
+    assert.equal(pub.length, 3)
+    for (const p of pub) assert.match(p, /vk_employer_id IS NOT NULL[\s\S]*vk_employer_is_public/)
+    assert.doesNotMatch(CODE, /vk_employer_id IS NULL OR/)
+  })
+  it('van utóellenőrzés és visszaállító szkript', () => {
+    assert.match(CODE, /cutover: a legacy employers-based VK policy still exists/)
+    assert.match(CODE, /cutover: active legacy-bound rows remain/)
+    assert.ok(existsSync('supabase/deferred_migrations/ROLLBACK_20261211000200_vedett_karrier_vk_employers_cutover.sql'))
+  })
+})
+
+describe('Migrációs verziók', () => {
+  it('az új VK-migrációk 14 jegyű, egyedi verziót kapnak, a meglévők után', () => {
+    const files = readdirSync('supabase/migrations').filter(f => f.endsWith('.sql'))
+    const mine = files.filter(f => /^2026121[01]\d{6}_/.test(f))
+    assert.equal(mine.length, 4)
+    const versions = files.map(f => f.split('_')[0])
+    for (const f of mine) assert.equal(versions.filter(v => v === f.split('_')[0]).length, 1, f)
+    const older = files.filter(f => !mine.includes(f)).map(f => f.split('_')[0].padEnd(14, '0'))
+    for (const f of mine) for (const o of older) assert.ok(f.split('_')[0] > o, `${f} <= ${o}`)
+  })
+})

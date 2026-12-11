@@ -78,8 +78,7 @@ INSERT INTO auth.users(id, email) VALUES
   ('d0000000-0000-4000-8000-000000000004', 'suspended@example.test'),
   ('e0000000-0000-4000-8000-000000000005', 'other-approved@example.test'),
   ('f0000000-0000-4000-8000-000000000006', 'plain-user@example.test'),
-  ('aa000000-0000-4000-8000-0000000000aa', 'admin@example.test'),
-  ('11000000-0000-4000-8000-000000000011', 'legacy@example.test');
+  ('aa000000-0000-4000-8000-0000000000aa', 'admin@example.test');
 INSERT INTO public.profiles(id, role) VALUES
   ('a0000000-0000-4000-8000-000000000001', 'user'),
   ('b0000000-0000-4000-8000-000000000002', 'user'),
@@ -87,17 +86,10 @@ INSERT INTO public.profiles(id, role) VALUES
   ('d0000000-0000-4000-8000-000000000004', 'user'),
   ('e0000000-0000-4000-8000-000000000005', 'user'),
   ('f0000000-0000-4000-8000-000000000006', 'user'),
-  ('aa000000-0000-4000-8000-0000000000aa', 'admin'),
-  ('11000000-0000-4000-8000-000000000011', 'user');
+  ('aa000000-0000-4000-8000-0000000000aa', 'admin');
 
--- Régi (legacy) munkáltató + egy régi VK-munkakör: az éles állapot modellje
--- (1 vk_job_roles sor employer_id-vel). Csak a láthatóság változatlanságát ellenőrizzük.
-INSERT INTO public.employers(id, user_id, company_name, address, contact_name, contact_email, status)
-VALUES ('12000000-0000-4000-8000-000000000012', '11000000-0000-4000-8000-000000000011',
-        'Legacy Teszt Kft.', 'Teszt utca 1.', 'Legacy', 'legacy@example.test', 'approved');
-INSERT INTO public.vk_job_roles(id, employer_id, title_hu, status)
-VALUES ('13000000-0000-4000-8000-000000000013', '12000000-0000-4000-8000-000000000012',
-        'Régi munkakör', 'active');
+-- A régi (legacy) munkáltató (11…/12…) és a régi VK-munkakör (13…) a cutover ELŐTT jön létre
+-- (vedett_karrier_legacy_seed.sql), ahogy élesben; itt már az archivált állapotot ellenőrizzük.
 
 -- Egy munkavállalói kompatibilitási eredmény (a sima felhasználóé).
 INSERT INTO public.vk_compatibility_results(user_id, career_profile_id, career_profile_version_hash,
@@ -199,7 +191,7 @@ SELECT t.expect_ok($$INSERT INTO public.vk_job_roles(id, vk_employer_id, workpla
 SELECT t.expect_ok($$INSERT INTO public.job_role_env_values(job_role_id, sub_dimension_code, ordinal_value, employer_note) SELECT '22000000-0000-4000-8000-000000000022', code, 3, 'belső megjegyzés' FROM public.vkmm_sub_dimensions ORDER BY code LIMIT 1$$, 'approved: munkakörnyezeti érték mentése');
 SELECT t.expect_affected($$UPDATE public.vk_job_roles SET status = 'active', published_at = now() WHERE id = '22000000-0000-4000-8000-000000000022'$$, 1, 'approved: munkakör aktiválása');
 SELECT t.expect_ok($$INSERT INTO public.vk_opportunities(id, vk_employer_id, job_role_id, description_hu, application_method, application_url, status) SELECT '23000000-0000-4000-8000-000000000023', id, '22000000-0000-4000-8000-000000000022', 'Leírás', 'EXTERNAL_URL', 'https://example.test/jelentkezes', 'active' FROM public.vk_employers$$, 'approved: lehetőség létrehozása');
-SELECT t.expect_error($$INSERT INTO public.vk_job_roles(vk_employer_id, employer_id, title_hu) SELECT id, '12000000-0000-4000-8000-000000000012', 'Vegyes' FROM public.vk_employers$$, 'row-level security', 'approved: régi employer_id beállítása új sorban tiltott');
+SELECT t.expect_error($$INSERT INTO public.vk_job_roles(vk_employer_id, employer_id, title_hu) SELECT id, '12000000-0000-4000-8000-000000000012', 'Vegyes' FROM public.vk_employers$$, 'row-level security|legacy employer binding is closed', 'approved: régi employer_id beállítása új sorban tiltott');
 SELECT t.expect_error($$UPDATE public.vk_employers SET status = 'suspended'$$, 'permission denied', 'approved: saját státusz módosítása tiltott');
 SELECT t.expect_affected($$UPDATE public.vk_employers SET organization_name = 'Átnevezett Kft'$$, 0, 'approved: cégadat módosítása új bírálat nélkül nem megy (0 sor)');
 SELECT t.expect_rows($$SELECT * FROM public.vk_compatibility_results$$, 0, 'munkáltató: munkavállalói kompatibilitási eredmény nem látható');
@@ -231,7 +223,7 @@ SELECT set_config('request.jwt.claim.sub', '', false);
 SELECT t.expect_rows($$SELECT * FROM public.vk_job_roles WHERE id = '22000000-0000-4000-8000-000000000022'$$, 1, 'anon: jóváhagyott munkáltató aktív munkaköre látható');
 SELECT t.expect_rows($$SELECT * FROM public.vk_opportunities WHERE id = '23000000-0000-4000-8000-000000000023'$$, 1, 'anon: jóváhagyott munkáltató aktív lehetősége látható');
 SELECT t.expect_rows($$SELECT * FROM public.vk_public_job_role_env_values WHERE job_role_id = '22000000-0000-4000-8000-000000000022'$$, 1, 'anon: publikus nézet látja az értéket');
-SELECT t.expect_rows($$SELECT * FROM public.vk_job_roles WHERE id = '13000000-0000-4000-8000-000000000013'$$, 1, 'anon: a régi (vk_employer_id nélküli) aktív munkakör láthatósága változatlan');
+SELECT t.expect_rows($$SELECT * FROM public.vk_job_roles WHERE id = '13000000-0000-4000-8000-000000000013'$$, 0, 'F1.2 anon: az archivált régi munkakör nem publikus');
 RESET ROLE;
 
 SET ROLE authenticated;
@@ -308,8 +300,11 @@ RESET ROLE;
 -- ─────────────────────────────────────────────────────────────────────────────
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '11000000-0000-4000-8000-000000000011', false);
-SELECT t.expect_error($$UPDATE public.vk_job_roles SET vk_employer_id = (SELECT id FROM t.ids WHERE owner_user_id = 'b0000000-0000-4000-8000-000000000002') WHERE id = '13000000-0000-4000-8000-000000000013'$$, 'does not belong to the caller', 'régi munkáltató: saját sorát nem kötheti idegen vk_employerhez');
-SELECT t.expect_error($$INSERT INTO public.vk_job_roles(employer_id, vk_employer_id, title_hu) VALUES ('12000000-0000-4000-8000-000000000012', (SELECT id FROM t.ids WHERE owner_user_id = 'b0000000-0000-4000-8000-000000000002'), 'x')$$, 'does not belong to the caller', 'régi munkáltató: új sor idegen vk_employerrel tiltott');
+SELECT t.expect_rows($$SELECT * FROM public.vk_job_roles WHERE id = '13000000-0000-4000-8000-000000000013'$$, 0, 'F1.2 régi munkáltató: a régi policyk megszűntek, az archivált sort sem látja');
+SELECT t.expect_affected($$UPDATE public.vk_job_roles SET vk_employer_id = (SELECT id FROM t.ids WHERE owner_user_id = 'b0000000-0000-4000-8000-000000000002'), status = 'active' WHERE id = '13000000-0000-4000-8000-000000000013'$$, 0, 'F1.2 régi munkáltató: archivált sor nem módosítható / nem köthető át');
+SELECT t.expect_error($$INSERT INTO public.vk_job_roles(employer_id, title_hu, status) VALUES ('12000000-0000-4000-8000-000000000012', 'Kerülőút', 'active')$$, 'row-level security|legacy employer binding is closed', 'F1.2 régi munkáltató: régi kötésű új munkakör tiltott');
+SELECT t.expect_error($$INSERT INTO public.vk_job_roles(employer_id, vk_employer_id, title_hu) VALUES ('12000000-0000-4000-8000-000000000012', (SELECT id FROM t.ids WHERE owner_user_id = 'b0000000-0000-4000-8000-000000000002'), 'x')$$, 'does not belong to the caller|row-level security|legacy employer binding is closed', 'régi munkáltató: új sor idegen vk_employerrel tiltott');
+SELECT t.expect_error($$INSERT INTO public.vk_opportunities(employer_id, job_role_id, description_hu, application_method, application_email, status) VALUES ('12000000-0000-4000-8000-000000000012', '13000000-0000-4000-8000-000000000013', 'x', 'EMAIL', 'x@example.test', 'active')$$, 'row-level security|legacy employer binding is closed', 'F1.2 régi munkáltató: régi kötésű lehetőség tiltott');
 SELECT t.expect_rows($$SELECT * FROM public.vk_employers$$, 0, 'régi munkáltató: vk_employers rekordot nem lát');
 RESET ROLE;
 

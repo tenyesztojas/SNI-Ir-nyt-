@@ -1,74 +1,59 @@
-# F1 – Önálló munkáltatói rendszer és átállási terv
+# F1–F1.3 – Önálló munkáltatói rendszer, biztonsági javítások és átállás
 
-**Dátum:** 2026-12-10 · **Branch:** `feature/vedett-karrier-f0-f1` · **Állapot:** helyi implementáció, élesben nincs alkalmazva
+**Frissítve:** 2026-12-11 · **Branch:** `feature/vedett-karrier-f1-public` · **Állapot:** helyben implementálva és tesztelve, élesben nincs alkalmazva
 
-## 1. Mi készült el
+## 1. Migrációk (Supabase-verziók, alkalmazási sorrend)
 
-| Réteg | Elem |
-|---|---|
-| Adatbázis (additív) | `supabase/migrations/20261210000000_vedett_karrier_vk_employers.sql`: `vk_employers`, `vk_employer_status_events` (append-only), `vk_admin_set_employer_status()`, `vk_employer_resubmit()`, `vk_employer_is_public()`, védő triggerek; `vk_employer_id` oszlop a `vk_employer_workplaces`, `vk_job_roles`, `vk_opportunities` táblán; új RLS-policyk; a publikus olvasás és a `vk_public_job_role_env_values` nézet csak jóváhagyott munkáltatót mutat |
-| Regisztráció | `/vedett-karrier/munkaltato/regisztracio` (a „TEMPORARY LEGACY BRIDGE” helyett) |
-| Adminisztráció | `/admin/vedett-karrier/munkaltatok`: függő lista, jóváhagyás, indokolt elutasítás, indokolt felfüggesztés, visszaállítás, auditnapló |
-| Kód | `lib/vedett-karrier/employer/*` és `opportunity/*` a `vk_employers` / `vk_employer_id` modellt használja; a régi `employers` táblát a VK-kód nem olvassa |
-| Tesztek | `__tests__/vedett-karrier/vk-employers-f1.test.ts`; adatbázis-szintű jogosultsági tesztek: `supabase/tests/vedett_karrier_vk_employers_test.sql` (eldobható helyi Postgres) |
+| Verzió | Fájl | Tartalom | Függőség |
+|---|---|---|---|
+| `20261210000000` | `…_vedett_karrier_vk_employers.sql` | `vk_employers`, auditnapló, RPC-k, új RLS, `vk_employer_id` (additív) | VK Sprint 1–6 |
+| `20261211000000` | `…_vedettmunka_employers_status_guard.sql` | Régi `employers` önjóváhagyás tiltása (trigger) | csak `20260829_vedettmunka` – **önállóan is telepíthető** |
+| `20261211000100` | `…_vedett_karrier_env_note_privacy.sql` | `employer_note` oszlopjog + tulajdonosi RPC | `20261210000000` |
+| `20261211000200` | `…_vedett_karrier_vk_employers_cutover.sql` | Régi sorok archiválása, kaszkádvédelem, régi policyk eltávolítása | `20261210000000` |
 
-## 2. Állapotmodell
+- A verziók 14 jegyűek, egyediek, és az éles migrációs napló utolsó ismert verziója (`20261027000400`) után következnek.
+- Ismert, nem e fázisban okozott eltérés: a `main` régebbi fájljai 8 jegyű, részben ismétlődő verziókat használnak
+  (pl. 5 db `20260903_*`), az éles napló ezeket 14 jegyű verzióként tartja nyilván. Ezért `supabase db push`
+  helyett a fenti négy fájlt **egyenként, ellenőrzötten** kell alkalmazni.
+- Visszaállítás: `supabase/deferred_migrations/ROLLBACK_20261211000200_vedett_karrier_vk_employers_cutover.sql`.
 
-```
-pending ──admin──▶ approved ──admin (indoklás)──▶ suspended
-   │                  ▲                               │
-   │                  └──────────admin────────────────┘
-   └──admin (indoklás)──▶ rejected ──tulajdonos (javítás)──▶ pending
-```
+## 2. Átállás – tulajdonosi döntés: B) archiválás
 
-- Írás (telephely, munkakör, környezeti érték, lehetőség) csak `approved` állapotban.
-- Felfüggesztett munkáltató munkakörei és lehetőségei nyilvánosan nem látszanak; a tulajdonos olvashatja őket.
-- Státuszt kizárólag a két RPC változtathat (oszlopjog + trigger), közvetlen `UPDATE` még `service_role`-lal sem.
-- Admin a saját munkáltatói rekordjáról nem dönthet.
+Az éles adatbázis 1 régi kötésű `vk_job_roles` sora (és az esetleges régi telephelyek/lehetőségek):
 
-## 3. Az éles adatbázis meglévő rekordja
+- **archiválódik**: munkakör `archived`, lehetőség `closed`, telephely `is_active = false`; az előző állapot a
+  `legacy_archived_from_*` mezőkben, az időpont a `legacy_archived_at` mezőben marad;
+- nem törlődik sem a sor, sem a környezeti értékei, sem a munkavállalói kompatibilitási eredmények;
+- a régi `employer_id` FK `ON DELETE SET NULL` lett: a régi munkáltató törlése sem töröl kaszkádban;
+- nem publikus, és a régi tulajdonos sem olvashatja vagy módosíthatja (régi policyk eltávolítva, védő trigger);
+- régi munkáltatói adat nem kerül át a `vk_employers` táblába.
 
-Az éles adatbázisban 1 `vk_job_roles` sor van, amely a régi `employers` táblára hivatkozik
-(`employer_id`), 0 telephely és 0 lehetőség (állapotaudit, 2026-12-10). Ez a sor:
+## 3. Átmeneti állapot
 
-- az additív migráció után is megmarad, `vk_employer_id = NULL`;
-- publikus láthatósága nem változik (ha aktív, látható marad);
-- az új munkáltatói felületen **nem jelenik meg**, mert a VK-kód már csak `vk_employer_id` szerint keres;
-- a régi employers-alapú policyk miatt a régi tulajdonosa közvetlen API-val továbbra is szerkesztheti,
-  de idegen `vk_employer_id`-hez nem kötheti (trigger).
+Ha csak az additív migráció fut, a régi employers-alapú policyk még élnek: egy régi munkáltató a régi úton VK-sort
+hozhat létre, és az publikus lehet. Ez az F1 előtti, már meglévő rés (teszt: `run_vk_cutover_test.sh`, A fázis),
+amelyet a cutover zár le. **Ezért a `20261210000000` és a `20261211000200` migrációt egy karbantartási lépésben,
+egymás után kell alkalmazni**, a kód deployja előtt. A `20261211000000` (régi önjóváhagyás) ettől függetlenül,
+akár azonnal telepíthető.
 
-**Tulajdonosi döntés szükséges** a végleges átálláshoz
-(`supabase/deferred_migrations/DRAFT_vedett_karrier_vk_employers_cutover.sql`):
+## 4. Biztonsági javítások (F1.1)
 
-| Változat | Lépések | Megjegyzés |
+| Hiba | Javítás | Bizonyíték |
 |---|---|---|
-| A) Megőrzés az eredeti tulajdonosnál | 1. a sor tulajdonosa regisztrál az új VK-ban; 2. admin jóváhagyja; 3. migráció: `vk_employer_id` beállítása erre az egy sorra | Nincs adatmásolás a régi `employers` táblából; a kötés tulajdonosi beleegyezéssel történik |
-| B) Archiválás | `status = 'archived'`, a sor megmarad, törlés nincs | Ha a régi munkáltató nem regisztrál |
+| Régi `employers`: önjóváhagyás közvetlen PostgREST-hívással | trigger: nem-admin nem állíthat `status`/`admin_note` mezőt, csak `pending_review` regisztráció | `supabase/tests/security/run_legacy_employer_guard_test.sh` (javítás előtt reprodukál, utána elutasít) |
+| Régi admin server actionök: admin-ellenőrzés nélkül, service_role klienssel | `requireAdminUser()` a service_role kliens előtt | `__tests__/security/legacy-employer-admin-actions.test.ts` |
+| `employer_note` olvasható volt közvetlen táblaolvasással | oszlopszintű SELECT-jog, tulajdonosi RPC | `supabase/tests/security/run_env_note_privacy_test.sh` |
 
-A döntés után futtatható a vázlat 2–4. lépése (régi policyk eltávolítása, új sorok kötelező
-`vk_employer_id`-je). A régi `employer_id` oszlop és FK eltávolítása külön, későbbi lépés.
+## 5. Alkalmazási sorrend élesítéskor (külön jóváhagyással)
 
-## 4. Éles alkalmazás sorrendje (jóváhagyás után)
+1. `20261211000000` – önállóan, bármikor (régi rendszer biztonsága).
+2. Elkülönített teszt-adatbázis: `20261210000000` → `20261211000100` → `20261211000200`, majd a SQL- és E2E-tesztek.
+3. Production: ugyanez a három migráció egy karbantartási lépésben, **a kód deployja előtt**.
+4. Éles munkáltatói regisztráció csak a VK munkáltatói ÁSZF és adatkezelési tájékoztató elkészülte, valamint az
+   elfogadás dokumentálása után nyitható meg.
 
-1. Teszt Supabase: additív migráció → jogosultsági SQL-teszt helyi Postgresen (már zöld) → a tesztkörnyezetben böngészős E2E
-   (regisztráció → admin jóváhagyás → munkakör → lehetőség → felfüggesztés → visszaállítás).
-2. Production: additív migráció **a kód deployja előtt** (a kód már a `vk_employers` táblát olvassa).
-3. A tulajdonosi döntés után a cutover-vázlat véglegesítése, tesztkörnyezet, majd production.
+## 6. Fennmaradó régi elemek
 
-## 5. Visszaállítás
-
-- Kód: a branch commitjainak revertje.
-- Additív migráció: a három `vk_employer_id` oszlop, az új policyk, triggerek, függvények és a két új tábla
-  eltávolítása; az `employer_id NOT NULL` visszaállítása csak akkor lehetséges, ha nincs `vk_employer_id`-s sor.
-  A régi policyk és adatok érintetlenek, ezért a régi működés visszaáll.
-- A visszaállítás előtt a `vk_employers` és `vk_employer_status_events` tartalmát archiválni kell.
-
-## 6. Ismert, nem F1-ben javított kockázatok
-
-1. **Régi `employers` UPDATE-policy** (`20260829_vedettmunka.sql`): `USING (auth.uid() = user_id)`, `WITH CHECK` és
-   oszlopkorlát nélkül – egy régi munkáltató a saját `status` mezőjét közvetlen API-hívással `approved`-ra állíthatja.
-   Ez a régi rendszer hibája; az új VK a cutover után már nem függ tőle. A régi rendszer kivezetéséig javasolt külön javítani.
-2. **`job_role_env_values.employer_note`**: a `public_read_active` policy sort szűr, oszlopot nem, ezért aktív munkakör
-   belső megjegyzése közvetlen táblaolvasással más felhasználónak is látszik (a nézet helyesen kihagyja). Javaslat: külön
-   F1.1 lépés (oszlopjog-szűkítés vagy a megjegyzés külön táblába).
-3. A VK munkáltatói feltételek (ÁSZF, adatkezelési tájékoztató) még nem készültek el; éles jóváhagyások előtt szükségesek.
+- A `vk_employer_workplaces`, `vk_job_roles`, `vk_opportunities` `employer_id` oszlopa és FK-ja (csak az archivált
+  sorok történeti kötése; hozzáférést nem ad). Eltávolításuk a régi rendszer kivezetésekor dönthető el.
+- A régi `/admin/vedettmunka` felület és a régi táblák változatlanok (kivezetés: külön fázis).
