@@ -426,6 +426,22 @@ async function writeAuditLog(
   } catch { /* ne blokkolja a fő műveletet */ }
 }
 
+// ─── Biztonság: adminisztrátori jogosultság ellenőrzése ────────────
+// A lenti admin műveletek service_role klienssel írnak, ezért a hívó
+// admin szerepkörét itt, a szerveren kötelező ellenőrizni (fail-closed).
+async function requireAdminUser(): Promise<{ id: string }> {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Nincs bejelentkezve.");
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profile?.role !== "admin") throw new Error("Nincs jogosultság ehhez a művelethez.");
+  return { id: user.id };
+}
+
 // ─── Admin: munkáltató státusz ──────────────────────────────────
 
 export async function adminUpdateEmployerStatus(
@@ -433,8 +449,7 @@ export async function adminUpdateEmployerStatus(
   status: string,
   note?: string
 ) {
-  const supabase = createClient();
-  const { data: { user: adminUser } } = await supabase.auth.getUser();
+  const adminUser = await requireAdminUser();
 
   const admin = createAdminClient();
 
@@ -510,8 +525,7 @@ export async function adminUpdateJobStatus(
   status: string,
   note?: string
 ) {
-  const supabase = createClient();
-  const { data: { user: adminUser } } = await supabase.auth.getUser();
+  const adminUser = await requireAdminUser();
 
   const admin = createAdminClient();
 
@@ -569,8 +583,7 @@ export async function adminUpdateReportStatus(
   status: string,
   note?: string
 ) {
-  const supabase = createClient();
-  const { data: { user: adminUser } } = await supabase.auth.getUser();
+  const adminUser = await requireAdminUser();
 
   const admin = createAdminClient();
   const { error } = await admin
