@@ -30,7 +30,10 @@ export type ApplicationMethod =
 
 export interface JobOpportunityRow {
   id:                          string
-  employer_id:                 string
+  /** Régi (legacy) employers-hivatkozás – új soroknál mindig null. */
+  employer_id:                 string | null
+  /** Tulajdonos: vk_employers.id */
+  vk_employer_id:              string | null
   job_role_id:                 string
   status:                      OpportunityStatus
   title_override_hu:           string | null

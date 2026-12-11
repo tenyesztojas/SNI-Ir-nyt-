@@ -10,17 +10,22 @@
  */
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Employer (reusing VM employers table – only technical fields)
+// Employer – önálló Védett Karrier munkáltatói fiók (vk_employers, F1)
+// A régi employers táblától független; csak minimális adat.
 // ─────────────────────────────────────────────────────────────────────────────
+
+export type { VkEmployerStatus } from '../employer/status'
 
 export interface EmployerRow {
   id: string
-  user_id: string
-  company_name: string
-  status: 'pending_review' | 'approved' | 'rejected' | 'suspended'
-  website: string | null
-  contact_name: string | null
-  contact_email: string | null
+  owner_user_id: string
+  organization_name: string
+  contact_email: string
+  website_url: string | null
+  status: 'pending' | 'approved' | 'rejected' | 'suspended'
+  /** Elutasítás / felfüggesztés indoklása – a tulajdonos és az admin látja. */
+  status_reason: string | null
+  status_changed_at: string | null
   created_at: string
   updated_at: string
 }
@@ -31,7 +36,10 @@ export interface EmployerRow {
 
 export interface WorkplaceRow {
   id: string
-  employer_id: string
+  /** Régi (legacy) employers-hivatkozás – új soroknál mindig null. */
+  employer_id: string | null
+  /** Tulajdonos: vk_employers.id */
+  vk_employer_id: string | null
   name_hu: string
   description_hu: string | null
   city: string | null
@@ -60,7 +68,10 @@ export type JobRoleStatus = 'draft' | 'active' | 'archived'
 
 export interface JobRoleRow {
   id: string
-  employer_id: string
+  /** Régi (legacy) employers-hivatkozás – új soroknál mindig null. */
+  employer_id: string | null
+  /** Tulajdonos: vk_employers.id */
+  vk_employer_id: string | null
   workplace_id: string | null
   title_hu: string
   description_hu: string | null

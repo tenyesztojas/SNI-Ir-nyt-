@@ -11,6 +11,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '../../../lib/supabase/server'
 import { getEmployerByUserId, getJobRolesByEmployerId, getWorkplacesByEmployerId } from '../../../lib/vedett-karrier/employer/data'
+import { employerStatusLabelHu, isEmployerApproved } from '../../../lib/vedett-karrier/employer/status'
 import JobRoleCard from '../../../components/vedett-karrier/employer/JobRoleCard'
 
 export const metadata = { title: 'Munkáltatói felület – Védett Karrier' }
@@ -28,12 +29,10 @@ export default async function EmployerDashboardPage() {
           <h1 className="text-xl font-bold text-gray-800 mb-4">Nincs munkáltatói fiók</h1>
           <p className="text-sm text-gray-600 mb-6">
             A Védett Karrier munkáltatói felületéhez jóváhagyott munkáltatói fiók szükséges.
+            A regisztrációt egy adminisztrátor bírálja el.
           </p>
-          {/* TEMPORARY LEGACY BRIDGE – nincs még /vedett-karrier/munkaltato/regisztracio route.
-              A régi vedettmunka regisztrációs oldal az átmeneti belépési pont.
-              TODO: új VK employer registration page implementálásakor cseréld le. */}
           <Link
-            href="/vedettmunka/munkaltatoi-regisztracio"
+            href="/vedett-karrier/munkaltato/regisztracio"
             className="inline-block rounded-full bg-sni-brand-teal px-6 py-3 text-sm font-semibold text-white hover:opacity-90"
           >
             Munkáltatói regisztráció
@@ -43,8 +42,10 @@ export default async function EmployerDashboardPage() {
     )
   }
 
-  const isPending = employer.status === 'pending_review'
-  const isApproved = employer.status === 'approved'
+  const isPending = employer.status === 'pending'
+  const isRejected = employer.status === 'rejected'
+  const isSuspended = employer.status === 'suspended'
+  const isApproved = isEmployerApproved(employer)
 
   const [roles, workplaces] = await Promise.all([
     isApproved ? getJobRolesByEmployerId(employer.id) : Promise.resolve([]),
@@ -60,11 +61,11 @@ export default async function EmployerDashboardPage() {
         {/* Header */}
         <div className="mb-8">
           <p className="text-xs text-gray-400 uppercase tracking-wide mb-1">Védett Karrier – Munkáltatói felület</p>
-          <h1 className="text-2xl font-bold text-gray-900">{employer.company_name}</h1>
+          <h1 className="text-2xl font-bold text-gray-900">{employer.organization_name}</h1>
           <p className="text-sm text-gray-500 mt-1">
             Státusz:{' '}
             <span className={`font-medium ${isApproved ? 'text-teal-700' : 'text-amber-600'}`}>
-              {isPending ? 'Jóváhagyásra vár' : isApproved ? 'Jóváhagyott' : employer.status}
+              {employerStatusLabelHu(employer.status)}
             </span>
           </p>
         </div>
@@ -75,6 +76,33 @@ export default async function EmployerDashboardPage() {
             <p className="text-sm font-semibold text-amber-800">A munkáltatói fiókod jóváhagyásra vár.</p>
             <p className="text-sm text-amber-700 mt-1">
               Amint az adminisztrátor jóváhagyja, elkezdheted a munkakörök feltérképezését.
+            </p>
+          </div>
+        )}
+
+        {isRejected && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-5 py-4 mb-8">
+            <p className="text-sm font-semibold text-red-800">A munkáltatói regisztrációt nem hagytuk jóvá.</p>
+            {employer.status_reason && (
+              <p className="text-sm text-red-700 mt-1">Indoklás: {employer.status_reason}</p>
+            )}
+            <Link
+              href="/vedett-karrier/munkaltato/regisztracio"
+              className="inline-block mt-3 text-sm font-semibold text-red-800 underline"
+            >
+              Adatok javítása és újrabeküldése
+            </Link>
+          </div>
+        )}
+
+        {isSuspended && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 mb-8">
+            <p className="text-sm font-semibold text-amber-800">A munkáltatói fiók fel van függesztve.</p>
+            {employer.status_reason && (
+              <p className="text-sm text-amber-700 mt-1">Indoklás: {employer.status_reason}</p>
+            )}
+            <p className="text-sm text-amber-700 mt-1">
+              A felfüggesztés idején a munkakörök és lehetőségek nem láthatók nyilvánosan, és nem módosíthatók.
             </p>
           </div>
         )}

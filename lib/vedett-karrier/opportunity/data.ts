@@ -70,7 +70,7 @@ export async function getActiveOpportunitiesByJobRole(
 // Employer oldal (saját lehetőségek)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Employer saját lehetőségei (minden státusz). Ownership: employer_id check. */
+/** Employer saját lehetőségei (minden státusz). Ownership: vk_employer_id check. */
 export async function getOpportunitiesByEmployerId(
   employerId: string,
 ): Promise<JobOpportunityRow[]> {
@@ -78,13 +78,13 @@ export async function getOpportunitiesByEmployerId(
   const { data, error } = await supabase
     .from('vk_opportunities')
     .select('*')
-    .eq('employer_id', employerId)
+    .eq('vk_employer_id', employerId)
     .order('created_at', { ascending: false })
   if (error) throw new Error(`getOpportunitiesByEmployerId: ${error.message}`)
   return (data ?? []) as JobOpportunityRow[]
 }
 
-/** Employer egy saját lehetősége (ownership check: employer_id egyezés). */
+/** Employer egy saját lehetősége (ownership check: vk_employer_id egyezés). */
 export async function getOpportunityByIdForEmployer(
   id: string,
   employerId: string,
@@ -94,7 +94,7 @@ export async function getOpportunityByIdForEmployer(
     .from('vk_opportunities')
     .select('*')
     .eq('id', id)
-    .eq('employer_id', employerId)
+    .eq('vk_employer_id', employerId)
     .maybeSingle()
   if (error) throw new Error(`getOpportunityByIdForEmployer: ${error.message}`)
   return data as JobOpportunityRow | null
@@ -112,7 +112,7 @@ export async function createOpportunity(
   const { data, error } = await supabase
     .from('vk_opportunities')
     .insert({
-      employer_id:                 employerId,
+      vk_employer_id:              employerId,
       job_role_id:                 input.job_role_id,
       status:                      'draft',
       title_override_hu:           input.title_override_hu ?? null,
@@ -156,7 +156,7 @@ export async function updateOpportunity(
     .from('vk_opportunities')
     .update(patch)
     .eq('id', id)
-    .eq('employer_id', employerId)   // ownership check
+    .eq('vk_employer_id', employerId)   // ownership check
     .select()
     .single()
   if (error) throw new Error(`updateOpportunity: ${error.message}`)
@@ -173,7 +173,7 @@ export async function activateOpportunity(
     .from('vk_opportunities')
     .update({ status: 'active' })
     .eq('id', id)
-    .eq('employer_id', employerId)
+    .eq('vk_employer_id', employerId)
     .eq('status', 'draft')           // csak draft → active
     .select()
     .single()
@@ -191,7 +191,7 @@ export async function closeOpportunity(
     .from('vk_opportunities')
     .update({ status: 'closed' })
     .eq('id', id)
-    .eq('employer_id', employerId)
+    .eq('vk_employer_id', employerId)
     .eq('status', 'active')          // csak active → closed
     .select()
     .single()

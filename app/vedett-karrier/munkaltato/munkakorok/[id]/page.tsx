@@ -56,7 +56,7 @@ export default async function JobRoleMapPage({ params }: Props) {
   if (role.status !== 'active') {
     if (!user) notFound()
     const employer = await getEmployerByUserId(user.id)
-    if (!employer || employer.id !== role.employer_id) notFound()
+    if (!employer || employer.id !== role.vk_employer_id) notFound()
   }
 
   const savedEnvValues = await getEnvValuesByJobRoleId(params.id)
@@ -66,7 +66,7 @@ export default async function JobRoleMapPage({ params }: Props) {
   let isOwner = false
   if (user) {
     const employer = await getEmployerByUserId(user.id).catch(() => null)
-    isOwner = employer?.id === role.employer_id
+    isOwner = !!employer && employer.id === role.vk_employer_id
   }
 
   return (

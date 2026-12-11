@@ -12,6 +12,7 @@
  */
 
 import { createClient } from '../../supabase/server'
+import { isEmployerApproved } from './status'
 import type {
   EmployerRow,
   WorkplaceRow,
@@ -26,22 +27,23 @@ import type {
 // Employer lookup
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Visszaadja a bejelentkezett user employer rekordját (VM employers tábla). */
+/**
+ * Visszaadja a felhasználó saját Védett Karrier munkáltatói fiókját (vk_employers).
+ * RLS: a tulajdonos csak a saját rekordját látja. A régi employers táblát nem olvassa.
+ */
 export async function getEmployerByUserId(userId: string): Promise<EmployerRow | null> {
   const supabase = createClient()
   const { data, error } = await supabase
-    .from('employers')
-    .select('id, user_id, company_name, status, website, contact_name, contact_email, created_at, updated_at')
-    .eq('user_id', userId)
+    .from('vk_employers')
+    .select('id, owner_user_id, organization_name, contact_email, website_url, status, status_reason, status_changed_at, created_at, updated_at')
+    .eq('owner_user_id', userId)
     .maybeSingle()
   if (error) throw new Error(`getEmployerByUserId: ${error.message}`)
   return data as EmployerRow | null
 }
 
-/** Ellenőrzi, hogy az employer approved státuszban van-e. */
-export function isEmployerApproved(employer: EmployerRow | null): boolean {
-  return employer?.status === 'approved'
-}
+/** Fail-closed jóváhagyás-ellenőrzés (lásd ./status.ts). */
+export { isEmployerApproved }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Workplace locations
@@ -52,7 +54,7 @@ export async function getWorkplacesByEmployerId(employerId: string): Promise<Wor
   const { data, error } = await supabase
     .from('vk_employer_workplaces')
     .select('*')
-    .eq('employer_id', employerId)
+    .eq('vk_employer_id', employerId)
     .eq('is_active', true)
     .order('created_at', { ascending: true })
   if (error) throw new Error(`getWorkplacesByEmployerId: ${error.message}`)
@@ -67,7 +69,7 @@ export async function createWorkplace(
   const { data, error } = await supabase
     .from('vk_employer_workplaces')
     .insert({
-      employer_id: employerId,
+      vk_employer_id: employerId,
       name_hu: input.name_hu,
       city: input.city ?? null,
       address_line: input.address_line ?? null,
@@ -89,7 +91,7 @@ export async function getJobRolesByEmployerId(employerId: string): Promise<JobRo
   const { data, error } = await supabase
     .from('vk_job_roles')
     .select('*')
-    .eq('employer_id', employerId)
+    .eq('vk_employer_id', employerId)
     .order('created_at', { ascending: false })
   if (error) throw new Error(`getJobRolesByEmployerId: ${error.message}`)
   return (data ?? []) as JobRoleRow[]
@@ -116,7 +118,7 @@ export async function getJobRoleByIdForEmployer(
     .from('vk_job_roles')
     .select('*')
     .eq('id', roleId)
-    .eq('employer_id', employerId)
+    .eq('vk_employer_id', employerId)
     .maybeSingle()
   if (error) throw new Error(`getJobRoleByIdForEmployer: ${error.message}`)
   return data as JobRoleRow | null
@@ -130,7 +132,7 @@ export async function createJobRole(
   const { data, error } = await supabase
     .from('vk_job_roles')
     .insert({
-      employer_id: employerId,
+      vk_employer_id: employerId,
       title_hu: input.title_hu,
       workplace_id: input.workplace_id ?? null,
       job_family_slug: input.job_family_slug ?? null,
@@ -165,7 +167,7 @@ export async function updateJobRoleBasics(
       ...(input.last_saved_step !== undefined && { last_saved_step: input.last_saved_step }),
     })
     .eq('id', roleId)
-    .eq('employer_id', employerId)   // ownership check
+    .eq('vk_employer_id', employerId)   // ownership check
     .select()
     .single()
   if (error) throw new Error(`updateJobRoleBasics: ${error.message}`)
@@ -183,7 +185,7 @@ export async function updateJobRoleCompletionAndHash(
     .from('vk_job_roles')
     .update({ profile_completion_pct: completionPct, profile_version_hash: versionHash })
     .eq('id', roleId)
-    .eq('employer_id', employerId)
+    .eq('vk_employer_id', employerId)
   if (error) throw new Error(`updateJobRoleCompletionAndHash: ${error.message}`)
 }
 
@@ -193,7 +195,7 @@ export async function activateJobRole(roleId: string, employerId: string): Promi
     .from('vk_job_roles')
     .update({ status: 'active', published_at: new Date().toISOString() })
     .eq('id', roleId)
-    .eq('employer_id', employerId)
+    .eq('vk_employer_id', employerId)
     .eq('status', 'draft')           // csak draft → active
     .select()
     .single()

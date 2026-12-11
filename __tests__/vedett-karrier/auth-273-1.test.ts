@@ -238,7 +238,8 @@ describe('Test #9–10: Job Role publikus/draft viselkedés', () => {
       'app/vedett-karrier/munkaltato/munkakorok/[id]/page.tsx', 'utf-8'
     )
     assert.match(src, /role\.status !== 'active'/)
-    assert.match(src, /employer\.id !== role\.employer_id/)
+    // F1: a tulajdon a vk_employers-alapú vk_employer_id oszlopon (a régi employer_id helyett)
+    assert.match(src, /employer\.id !== role\.vk_employer_id/)
   })
 
   it('munkakorok/[id]/page.tsx: active role publikusan látható', async () => {
