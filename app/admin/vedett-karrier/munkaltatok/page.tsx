@@ -14,6 +14,7 @@ import {
   listVkEmployerStatusEvents,
 } from '../../../../lib/vedett-karrier/admin/employers'
 import { employerStatusLabelHu } from '../../../../lib/vedett-karrier/employer/status'
+import VkEmployerStatusBadge from '../../../../components/vedett-karrier/employer/VkEmployerStatusBadge'
 import VkEmployerDecisionButtons from '../../../../components/vedett-karrier/admin/VkEmployerDecisionButtons'
 import type { EmployerRow } from '../../../../lib/vedett-karrier/types/employer'
 
@@ -30,7 +31,7 @@ function EmployerCard({ employer, adminUserId }: { employer: EmployerRow; adminU
     <li className="rounded-xl border border-gray-200 bg-white p-4 space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-semibold text-gray-900">{employer.organization_name}</p>
-        <span className="text-xs font-medium text-gray-500">{employerStatusLabelHu(employer.status)}</span>
+        <VkEmployerStatusBadge status={employer.status} />
       </div>
       <p className="text-sm text-gray-600">Kapcsolattartó: {employer.contact_email}</p>
       {employer.website_url && (

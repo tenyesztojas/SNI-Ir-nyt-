@@ -75,10 +75,11 @@ export default function VkEmployerRegistrationForm({ mode, initial }: Props) {
           maxLength={254}
           required
           autoComplete="email"
+          aria-describedby="vk-contact-email-hint"
           className={inputClass}
         />
-        <p className="text-xs text-gray-400 mt-1">
-          Erre a címre írunk a regisztráció elbírálásával kapcsolatban. Munkavállalók nem látják.
+        <p id="vk-contact-email-hint" className="text-xs text-gray-400 mt-1">
+          Ezen a címen kereshetünk az elbírálással kapcsolatban. Munkavállalók nem látják.
         </p>
       </div>
 
@@ -94,12 +95,13 @@ export default function VkEmployerRegistrationForm({ mode, initial }: Props) {
           maxLength={300}
           placeholder="https://"
           autoComplete="url"
+          aria-describedby="vk-website-hint"
           className={inputClass}
         />
-        <p className="text-xs text-gray-400 mt-1">Az ellenőrzést segíti. Csak https:// kezdetű cím adható meg.</p>
+        <p id="vk-website-hint" className="text-xs text-gray-400 mt-1">Az ellenőrzést segíti. Csak https:// kezdetű cím adható meg.</p>
       </div>
 
-      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      {error && <p className="text-sm text-red-700 rounded-lg bg-red-50 px-3 py-2" role="alert">{error}</p>}
 
       <button
         type="submit"

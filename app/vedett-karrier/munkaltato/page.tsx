@@ -11,8 +11,11 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '../../../lib/supabase/server'
 import { getEmployerByUserId, getJobRolesByEmployerId, getWorkplacesByEmployerId } from '../../../lib/vedett-karrier/employer/data'
-import { employerStatusLabelHu, isEmployerApproved } from '../../../lib/vedett-karrier/employer/status'
+import { isEmployerApproved } from '../../../lib/vedett-karrier/employer/status'
+import { EMPLOYER_REGISTRATION_CLOSED_MESSAGE, isEmployerRegistrationOpen } from '../../../lib/vedett-karrier/employer/registration-gate'
+import VkEmployerStatusBadge from '../../../components/vedett-karrier/employer/VkEmployerStatusBadge'
 import JobRoleCard from '../../../components/vedett-karrier/employer/JobRoleCard'
+import VkWorkplaceForm from '../../../components/vedett-karrier/employer/VkWorkplaceForm'
 
 export const metadata = { title: 'Munkáltatói felület – Védett Karrier' }
 
@@ -31,12 +34,16 @@ export default async function EmployerDashboardPage() {
             A Védett Karrier munkáltatói felületéhez jóváhagyott munkáltatói fiók szükséges.
             A regisztrációt egy adminisztrátor bírálja el.
           </p>
-          <Link
-            href="/vedett-karrier/munkaltato/regisztracio"
-            className="inline-block rounded-full bg-sni-brand-teal px-6 py-3 text-sm font-semibold text-white hover:opacity-90"
-          >
-            Munkáltatói regisztráció
-          </Link>
+          {isEmployerRegistrationOpen() ? (
+            <Link
+              href="/vedett-karrier/munkaltato/regisztracio"
+              className="inline-block rounded-full bg-sni-brand-teal px-6 py-3 text-sm font-semibold text-white hover:opacity-90"
+            >
+              Munkáltatói regisztráció
+            </Link>
+          ) : (
+            <p className="text-sm font-semibold text-gray-700" role="status">{EMPLOYER_REGISTRATION_CLOSED_MESSAGE}</p>
+          )}
         </div>
       </main>
     )
@@ -62,11 +69,8 @@ export default async function EmployerDashboardPage() {
         <div className="mb-8">
           <p className="text-xs text-gray-400 uppercase tracking-wide mb-1">Védett Karrier – Munkáltatói felület</p>
           <h1 className="text-2xl font-bold text-gray-900">{employer.organization_name}</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Státusz:{' '}
-            <span className={`font-medium ${isApproved ? 'text-teal-700' : 'text-amber-600'}`}>
-              {employerStatusLabelHu(employer.status)}
-            </span>
+          <p className="text-sm text-gray-500 mt-2 flex items-center gap-2">
+            Státusz: <VkEmployerStatusBadge status={employer.status} />
           </p>
         </div>
 
@@ -75,7 +79,8 @@ export default async function EmployerDashboardPage() {
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 mb-8">
             <p className="text-sm font-semibold text-amber-800">A munkáltatói fiókod jóváhagyásra vár.</p>
             <p className="text-sm text-amber-700 mt-1">
-              Amint az adminisztrátor jóváhagyja, elkezdheted a munkakörök feltérképezését.
+              Most nincs teendőd. Amint az adminisztrátor jóváhagyja, elkezdheted a munkakörök feltérképezését.
+              Ha kérdésünk van, a megadott kapcsolattartói címen keresünk.
             </p>
           </div>
         )}
@@ -109,6 +114,23 @@ export default async function EmployerDashboardPage() {
 
         {isApproved && (
           <>
+            {/* Telephelyek – a munkakör-varázsló ezek közül választ */}
+            <section className="mb-10" aria-labelledby="vk-workplaces-heading">
+              <h2 id="vk-workplaces-heading" className="text-lg font-bold text-gray-800 mb-3">Telephelyeim</h2>
+              {workplaces.length === 0 ? (
+                <p className="text-sm text-gray-600 mb-4">
+                  Még nincs telephely. Munkakör feltérképezése előtt vegyél fel legalább egyet.
+                </p>
+              ) : (
+                <ul className="mb-4 space-y-1 text-sm text-gray-700">
+                  {workplaces.map(w => (
+                    <li key={w.id}>{w.name_hu}{w.city ? ` – ${w.city}` : ''}</li>
+                  ))}
+                </ul>
+              )}
+              <VkWorkplaceForm />
+            </section>
+
             {/* CTA */}
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-bold text-gray-800">Munkaköreim</h2>

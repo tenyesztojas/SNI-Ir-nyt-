@@ -3,7 +3,8 @@
  * Védett Karrier – munkáltatói regisztráció (Server Actions)
  * F1 – önálló munkáltatói rendszer (vk_employers)
  *
- * Sorrend: 1. auth  2. validáció (strict séma)  3. DB-írás (RLS + trigger backstop).
+ * Sorrend: 0. nyitottság (registration-gate, fail-closed)  1. auth  2. validáció (strict séma)
+ * 3. DB-írás (RLS + trigger backstop).
  * A tulajdonos mindig a munkamenet felhasználója; kliens által küldött
  * owner/status mezőt a strict séma elutasít. Státuszt itt nem lehet állítani.
  * Clean-room: a régi VédettMunka regisztrációt és employers táblát nem használja.
@@ -14,10 +15,12 @@ import { createClient } from '../../supabase/server'
 import { getEmployerByUserId } from './data'
 import { parseVkEmployerRegistration } from './registration'
 import { mapEmployerRpcError } from './status'
+import { EMPLOYER_REGISTRATION_CLOSED_MESSAGE, isEmployerRegistrationOpen } from './registration-gate'
 
 type ActionResult = { ok: true } | { ok: false; error: string }
 
 export async function registerVkEmployer(raw: unknown): Promise<ActionResult> {
+  if (!isEmployerRegistrationOpen()) return { ok: false, error: EMPLOYER_REGISTRATION_CLOSED_MESSAGE }
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Nincs bejelentkezett felhasználó.' }
@@ -47,6 +50,7 @@ export async function registerVkEmployer(raw: unknown): Promise<ActionResult> {
 
 /** Elutasított regisztráció javítása és újrabeküldése (rejected → pending). */
 export async function resubmitVkEmployer(raw: unknown): Promise<ActionResult> {
+  if (!isEmployerRegistrationOpen()) return { ok: false, error: EMPLOYER_REGISTRATION_CLOSED_MESSAGE }
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Nincs bejelentkezett felhasználó.' }

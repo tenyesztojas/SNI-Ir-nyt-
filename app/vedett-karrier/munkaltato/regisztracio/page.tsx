@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { createClient } from '../../../../lib/supabase/server'
 import { getEmployerByUserId } from '../../../../lib/vedett-karrier/employer/data'
 import VkEmployerRegistrationForm from '../../../../components/vedett-karrier/employer/VkEmployerRegistrationForm'
+import { EMPLOYER_REGISTRATION_CLOSED_MESSAGE, isEmployerRegistrationOpen } from '../../../../lib/vedett-karrier/employer/registration-gate'
 
 export const metadata = { title: 'Munkáltatói regisztráció – Védett Karrier' }
 
@@ -23,6 +24,7 @@ export default async function VkEmployerRegistrationPage() {
   if (employer && employer.status !== 'rejected') redirect('/vedett-karrier/munkaltato')
 
   const isResubmit = employer?.status === 'rejected'
+  const isOpen = isEmployerRegistrationOpen()
 
   return (
     <main className="min-h-screen bg-gray-50">
@@ -43,14 +45,27 @@ export default async function VkEmployerRegistrationPage() {
           </div>
         )}
 
-        <VkEmployerRegistrationForm
-          mode={isResubmit ? 'resubmit' : 'register'}
-          initial={isResubmit && employer ? {
-            organization_name: employer.organization_name,
-            contact_email: employer.contact_email,
-            website_url: employer.website_url,
-          } : undefined}
-        />
+        {isOpen ? (
+          <>
+            <ol className="mb-6 space-y-1 text-sm text-gray-700 list-decimal list-inside">
+              <li>Kitöltöd és beküldöd az adatokat.</li>
+              <li>Egy adminisztrátor ellenőrzi a regisztrációt.</li>
+              <li>Jóváhagyás után feltérképezheted a munkaköreidet.</li>
+            </ol>
+            <VkEmployerRegistrationForm
+              mode={isResubmit ? 'resubmit' : 'register'}
+              initial={isResubmit && employer ? {
+                organization_name: employer.organization_name,
+                contact_email: employer.contact_email,
+                website_url: employer.website_url,
+              } : undefined}
+            />
+          </>
+        ) : (
+          <div className="rounded-xl border border-gray-200 bg-white px-5 py-4" role="status">
+            <p className="text-sm font-semibold text-gray-800">{EMPLOYER_REGISTRATION_CLOSED_MESSAGE}</p>
+          </div>
+        )}
 
         <p className="text-xs text-gray-400 text-center mt-6">
           <Link href="/vedett-karrier" className="underline">Vissza a Védett Karrier főoldalára</Link>

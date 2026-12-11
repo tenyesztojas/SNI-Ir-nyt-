@@ -94,16 +94,27 @@ export default function VkEmployerDecisionButtons({
             onChange={e => setReason(e.target.value)}
             maxLength={1000}
             rows={3}
+            autoFocus
             className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
           />
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={() => submit(selected)}
-            className="rounded-full bg-red-600 px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-          >
-            {isPending ? 'Mentés…' : `${ACTION_LABEL[selected]} megerősítése`}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => submit(selected)}
+              className="rounded-full bg-red-600 px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+            >
+              {isPending ? 'Mentés…' : `${ACTION_LABEL[selected]} megerősítése`}
+            </button>
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => { setSelected(null); setError(null) }}
+              className="rounded-full border border-gray-300 px-4 py-1.5 text-xs font-semibold text-gray-700 disabled:opacity-50"
+            >
+              Mégse
+            </button>
+          </div>
         </div>
       )}
       {error && <p className="text-xs text-red-600" role="alert">{error}</p>}

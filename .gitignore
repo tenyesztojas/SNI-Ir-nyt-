@@ -19,3 +19,6 @@ vps-accessibility-sidecar/dist/
 vps-accessibility-sidecar/dist-test/
 .vercel
 .env*
+
+# Védett Karrier E2E kimenet (képernyőképek, eredmények)
+e2e-results/
