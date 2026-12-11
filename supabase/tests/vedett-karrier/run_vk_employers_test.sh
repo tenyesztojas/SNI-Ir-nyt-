@@ -12,7 +12,8 @@ run() { PGOPTIONS='-c search_path=public,extensions' psql -q -v ON_ERROR_STOP=1 
 run "$ROOT/supabase/tests/security/_supabase_stub.sql"
 for m in 20260829_vedettmunka 20260903_vedett_karrier_foundation 20260903_vedett_karrier_sprint3 \
          20260903_vedett_karrier_sprint4 20260903_vedett_karrier_sprint5 20260903_vedett_karrier_sprint6 \
-         20261210000000_vedett_karrier_vk_employers 20261210000000_vedett_karrier_vk_employers; do
+         20261210000000_vedett_karrier_vk_employers 20261210000000_vedett_karrier_vk_employers \
+         20261211000000_vedettmunka_employers_status_guard 20261211000100_vedett_karrier_env_note_privacy; do
   run "$ROOT/supabase/migrations/$m.sql" >/dev/null 2>&1 || { echo "Migráció hiba: $m" >&2; run "$ROOT/supabase/migrations/$m.sql"; }
 done
 run "$ROOT/supabase/tests/vedett_karrier_vk_employers_test.sql" 2>&1 | grep -E "PASS|FAIL|ERROR|ALL VK"

@@ -220,7 +220,7 @@ SELECT t.expect_error($$INSERT INTO public.vk_job_roles(title_hu) VALUES ('Tulaj
 SELECT t.expect_error($$INSERT INTO public.vk_job_roles(vk_employer_id, title_hu) SELECT id, 'Idegen nevében' FROM t.ids WHERE owner_user_id = 'b0000000-0000-4000-8000-000000000002'$$, 'does not belong to the caller', 'másik munkáltató: B azonosítójával munkakör tiltott (közvetlen API-hívás)');
 SELECT t.expect_error($$INSERT INTO public.vk_employer_workplaces(vk_employer_id, name_hu) SELECT id, 'Idegen telephely' FROM t.ids WHERE owner_user_id = 'b0000000-0000-4000-8000-000000000002'$$, 'does not belong to the caller', 'másik munkáltató: B azonosítójával telephely tiltott');
 SELECT t.expect_error($$INSERT INTO public.vk_opportunities(vk_employer_id, job_role_id, description_hu, application_method, application_email) SELECT id, '22000000-0000-4000-8000-000000000022', 'x', 'EMAIL', 'x@example.test' FROM public.vk_employers$$, 'belongs to another employer|row-level security', 'másik munkáltató: B munkakörére lehetőség tiltott');
-SELECT t.expect_rows($$SELECT * FROM public.job_role_env_values WHERE employer_note IS NOT NULL AND job_role_id = '22000000-0000-4000-8000-000000000022'$$, 1, 'ISMERT KOCKÁZAT (régi policy): aktív munkakör employer_note mezője más bejelentkezett felhasználónak látszik');
+SELECT t.expect_error($$SELECT employer_note FROM public.job_role_env_values WHERE job_role_id = '22000000-0000-4000-8000-000000000022'$$, 'permission denied', 'F1.1: aktív munkakör employer_note mezője más munkáltatónak nem olvasható');
 RESET ROLE;
 
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -244,7 +244,7 @@ SET ROLE anon;
 SELECT t.expect_rows($$SELECT * FROM public.vk_job_roles WHERE id = '22000000-0000-4000-8000-000000000022'$$, 0, 'anon: felfüggesztett munkáltató munkaköre rejtett');
 SELECT t.expect_rows($$SELECT * FROM public.vk_opportunities WHERE id = '23000000-0000-4000-8000-000000000023'$$, 0, 'anon: felfüggesztett munkáltató lehetősége rejtett');
 SELECT t.expect_rows($$SELECT * FROM public.vk_public_job_role_env_values WHERE job_role_id = '22000000-0000-4000-8000-000000000022'$$, 0, 'anon: publikus nézet sem mutatja');
-SELECT t.expect_rows($$SELECT * FROM public.job_role_env_values WHERE job_role_id = '22000000-0000-4000-8000-000000000022'$$, 0, 'anon: közvetlen táblaolvasás sem mutatja');
+SELECT t.expect_rows($$SELECT id FROM public.job_role_env_values WHERE job_role_id = '22000000-0000-4000-8000-000000000022'$$, 0, 'anon: közvetlen táblaolvasás sem mutatja');
 RESET ROLE;
 
 SET ROLE authenticated;
