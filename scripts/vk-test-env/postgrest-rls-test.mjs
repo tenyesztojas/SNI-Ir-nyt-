@@ -114,6 +114,12 @@ await main(async () => {
     })
     await check('régi: régi kötésű új munkakör tiltott (cutover)', async () => denied(await legacy.from('vk_job_roles').insert({ employer_id: legEmp.id, title_hu: 'Kerülőút', status: 'active' })))
   }
+  // ── F2: a régi VédettMunka táblái kliensről nem érhetők el (ha a lezárás telepítve van) ──
+  if (process.env.VK_EXPECT_F2 === '1') {
+    await check('F2: anon nem olvashatja a régi employers táblát', async () => denied(await anon.from('employers').select('id').limit(1)))
+    await check('F2: bejelentkezett felhasználó nem olvashatja a saját régi sorát sem', async () => denied(await legacy.from('employers').select('id').limit(1)))
+    await check('F2: régi regisztráció közvetlen API-val tiltott', async () => denied(await legacy.from('employers').insert({ user_id: creds.E2E_LEGACY_ID, company_name: 'x' })))
+  }
   await check('anon: archivált régi munkakör nem publikus', async () => ((await anon.from('vk_job_roles').select('id').eq('id', 'e2e00000-0000-4000-8000-0000000000e3')).data ?? []).length === 0)
 
   const failed = results.filter(r => r[0] === 'FAIL').length

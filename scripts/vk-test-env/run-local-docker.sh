@@ -1,61 +1,137 @@
 #!/usr/bin/env bash
-# Védett Karrier – teljesen automatizált tesztfuttatás helyi, hivatalos Docker-alapú Supabase-zel.
+# Védett Karrier – egységes, teljesen automatizált tesztfuttatás (helyi, hivatalos Docker-alapú Supabase).
 #
-#   bash scripts/vk-test-env/run-local-docker.sh            # minden lépés
-#   bash scripts/vk-test-env/run-local-docker.sh --keep     # a végén nem állítja le a stacket
+#   bash scripts/vk-test-env/run-local-docker.sh            # minden lépés, a végén leállítja a stacket
+#   bash scripts/vk-test-env/run-local-docker.sh --keep     # a helyi Supabase fut tovább
+#   bash scripts/vk-test-env/run-local-docker.sh --fresh    # a helyi Supabase-t nulláról építi újra
 #
-# Lépések: supabase start (csak db, auth, rest, kong) → helyi env (.vk-test-env/local.env, gitignore-olt)
-# → manifest + hash → alap + VK + hotfix → tesztfiókok → szintetikus legacy + F1 atomi csomag
-# → PostgREST/RLS tesztek → next dev → E2E asztali és mobil. Hosztolt projektet nem érint, költsége nincs.
-# A helyi Supabase kulcsai a CLI nyilvános fejlesztői kulcsai; a szkript akkor sem írja ki őket.
-# Előfeltétel: Docker, Node 20+, npm ci; a supabase CLI-t, a pg-t és a playwrightot ideiglenesen telepíti.
-set -euo pipefail
+# Lépések: célvédelem → manifest/hash → alap+VK+hotfix → tesztfiókok → önálló hotfix API-teszt (F1 nélkül)
+# → szintetikus legacy + F1 atomi + F2 lezárás → PostgREST/RLS → SQL-jogosultsági tesztek (eldobható
+# postgres:16 konténer) → egységtesztek → typecheck → lint → build → next dev → E2E asztali+mobil
+# → összesítő (.vk-test-env/report.md). Kilépési kód: 0 csak akkor, ha minden lépés sikeres.
+# Újrafuttatható: az adatbázis-lépések idempotensek, a megszakadt futás maradványait (dev szerver,
+# SQL-konténer) induláskor eltakarítja. A naplók nem tartalmaznak kulcsot vagy jelszót.
+set -uo pipefail
 cd "$(dirname "$0")/../.."
-ROOT=$PWD; STACK=.vk-test-env/supabase-local; KEEP=${1:-}
-mkdir -p .vk-test-env "$STACK"
-command -v docker >/dev/null || { echo "MEGTAGADVA: Docker szükséges."; exit 2; }
-SB="npx --yes supabase@3"
-[ -d node_modules/pg ] || npm i --no-save pg@8 >/dev/null
-[ -d node_modules/playwright ] || { npm i --no-save playwright@1 >/dev/null; npx playwright install chromium >/dev/null; }
+ROOT=$PWD; STACK=.vk-test-env/supabase-local; LOGS=.vk-test-env/logs
+KEEP=0; FRESH=0
+for a in "$@"; do case $a in --keep) KEEP=1;; --fresh) FRESH=1;; esac; done
+mkdir -p "$STACK" "$LOGS"; rm -f "$LOGS"/*.log
+SB="npx --yes supabase@3"; SQLC=vk-sql-tests-pg
+declare -a NAMES=() STATUS=()
+FAILED=0
+step() {  # step <név> <parancs...>  – a kimenet a naplóba, a konzolra csak az eredmény
+  local name=$1; shift; local log="$LOGS/$(echo "$name" | tr ' /' '__').log"
+  if "$@" > "$log" 2>&1; then STATUS+=("PASS"); else STATUS+=("FAIL"); FAILED=1; fi
+  NAMES+=("$name"); printf '%-44s %s\n' "$name" "${STATUS[-1]}"
+  [ "${STATUS[-1]}" = FAIL ] && tail -15 "$log" | grep -viE "password|secret|eyJ" | sed 's/^/    /'
+  return 0
+}
+need_pass() { [ "${STATUS[-1]}" = PASS ] || { echo "Megszakítva: a(z) '${NAMES[-1]}' lépés hibája után a függő lépések nem futnak."; report; exit 1; }; }
+report() {
+  { echo "# Védett Karrier – összesített tesztjelentés"; echo; echo "Futás: $(date -Iseconds)  ·  commit: $(git rev-parse --short HEAD)"; echo
+    echo "| Lépés | Eredmény | Részlet |"; echo "|---|---|---|"
+    for i in "${!NAMES[@]}"; do
+      local log="$LOGS/$(echo "${NAMES[$i]}" | tr ' /' '__').log"
+      local d; d=$(grep -hoE '[0-9]+ PASS, [0-9]+ FAIL[^→]*|# (pass|fail) [0-9]+|exit=[0-9]+' "$log" 2>/dev/null | tr '\n' ' ' | cut -c1-90)
+      echo "| ${NAMES[$i]} | ${STATUS[$i]} | ${d} |"
+    done; } > .vk-test-env/report.md
+  echo "Összesítő: .vk-test-env/report.md · naplók: $LOGS/"
+}
+cleanup() {
+  [ -n "${DEV:-}" ] && kill "$DEV" 2>/dev/null
+  docker rm -f "$SQLC" >/dev/null 2>&1
+  [ "$KEEP" = 1 ] || (cd "$ROOT/$STACK" && $SB stop --no-backup >/dev/null 2>&1)
+}
+trap cleanup EXIT
 
-# 1) Helyi stack egy külön mappában (a repó migrációi így nem futnak automatikusan)
-if ! (cd "$STACK" && $SB status >/dev/null 2>&1); then
-  (cd "$STACK" && { [ -d supabase ] || $SB init --yes >/dev/null; } \
-    && $SB start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta,mailpit >/dev/null)
-fi
-(cd "$STACK" && $SB status -o json 2>/dev/null) | node -e '
-  let j="";process.stdin.on("data",d=>j+=d).on("end",()=>{j=JSON.parse(j.slice(j.indexOf("{")));
-  const e={VK_TEST_TARGET:"local",VK_TEST_SUPABASE_URL:j.API_URL,VK_TEST_DB_URL:j.DB_URL,VK_TEST_ANON_KEY:j.ANON_KEY,VK_TEST_SERVICE_ROLE_KEY:j.SERVICE_ROLE_KEY};
-  require("fs").writeFileSync(".vk-test-env/local.env",Object.entries(e).map(([k,v])=>`export ${k}=${JSON.stringify(v)}`).join("\n")+"\n",{mode:0o600})})'
+# 0) Előfeltételek, megszakadt futás maradványai
+command -v docker >/dev/null && docker info >/dev/null 2>&1 || { echo "MEGTAGADVA: futó Docker szükséges."; exit 2; }
+pkill -f "next dev -p 3000" 2>/dev/null; docker rm -f "$SQLC" >/dev/null 2>&1
+[ -d node_modules/pg ] || npm i --no-save pg@8 >/dev/null 2>&1
+[ -d node_modules/playwright ] || { npm i --no-save playwright@1 >/dev/null 2>&1; npx playwright install chromium >/dev/null 2>&1; }
+
+# 1) Helyi Supabase (csak db, auth, rest, kong) külön mappában – a repó migrációi nem futnak automatikusan
+start_stack() (   # alhéj: a cd nem hat a futtatóra
+  cd "$STACK" || exit 1
+  [ "$FRESH" = 1 ] && $SB stop --no-backup >/dev/null 2>&1
+  [ -d supabase ] || $SB init --yes >/dev/null || exit 1
+  set -o pipefail   # a CLI kiírja a helyi kulcsokat: a naplóba csak maszkolva kerülnek
+  $SB status >/dev/null 2>&1 || $SB start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta,mailpit 2>&1 \
+    | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/\1***/g; s/(JWT_SECRET[^,]*:)"[^"]*"/\1"***"/' || exit 1
+  $SB status -o json 2>/dev/null | node -e '
+    let j="";process.stdin.on("data",d=>j+=d).on("end",()=>{j=JSON.parse(j.slice(j.indexOf("{")));
+    const e={VK_TEST_TARGET:"local",VK_TEST_SUPABASE_URL:j.API_URL,VK_TEST_DB_URL:j.DB_URL,VK_TEST_ANON_KEY:j.ANON_KEY,VK_TEST_SERVICE_ROLE_KEY:j.SERVICE_ROLE_KEY};
+    require("fs").writeFileSync("../local.env",Object.entries(e).map(([k,v])=>`export ${k}=${JSON.stringify(v)}`).join("\n")+"\n",{mode:0o600})})'
+)
+step "helyi Supabase (Docker)" start_stack; need_pass
 set -a; source .vk-test-env/local.env; set +a
+[ "$FRESH" = 1 ] && rm -f .vk-test-env/credentials.local.json
 
-# 2) Adatbázis + fiókok + RLS
-node scripts/vk-test-env/manifest.mjs --check
-node scripts/vk/build-f1-atomic-deploy.mjs --check
-node scripts/vk-test-env/apply-db.mjs --apply --stop-before=fixture-legacy
-node scripts/vk-test-env/create-test-users.mjs --confirm-emails
+# 2) Adatbázis, fiókok, hotfix önállóan, F1 + F2, valódi API
+step "manifest és hash" node scripts/vk-test-env/manifest.mjs --check; need_pass
+step "F1 atomi fájl naprakész" node scripts/vk/build-f1-atomic-deploy.mjs --check; need_pass
+step "alap + VK + hotfix" node scripts/vk-test-env/apply-db.mjs --apply --stop-before=fixture-legacy; need_pass
+step "tesztfiókok" node scripts/vk-test-env/create-test-users.mjs --confirm-emails; need_pass
+if psql "$VK_TEST_DB_URL" -qAtc "select to_regclass('public.vk_employers') is null" | grep -q t; then
+  step "hotfix önállóan: Auth+PostgREST" node scripts/vk-test-env/hotfix-api-test.mjs
+else
+  NAMES+=("hotfix önállóan: Auth+PostgREST"); STATUS+=("SKIP (F1 már telepítve; --fresh)"); echo "hotfix önállóan: SKIP (az F1 már telepítve – teljes ellenőrzéshez: --fresh)"
+fi
 export VK_TEST_LEGACY_USER_ID=$(node -p 'require("./.vk-test-env/credentials.local.json").E2E_LEGACY_ID')
-node scripts/vk-test-env/apply-db.mjs --apply --with-fixture
-node scripts/vk-test-env/create-test-users.mjs --confirm-emails --register-b
-node scripts/vk-test-env/postgrest-rls-test.mjs
+step "legacy fixture + F1 atomi + F2" node scripts/vk-test-env/apply-db.mjs --apply --with-fixture; need_pass
+step "B munkáltató" node scripts/vk-test-env/create-test-users.mjs --confirm-emails --register-b
+VK_EXPECT_F2=1 step "PostgREST/RLS (valódi API)" node scripts/vk-test-env/postgrest-rls-test.mjs
 
-# 3) Helyi Next.js szerver a helyi Supabase-zel
+# 3) SQL-jogosultsági tesztek eldobható postgres:16 konténerben
+sql_tests() {
+  docker run -d --name "$SQLC" -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55433:5432 postgres:16 >/dev/null || return 1
+  for i in $(seq 1 30); do docker exec "$SQLC" pg_isready -q && break; sleep 1; done; sleep 2
+  export PGHOST=127.0.0.1 PGPORT=55433 PGUSER=postgres; local rc=0
+  for r in supabase/tests/security/run_all_hotfix_tests.sh supabase/tests/security/run_env_note_privacy_test.sh \
+           supabase/tests/security/run_legacy_lockdown_test.sh supabase/tests/vedett-karrier/run_vk_employers_test.sh \
+           supabase/tests/vedett-karrier/run_vk_cutover_test.sh supabase/tests/vedett-karrier/run_vk_atomic_deploy_test.sh; do
+    if out=$(bash "$r" 2>&1) && ! grep -qE "^FAIL|: FAIL|ERROR:" <<<"$out"; then echo "OK   $r ($(grep -c PASS <<<"$out") PASS)"; else echo "FAIL $r"; tail -5 <<<"$out"; rc=1; fi
+  done
+  echo "exit=$rc"; return $rc
+}
+step "SQL-jogosultsági tesztek" sql_tests
+docker rm -f "$SQLC" >/dev/null 2>&1
+
+# 4) Egységtesztek, typecheck, lint, build
+step "Karrier + biztonsági egységtesztek" bash -c 'set -o pipefail; node --test --experimental-strip-types __tests__/vedett-karrier/*.test.ts __tests__/security/*.test.ts 2>&1 | tail -12'
+step "typecheck" npx tsc --noEmit -p .
+step "lint" bash -c 'npx next lint > /tmp/vk-lint.$$ 2>&1; rc=$?; grep -c "Warning:" /tmp/vk-lint.$$ | sed "s/^/warnings: /"; grep " Error:" /tmp/vk-lint.$$; rm -f /tmp/vk-lint.$$; exit $rc'
 export NEXT_PUBLIC_SUPABASE_URL=$VK_TEST_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY=$VK_TEST_ANON_KEY \
   SUPABASE_SERVICE_ROLE_KEY=$VK_TEST_SERVICE_ROLE_KEY VK_EMPLOYER_REGISTRATION_OPEN=true NEXT_PUBLIC_SITE_URL=http://localhost:3000
-npx next dev -p 3000 > .vk-test-env/next-dev.log 2>&1 & DEV=$!
-trap 'kill $DEV 2>/dev/null || true; [ "$KEEP" = --keep ] || (cd "$ROOT/$STACK" && $SB stop >/dev/null 2>&1 || true)' EXIT
-for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/belepes && break; sleep 3; done
-curl -sf -o /dev/null http://localhost:3000/vedett-karrier/munkaltato || true   # előfordítás
+# A build fordítási ellenőrzés (hálózat nélkül): a repó Preview-izolációs módjában, aláíratlan helykitöltő
+# kulcsokkal fut, mert a „production” mód Upstash-kulcsot követel (lib/rate-limit). Titkot nem használ.
+build_check() (
+  b64() { printf '%s' "$1" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
+  local ref=csyjctsgmmxubibwrapv h; h=$(b64 '{"alg":"none","typ":"JWT"}')
+  export VERCEL_ENV=preview NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_SUPABASE_URL="https://$ref.supabase.co" \
+    NEXT_PUBLIC_SUPABASE_ANON_KEY="$h.$(b64 "{\"ref\":\"$ref\",\"role\":\"anon\"}").placeholdersig" \
+    SUPABASE_SERVICE_ROLE_KEY="$h.$(b64 "{\"ref\":\"$ref\",\"role\":\"service_role\"}").placeholdersig"
+  npx next build
+)
+step "next build" build_check
+git checkout -- tsconfig.tsbuildinfo 2>/dev/null
 
-# 4) E2E: mindkét nézet, mindegyikhez új „A” munkáltató (a felületen regisztrál)
-RC=0
-for vp in desktop mobile; do
-  node scripts/vk-test-env/create-test-users.mjs --confirm-emails --fresh-a >/dev/null
-  C=.vk-test-env/credentials.local.json
+# 5) Böngészős E2E (helyi szerver), mindkét nézethez új „A” munkáltató
+npx next dev -p 3000 > "$LOGS/next-dev.log" 2>&1 & DEV=$!
+for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/belepes && break; sleep 3; done
+curl -sf -o /dev/null http://localhost:3000/vedett-karrier/munkaltato; curl -s -o /dev/null http://localhost:3000/vedettmunka
+e2e() {
+  node scripts/vk-test-env/create-test-users.mjs --confirm-emails --fresh-a >/dev/null || return 1
+  local C=.vk-test-env/credentials.local.json k
   for k in EMPLOYER EMPLOYER2 ADMIN; do
-    export E2E_${k}_EMAIL="$(node -p "require('./$C').E2E_${k}_EMAIL")"
-    export E2E_${k}_PASSWORD="$(node -p "require('./$C').E2E_${k}_PASSWORD")"
+    export E2E_${k}_EMAIL="$(node -p "require('./$C').E2E_${k}_EMAIL")" E2E_${k}_PASSWORD="$(node -p "require('./$C').E2E_${k}_PASSWORD")"
   done
-  E2E_BASE_URL=http://localhost:3000 E2E_VIEWPORT=$vp node scripts/e2e/vedett-karrier-employer-e2e.mjs || RC=1
-done
-exit $RC
+  E2E_BASE_URL=http://localhost:3000 E2E_VIEWPORT=$1 node scripts/e2e/vedett-karrier-employer-e2e.mjs
+}
+step "E2E asztali" e2e desktop
+step "E2E mobil" e2e mobile
+step "F2 régi URL-ek (HTTP)" node scripts/vk-test-env/legacy-sunset-http-test.mjs
+
+report
+exit $FAILED
