@@ -8,7 +8,7 @@
 
 import { redirect, notFound } from 'next/navigation'
 import { createClient } from '../../../../../../lib/supabase/server'
-import { getEmployerByUserId, getJobRoleByIdForEmployer, getWorkplacesByEmployerId, getEnvValuesByJobRoleId } from '../../../../../../lib/vedett-karrier/employer/data'
+import { getEmployerByUserId, getJobRoleByIdForEmployer, getWorkplacesByEmployerId, getEnvValuesForOwner } from '../../../../../../lib/vedett-karrier/employer/data'
 import { getAllJobFamilies } from '../../../../../../lib/vedett-karrier/families/data'
 import { VKMM_SUB_DIMENSIONS } from '../../../../../../lib/vedett-karrier/seed/vkmm-seed'
 import JobRoleWizard from '../../../../../../components/vedett-karrier/employer/wizard/JobRoleWizard'
@@ -36,7 +36,7 @@ export default async function JobRoleEditPage({ params }: Props) {
     getJobRoleByIdForEmployer(params.id, employer.id),
     getWorkplacesByEmployerId(employer.id),
     getAllJobFamilies(),
-    getEnvValuesByJobRoleId(params.id),
+    getEnvValuesForOwner(params.id),
   ])
 
   if (!role) notFound()

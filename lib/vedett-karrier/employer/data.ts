@@ -205,15 +205,48 @@ export async function activateJobRole(roleId: string, employerId: string): Promi
 // VKMM Env Values
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * A job_role_env_values publikusan olvasható oszlopai. Az employer_note SZÁNDÉKOSAN
+ * hiányzik: anon/authenticated szerepkör nem olvashatja (oszlopjog, 20261211000100).
+ * `select('*')` ezért tilos ezen a táblán.
+ */
+export const ENV_VALUE_PUBLIC_COLUMNS =
+  'id, job_role_id, sub_dimension_code, ordinal_value, categorical_value, boolean_value, frequency_value, data_source, public_context_note, last_reviewed_at, created_at, updated_at'
+
+type PublicEnvValueRow = Omit<JobRoleEnvValueRow, 'employer_note'>
+
+function withoutNote(rows: PublicEnvValueRow[]): JobRoleEnvValueRow[] {
+  return rows.map(r => ({ ...r, employer_note: null }))
+}
+
+/** Publikus-biztos értékek (employer_note mindig null). Bárki hívhatja, RLS szerint. */
 export async function getEnvValuesByJobRoleId(roleId: string): Promise<JobRoleEnvValueRow[]> {
   const supabase = createClient()
   const { data, error } = await supabase
     .from('job_role_env_values')
-    .select('*')
+    .select(ENV_VALUE_PUBLIC_COLUMNS)
     .eq('job_role_id', roleId)
     .order('sub_dimension_code', { ascending: true })
   if (error) throw new Error(`getEnvValuesByJobRoleId: ${error.message}`)
-  return (data ?? []) as JobRoleEnvValueRow[]
+  return withoutNote((data ?? []) as unknown as PublicEnvValueRow[])
+}
+
+/**
+ * A tulajdonos nézete: a publikus értékek + a saját belső megjegyzések
+ * (vk_get_own_job_role_env_notes RPC – csak a saját munkakörre ad vissza sort).
+ */
+export async function getEnvValuesForOwner(roleId: string): Promise<JobRoleEnvValueRow[]> {
+  const supabase = createClient()
+  const [values, notes] = await Promise.all([
+    getEnvValuesByJobRoleId(roleId),
+    supabase.rpc('vk_get_own_job_role_env_notes', { p_job_role_id: roleId }),
+  ])
+  if (notes.error) throw new Error(`getEnvValuesForOwner: ${notes.error.message}`)
+  const noteByCode = new Map<string, string | null>(
+    ((notes.data ?? []) as { sub_dimension_code: string; employer_note: string | null }[])
+      .map(n => [n.sub_dimension_code, n.employer_note])
+  )
+  return values.map(v => ({ ...v, employer_note: noteByCode.get(v.sub_dimension_code) ?? null }))
 }
 
 /** Upsert egy sub_dimension értéket. Ellenőrzi az ownership-et a join-on keresztül. */
@@ -234,7 +267,7 @@ export async function upsertEnvValue(
   if (!role) throw new Error('upsertEnvValue: job role nem található vagy nincs jogosultság')
 
   const supabase = createClient()
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('job_role_env_values')
     .upsert(
       {
@@ -245,7 +278,6 @@ export async function upsertEnvValue(
         boolean_value: booleanValue,
         frequency_value: frequencyValue,
         data_source: dataSource,
-        employer_note: employerNote,
         public_context_note: publicContextNote,
         last_reviewed_at: new Date().toISOString(),
       },
@@ -253,8 +285,24 @@ export async function upsertEnvValue(
         onConflict: 'job_role_id,sub_dimension_code',
       }
     )
-    .select()
-    .single()
+  // Nincs RETURNING *: az employer_note oszlopot a hívó szerepkör nem olvashatja.
+  // Ugyanezért az employer_note nem kerülhet az upsertbe (ON CONFLICT … = EXCLUDED.employer_note
+  // SELECT-jogot igényelne); külön UPDATE írja, amely csak UPDATE-jogot kér.
   if (error) throw new Error(`upsertEnvValue: ${error.message}`)
-  return data as JobRoleEnvValueRow
+
+  const { error: noteError } = await supabase
+    .from('job_role_env_values')
+    .update({ employer_note: employerNote })
+    .eq('job_role_id', jobRoleId)
+    .eq('sub_dimension_code', subDimensionCode)
+  if (noteError) throw new Error(`upsertEnvValue (employer_note): ${noteError.message}`)
+
+  const { data, error: readError } = await supabase
+    .from('job_role_env_values')
+    .select(ENV_VALUE_PUBLIC_COLUMNS)
+    .eq('job_role_id', jobRoleId)
+    .eq('sub_dimension_code', subDimensionCode)
+    .single()
+  if (readError) throw new Error(`upsertEnvValue: ${readError.message}`)
+  return { ...(data as unknown as PublicEnvValueRow), employer_note: employerNote }
 }
