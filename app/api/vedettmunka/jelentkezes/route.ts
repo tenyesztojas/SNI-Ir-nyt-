@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getResend } from "@/lib/resend";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
@@ -14,6 +15,16 @@ const ALLOWED_CV_MIME = new Set([
 
 const ALLOWED_CV_EXT = new Set([".pdf", ".doc", ".docx"]);
 
+/** HTML-escape a munkáltatónak küldött e-mail törzséhez (biztonsági javítás). */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 /** Veszélyes karakterek eltávolítása fájlnévből */
 function sanitizeFilename(name: string): string {
   return name
@@ -24,11 +35,18 @@ function sanitizeFilename(name: string): string {
 
 export async function POST(request: Request) {
   try {
+    // Biztonság: csak bejelentkezett felhasználó küldhet jelentkezést; a naplóba a
+    // munkamenet azonosítója kerül, nem a kliens által küldött user_id / employer_id.
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: "Bejelentkezés szükséges." }, { status: 401 });
+    }
+
     const formData = await request.formData();
 
     const jobId        = (formData.get("job_id") as string)?.trim();
-    const employerId   = (formData.get("employer_id") as string)?.trim();
-    const userId       = (formData.get("user_id") as string)?.trim();
+    const userId       = user.id;
     const name         = (formData.get("applicant_name") as string)?.trim();
     const email        = (formData.get("applicant_email") as string)?.trim();
     const message      = (formData.get("message") as string)?.trim() ?? "";
@@ -78,14 +96,17 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const { data: job } = await admin
       .from("job_posts")
-      .select("title, application_email, employer_id, employers(company_name, privacy_policy_url)")
+      .select("title, status, application_email, employer_id, employers(company_name, privacy_policy_url)")
       .eq("id", jobId)
       .single();
 
-    if (!job) {
+    // Biztonság: csak publikált hirdetésre lehet jelentkezni (a service_role kliens
+    // az RLS-t megkerüli, ezért a státuszt itt kell ellenőrizni).
+    if (!job || job.status !== "published") {
       return NextResponse.json({ error: "A lehetőség nem található." }, { status: 404 });
     }
 
+    const employerId = job.employer_id as string | null;
     const applicationEmail = job.application_email;
     const jobTitle = job.title;
     const empData = (job.employers as { company_name: string; privacy_policy_url: string | null }[] | null)?.[0];
@@ -99,12 +120,12 @@ export async function POST(request: Request) {
 
     const htmlBody = `
       <h2 style="color:#123A5C">Új ${tipus} – Védett Karrier</h2>
-      <p><strong>Lehetőség:</strong> ${jobTitle}</p>
-      <p><strong>Karrierpartner:</strong> ${companyName}</p>
+      <p><strong>Lehetőség:</strong> ${escapeHtml(jobTitle ?? "")}</p>
+      <p><strong>Karrierpartner:</strong> ${escapeHtml(companyName)}</p>
       <hr>
-      <p><strong>Neve:</strong> ${name}</p>
-      <p><strong>E-mail:</strong> <a href="mailto:${email}">${email}</a></p>
-      ${message ? `<p><strong>Üzenet:</strong></p><p style="white-space:pre-wrap">${message.replace(/</g, "&lt;")}</p>` : ""}
+      <p><strong>Neve:</strong> ${escapeHtml(name)}</p>
+      <p><strong>E-mail:</strong> <a href="mailto:${encodeURIComponent(email)}">${escapeHtml(email)}</a></p>
+      ${message ? `<p><strong>Üzenet:</strong></p><p style="white-space:pre-wrap">${escapeHtml(message)}</p>` : ""}
       <hr>
       <p style="font-size:12px;color:#888">
         Ez a ${tipus} a Védett Karrier felületen keresztül érkezett.<br>
