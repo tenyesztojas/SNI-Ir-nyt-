@@ -7,6 +7,7 @@ db="vk_legal_scratch_$$"; psql -q -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATA
 trap "psql -q -d postgres -c 'DROP DATABASE IF EXISTS $db' >/dev/null" EXIT
 P="psql -q -v ON_ERROR_STOP=1 -d $db"; export PGOPTIONS='-c search_path=public,extensions'
 $P -f "$ROOT/supabase/tests/security/_supabase_stub.sql" >/dev/null
+$P -f "$ROOT/supabase/tests/security/_vault_stub.sql" >/dev/null
 for m in 20260829_vedettmunka 20260903_vedett_karrier_foundation 20260903_vedett_karrier_sprint3 20260903_vedett_karrier_sprint4 \
          20260903_vedett_karrier_sprint5 20260903_vedett_karrier_sprint6; do $P -f "$ROOT/supabase/migrations/$m.sql" >/dev/null 2>&1; done
 for m in 20261211000000_vedettmunka_employers_status_guard 20261211000050_vedett_karrier_env_note_column_privacy \

@@ -64,3 +64,16 @@ describe('F5 – kapuk és szövegek', () => {
       assert.match(read(f), /await requireKarrierPersonalization\(user\.id/, f)
   })
 })
+
+describe('F6 – HMAC-álnevesítés', () => {
+  it('nincs só nélküli hash-tartalék; verziózott Vault-kulcs, hiányzó kulcsnál fail-closed', () => {
+    assert.doesNotMatch(MIG, /encode\(extensions\.digest\(/)
+    assert.match(MIG, /vault\.decrypted_secrets/); assert.match(MIG, /vk_legal_hmac_key_missing/)
+    assert.match(MIG, /'hmac-v' \|\| k\.version/)
+    assert.match(MIG, /REVOKE ALL ON FUNCTION public\.vk__hmac_key\(int\), public\.vk__subject_ref\(uuid, int\)/)
+  })
+  it('a helyi tesztkulcs csak a tesztkörnyezeti fájlban jön létre, értéke sehol nincs a repóban', () => {
+    assert.match(read('supabase/test-env/karrier/95_local_feature_flags.sql'), /gen_random_bytes\(32\)/)
+    assert.doesNotMatch(read('docs/vedett-karrier/F6_F7_RELEASE_RUNBOOK.md'), /[0-9a-f]{64}/)
+  })
+})

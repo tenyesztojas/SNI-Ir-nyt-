@@ -36,6 +36,45 @@ DROP POLICY IF EXISTS vk_employers_registration_gate ON public.vk_employers;
 CREATE POLICY vk_employers_registration_gate ON public.vk_employers AS RESTRICTIVE FOR INSERT TO anon, authenticated
   WITH CHECK (public.vk_setting_enabled('employer_registration_enabled'));
 
+-- 0b) Álnevesítés: HMAC-SHA256 verziózott titkos kulccsal (Supabase Vault: vault.decrypted_secrets,
+--     név: vk_legal_hmac_v<N>). Ez álnevesítés, NEM anonimizálás. Hiányzó kulcsnál a jogi esemény NEM
+--     rögzíthető (fail-closed, hash-alapú tartalék nincs). Új kulcsverzió csak az új eseményekre vonatkozik;
+--     a meglévő bizonyítékokat nem írjuk át (a subject_ref előtagja rögzíti a verziót).
+CREATE OR REPLACE FUNCTION public.vk__hmac_key(p_version int DEFAULT NULL, OUT version int, OUT key text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  SELECT substring(s.name from '^vk_legal_hmac_v([0-9]+)$')::int, s.decrypted_secret INTO version, key
+    FROM vault.decrypted_secrets s
+   WHERE s.name ~ '^vk_legal_hmac_v[0-9]+$'
+     AND (p_version IS NULL OR substring(s.name from '^vk_legal_hmac_v([0-9]+)$')::int = p_version)
+   ORDER BY substring(s.name from '^vk_legal_hmac_v([0-9]+)$')::int DESC LIMIT 1;
+  IF key IS NULL OR length(key) < 32 THEN
+    RAISE EXCEPTION 'vk_legal_hmac_key_missing' USING ERRCODE = '55000';
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.vk__subject_ref(p_user uuid, p_version int DEFAULT NULL) RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE k record;
+BEGIN
+  SELECT * INTO k FROM vk__hmac_key(p_version);
+  RETURN 'hmac-v' || k.version || ':' || encode(extensions.hmac(p_user::text, k.key, 'sha256'), 'hex');
+END $$;
+
+-- Adatvédelmi megkereséshez (service_role): egy felhasználó lehetséges álnevei minden kulcsverzióval.
+CREATE OR REPLACE FUNCTION public.vk_legal_subject_refs(p_user uuid) RETURNS SETOF text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v int;
+BEGIN
+  FOR v IN SELECT substring(name from '^vk_legal_hmac_v([0-9]+)$')::int FROM vault.decrypted_secrets
+            WHERE name ~ '^vk_legal_hmac_v[0-9]+$' LOOP
+    RETURN NEXT vk__subject_ref(p_user, v);
+  END LOOP;
+END $$;
+REVOKE ALL ON FUNCTION public.vk__hmac_key(int), public.vk__subject_ref(uuid, int), public.vk_legal_subject_refs(uuid)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.vk_legal_subject_refs(uuid) TO service_role;
+
 -- 1) Dokumentumverziók
 CREATE TABLE IF NOT EXISTS public.vk_legal_documents (
   code        text NOT NULL,
@@ -186,7 +225,7 @@ BEGIN
     SELECT sha256 INTO sha FROM vk_legal_documents WHERE code = doc AND version = ver;
   END IF;
   INSERT INTO vk_legal_events (user_id, subject_ref, event_type, document_code, document_version, document_sha256)
-  VALUES (uid, encode(extensions.digest(uid::text, 'sha256'), 'hex'), p_event_type, doc, ver, sha);
+  VALUES (uid, vk__subject_ref(uid), p_event_type, doc, ver, sha);
   IF p_event_type = 'personalization_consent_given' THEN
     INSERT INTO vk_consent_state (user_id, personalization) VALUES (uid, true)
     ON CONFLICT (user_id) DO UPDATE SET personalization = true, updated_at = now();
@@ -203,7 +242,7 @@ BEGIN
   INSERT INTO vk_consent_state (user_id, personalization) VALUES (uid, false)
   ON CONFLICT (user_id) DO UPDATE SET personalization = false, updated_at = now();
   INSERT INTO vk_legal_events (user_id, subject_ref, event_type, document_code, document_version)
-  VALUES (uid, encode(extensions.digest(uid::text, 'sha256'), 'hex'), 'personalization_consent_withdrawn', 'VK-PRIV', vk_current_legal_version('VK-PRIV'));
+  VALUES (uid, vk__subject_ref(uid), 'personalization_consent_withdrawn', 'VK-PRIV', vk_current_legal_version('VK-PRIV'));
   WITH d1 AS (DELETE FROM work_preference_documents WHERE user_id = uid RETURNING 1),
        d2 AS (DELETE FROM vk_compatibility_results WHERE user_id = uid RETURNING 1),
        d3 AS (DELETE FROM career_interests WHERE user_id = uid RETURNING 1),
@@ -249,7 +288,7 @@ BEGIN
    WHERE id = p_document_id AND user_id = uid;
   IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002'; END IF;
   INSERT INTO vk_legal_events (user_id, subject_ref, event_type, document_code, document_version)
-  VALUES (uid, encode(extensions.digest(uid::text, 'sha256'), 'hex'), 'share_consent_given', 'VK-PRIV', vk_current_legal_version('VK-PRIV'));
+  VALUES (uid, vk__subject_ref(uid), 'share_consent_given', 'VK-PRIV', vk_current_legal_version('VK-PRIV'));
   RETURN jsonb_build_object('share_token', tok, 'share_expires_at', exp);
 END $$;
 
@@ -261,7 +300,7 @@ BEGIN
   UPDATE work_preference_documents SET is_shared = false, share_token = NULL, share_expires_at = NULL
    WHERE id = p_document_id AND user_id = uid;
   INSERT INTO vk_legal_events (user_id, subject_ref, event_type)
-  VALUES (uid, encode(extensions.digest(uid::text, 'sha256'), 'hex'), 'share_revoked');
+  VALUES (uid, vk__subject_ref(uid), 'share_revoked');
 END $$;
 
 -- Tokennel olvasás: csak érvényes (nem lejárt) token, a tulajdonos élő hozzájárulása mellett, és csak a

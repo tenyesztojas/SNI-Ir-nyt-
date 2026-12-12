@@ -41,6 +41,9 @@ if (process.argv.includes('--pre')) {
         ok(!r.some(x => x.enabled), `funkciókapcsolók zárva: ${JSON.stringify(r)}`)
         ok(!(await q(`select count(*)::int n from pg_policies where policyname = 'work_pref_doc_shared_read'`)).n, 'a token nélkül listázható megosztási policy nincs')
         ok(await fn('vk_personalization_ok'), 'hozzájárulási kapu függvényei megvannak')
+        // A titok értékét NEM olvassuk: csak a kulcs létezését és verzióját (név alapján).
+        const keys = (await db.query(`select name from vault.secrets where name ~ '^vk_legal_hmac_v[0-9]+$' order by name`)).rows.map(r => r.name)
+        ok(keys.length > 0, `jogi napló HMAC-kulcs provisionálva (verziók: ${keys.join(', ') || 'nincs'})`)
       } else console.log('Info: az F5 még nincs telepítve')
     }
     const mig = await has('supabase_migrations.schema_migrations')

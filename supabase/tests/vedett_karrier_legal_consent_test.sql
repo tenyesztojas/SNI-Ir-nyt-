@@ -11,6 +11,13 @@ INSERT INTO auth.users(id) VALUES ('a1000000-0000-4000-8000-0000000000a1'), ('b2
 \set A '\'a1000000-0000-4000-8000-0000000000a1\''
 \set B '\'b2000000-0000-4000-8000-0000000000b2\''
 
+-- HMAC-kulcs nélkül a jogi esemény nem rögzíthető (fail-closed, nincs hash-tartalék)
+SET ROLE authenticated; SELECT t.as_user(:A);
+SELECT t.err($$SELECT vk_record_legal_event('terms_accepted')$$, 'hiányzó HMAC-kulcsnál nincs eseményrögzítés');
+SELECT t.err($$SELECT vk__subject_ref(auth.uid())$$, 'kliens nem hívhatja a HMAC-függvényt');
+SELECT t.err($$SELECT * FROM vault.decrypted_secrets$$, 'kliens nem olvashatja a titkokat');
+RESET ROLE;
+SELECT vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'vk_legal_hmac_v1', 'helyi teszt');
 -- Kapcsolók zárva (production alapállapot): közvetlen API-val sem lehet hozzájárulni / munkáltatót regisztrálni
 SET ROLE authenticated; SELECT t.as_user(:A);
 SELECT vk_record_legal_event('terms_accepted'); SELECT vk_record_legal_event('privacy_acknowledged'); SELECT vk_record_legal_event('age_18_confirmed');
@@ -86,8 +93,17 @@ SELECT t.ok(NOT vk_karrier_access_ok(:A), 'új ÁSZF-verzió után újra el kell
 DELETE FROM vk_legal_documents WHERE version = '1.1';
 -- Fióktörlés: minimális bizonyíték marad, személyes kötés nélkül
 DELETE FROM auth.users WHERE id = :A;
-SELECT t.ok((SELECT count(*) FROM vk_legal_events WHERE user_id IS NULL AND subject_ref = encode(extensions.digest('a1000000-0000-4000-8000-0000000000a1', 'sha256'), 'hex')) >= 6,
-            'fióktörlés: a bizonyíték álnevesítve megmarad');
+SELECT t.ok((SELECT count(*) FROM vk_legal_events WHERE user_id IS NULL AND subject_ref IN (SELECT vk_legal_subject_refs('a1000000-0000-4000-8000-0000000000a1'))) >= 6,
+            'fióktörlés: a bizonyíték HMAC-álnévvel megmarad és adatvédelmi megkereséshez visszakereshető');
+SELECT t.ok(NOT EXISTS (SELECT 1 FROM vk_legal_events WHERE subject_ref = encode(extensions.digest('a1000000-0000-4000-8000-0000000000a1', 'sha256'), 'hex'))
+            AND (SELECT bool_and(subject_ref LIKE 'hmac-v1:%') FROM vk_legal_events), 'nincs só nélküli hash, minden álnév HMAC v1');
+-- Kulcsrotáció: új események v2-vel, a régi bizonyítékok változatlanok
+CREATE TEMP TABLE before_rot AS SELECT id, subject_ref FROM vk_legal_events;
+SELECT vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'vk_legal_hmac_v2', 'helyi teszt v2');
+SET ROLE authenticated; SELECT t.as_user(:B); SELECT vk_record_legal_event('terms_accepted'); RESET ROLE;
+SELECT t.ok((SELECT subject_ref LIKE 'hmac-v2:%' FROM vk_legal_events ORDER BY id DESC LIMIT 1), 'rotáció után az új esemény v2-es álnevet kap');
+SELECT t.ok(NOT EXISTS (SELECT 1 FROM before_rot b JOIN vk_legal_events e USING (id) WHERE e.subject_ref <> b.subject_ref), 'rotáció után a korábbi bizonyítékok változatlanok');
+SELECT t.ok((SELECT count(*) FROM vk_legal_subject_refs(:B)) = 2, 'a visszakereséshez mindkét kulcsverzió elérhető');
 -- Megőrzési cleanup: dry-run nem töröl; csak service_role
 SET ROLE authenticated; SELECT t.err($$SELECT vk_retention_cleanup(false)$$, 'cleanup kliensről tiltott'); RESET ROLE;
 INSERT INTO vk_employer_status_events(actor_user_id, actor_kind, from_status, to_status, reason, created_at) VALUES
