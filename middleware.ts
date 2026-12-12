@@ -257,10 +257,12 @@ export async function middleware(request: NextRequest) {
   // ── Share token oldal: noindex + private cache ─────────────────────────────
   // A megosztott preferencialap személyes adatot tartalmaz.
   // Crawlerek és cache-ek nem tárolhatják.
-  if (/^\/vedett-karrier\/preferencialap\/megosztas\//.test(path)) {
-    response.headers.set("X-Robots-Tag",   "noindex, nofollow");
-    response.headers.set("Cache-Control",  "private, no-store");
-    response.headers.set("Pragma",         "no-cache");
+  // F6: a Karrier személyes oldalai is; a megosztási token Referer-fejlécben sem szivároghat (no-referrer).
+  if (/^\/vedett-karrier\/(preferencialap|munkaprofil|kepessegek|karrieriranytu|kompatibilitas|hozzajarulas)(\/|$)/.test(path)) {
+    response.headers.set("X-Robots-Tag",    "noindex, nofollow");
+    response.headers.set("Cache-Control",   "private, no-store");
+    response.headers.set("Pragma",          "no-cache");
+    response.headers.set("Referrer-Policy", "no-referrer");
   }
 
   return response;

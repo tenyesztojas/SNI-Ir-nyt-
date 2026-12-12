@@ -53,19 +53,23 @@ export async function getPreferenceDocumentById(
  * Megosztott dokumentum token alapján (anon is). F5: csak érvényes, nem lejárt token és a tulajdonos
  * élő hozzájárulása mellett ad eredményt (vk_get_shared_preference_document); érvénytelen tokenre null.
  */
+export interface SharedPreferenceDocument {
+  title_hu: string
+  generated_text_hu: string
+  selected_dimension_codes: string[]
+  updated_at: string
+  share_expires_at: string
+}
 export async function getSharedPreferenceDocument(
   shareToken: string,
-): Promise<PreferenceDocumentRow | null> {
+): Promise<SharedPreferenceDocument | null> {
   if (!/^[0-9a-f-]{36}$/i.test(shareToken)) return null
   const supabase = createClient()
   const { data: rows, error } = await supabase.rpc('vk_get_shared_preference_document', { p_token: shareToken })
   if (error) throw new Error('getSharedPreferenceDocument: lekérdezési hiba')
   const data = Array.isArray(rows) ? rows[0] : null
   if (!data) return null
-  return {
-    ...data,
-    selected_dimension_codes: (data.selected_dimension_codes as string[]) ?? [],
-  } as PreferenceDocumentRow
+  return { ...data, selected_dimension_codes: (data.selected_dimension_codes as string[]) ?? [] } as SharedPreferenceDocument
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

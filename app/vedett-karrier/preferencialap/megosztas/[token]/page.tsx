@@ -27,6 +27,7 @@ export async function generateMetadata({ params }: Props) {
       index:  false,
       follow: false,
     },
+    referrer: 'no-referrer',
   }
 }
 

@@ -167,7 +167,17 @@
         "f1-atomic",
         "f4-reference-provenance"
       ],
-      "sha256": "5065dc71d0dc30e2193b8271d43f4092ca62bde5f281ac8296e536666dff8fe5"
+      "sha256": "3dcd40f84e8937dd7f42b4e6aaad83b971fe8e2e0553b049c6e6ccdff12e025c"
+    },
+    {
+      "order": 16,
+      "id": "test-feature-flags",
+      "path": "supabase/test-env/karrier/95_local_feature_flags.sql",
+      "kind": "csak helyi teszt: funkciókapcsolók nyitása (productionben tilos)",
+      "depends_on": [
+        "f5-legal-consent"
+      ],
+      "sha256": "85577f210db22a2ca53e2d2c4efc4be78e1fcaf3b7a6837582769f74953a908d"
     }
   ],
   "included_in_atomic": [

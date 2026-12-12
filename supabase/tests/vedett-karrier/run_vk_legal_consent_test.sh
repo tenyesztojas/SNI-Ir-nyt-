@@ -18,6 +18,7 @@ $P -f "$ROOT/supabase/tests/vedett_karrier_legal_consent_test.sql" 2>&1 | grep -
 # Versenyhelyzet: írás a folyamatban lévő visszavonás alatt → a visszavonás után sem maradhat adat
 C="'c3000000-0000-4000-8000-0000000000c3'"
 $P -q -c "INSERT INTO auth.users(id) VALUES ($C)" >/dev/null
+$P -q -c "INSERT INTO vk_settings(key, enabled) VALUES ('personal_features_enabled', true) ON CONFLICT (key) DO UPDATE SET enabled = true" >/dev/null
 $P -q >/dev/null <<SQL
 SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', $C, false);
 SELECT vk_record_legal_event('terms_accepted'); SELECT vk_record_legal_event('privacy_acknowledged');

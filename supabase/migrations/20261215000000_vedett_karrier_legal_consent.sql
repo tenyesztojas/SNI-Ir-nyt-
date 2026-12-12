@@ -15,6 +15,27 @@
 -- - Megőrzési cleanup: csak service_role, dry-run alapértelmezés.
 -- ============================================================================
 
+-- 0) Adatbázis-szintű funkciókapcsolók (alapértelmezés: ZÁRT). Csak service_role/postgres állíthatja.
+--    Productionben a jogi jóváhagyás, DPIA és szakmai validáció nélkül zárva marad; a helyi tesztkörnyezet nyitja.
+CREATE TABLE IF NOT EXISTS public.vk_settings (
+  key        text PRIMARY KEY CHECK (key IN ('personal_features_enabled', 'employer_registration_enabled')),
+  enabled    boolean NOT NULL DEFAULT false,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.vk_settings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.vk_settings FROM PUBLIC, anon, authenticated;
+CREATE OR REPLACE FUNCTION public.vk_setting_enabled(p_key text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT coalesce((SELECT enabled FROM vk_settings WHERE key = p_key), false)
+$$;
+REVOKE ALL ON FUNCTION public.vk_setting_enabled(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.vk_setting_enabled(text) TO anon, authenticated, service_role;
+
+-- Új munkáltatói regisztráció közvetlen API-val sem lehetséges, amíg a kapcsoló zárt.
+DROP POLICY IF EXISTS vk_employers_registration_gate ON public.vk_employers;
+CREATE POLICY vk_employers_registration_gate ON public.vk_employers AS RESTRICTIVE FOR INSERT TO anon, authenticated
+  WITH CHECK (public.vk_setting_enabled('employer_registration_enabled'));
+
 -- 1) Dokumentumverziók
 CREATE TABLE IF NOT EXISTS public.vk_legal_documents (
   code        text NOT NULL,
@@ -90,7 +111,8 @@ CREATE POLICY vk_consent_state_own_read ON public.vk_consent_state FOR SELECT TO
 REVOKE INSERT, UPDATE, DELETE ON public.vk_consent_state FROM PUBLIC, anon, authenticated;
 
 -- Belépési feltételek: az aktuális ÁSZF elfogadva, az aktuális tájékoztató megismerve, 18+ nyilatkozat.
-CREATE OR REPLACE FUNCTION public.vk_karrier_access_ok(p_user uuid) RETURNS boolean
+-- Kliens-szerepkör csak a SAJÁT állapotát kérdezheti le (különben más felhasználóról is választ adna).
+CREATE OR REPLACE FUNCTION public.vk__access_ok(p_user uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT p_user IS NOT NULL
     AND EXISTS (SELECT 1 FROM vk_legal_events WHERE user_id = p_user AND event_type = 'terms_accepted'
@@ -102,11 +124,11 @@ $$;
 
 -- Személyre szabás: belépési feltételek + érvényes kifejezett hozzájárulás az aktuális tájékoztatóhoz.
 -- A sorzár (FOR SHARE) miatt egy folyamatban lévő visszavonás után az írás elutasításra kerül.
-CREATE OR REPLACE FUNCTION public.vk_personalization_ok(p_user uuid) RETURNS boolean
+CREATE OR REPLACE FUNCTION public.vk__personalization_ok(p_user uuid) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v boolean;
 BEGIN
-  IF p_user IS NULL OR NOT vk_karrier_access_ok(p_user) THEN RETURN false; END IF;
+  IF p_user IS NULL OR NOT vk__access_ok(p_user) OR NOT vk_setting_enabled('personal_features_enabled') THEN RETURN false; END IF;
   SELECT personalization INTO v FROM vk_consent_state WHERE user_id = p_user FOR SHARE;
   IF NOT coalesce(v, false) THEN RETURN false; END IF;
   RETURN (SELECT event_type = 'personalization_consent_given' AND document_version = vk_current_legal_version('VK-PRIV')
@@ -116,15 +138,33 @@ BEGIN
 END $$;
 
 -- Olvasási változat (sorzár nélkül): az olvasó (read-only) tranzakciókban is használható RLS USING-feltétel.
-CREATE OR REPLACE FUNCTION public.vk_personalization_active(p_user uuid) RETURNS boolean
+CREATE OR REPLACE FUNCTION public.vk__personalization_active(p_user uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT p_user IS NOT NULL AND vk_karrier_access_ok(p_user)
+  SELECT p_user IS NOT NULL AND vk__access_ok(p_user) AND vk_setting_enabled('personal_features_enabled')
     AND coalesce((SELECT personalization FROM vk_consent_state WHERE user_id = p_user), false)
     AND coalesce((SELECT event_type = 'personalization_consent_given' AND document_version = vk_current_legal_version('VK-PRIV')
           FROM vk_legal_events WHERE user_id = p_user
             AND event_type IN ('personalization_consent_given', 'personalization_consent_withdrawn')
           ORDER BY created_at DESC, id DESC LIMIT 1), false)
 $$;
+
+-- Nyilvános burkolók: kliens-szerepkör (anon/authenticated) csak a SAJÁT állapotát kérdezheti le,
+-- így a függvények nem szolgálnak orákulumként más felhasználók hozzájárulásáról (F6 biztonsági javítás).
+CREATE OR REPLACE FUNCTION public.vk__caller_may_ask(p_user uuid) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT coalesce(current_setting('role', true), '') NOT IN ('anon', 'authenticated') OR p_user = auth.uid()
+$$;
+CREATE OR REPLACE FUNCTION public.vk_karrier_access_ok(p_user uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT vk__caller_may_ask(p_user) AND vk__access_ok(p_user) $$;
+CREATE OR REPLACE FUNCTION public.vk_personalization_active(p_user uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT vk__caller_may_ask(p_user) AND vk__personalization_active(p_user) $$;
+CREATE OR REPLACE FUNCTION public.vk_personalization_ok(p_user uuid) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN RETURN vk__caller_may_ask(p_user) AND vk__personalization_ok(p_user); END $$;
+REVOKE ALL ON FUNCTION public.vk__access_ok(uuid), public.vk__personalization_active(uuid), public.vk__personalization_ok(uuid)
+  FROM PUBLIC, anon, authenticated;
 
 -- 4) Esemény rögzítése (csak a saját, hitelesített felhasználó; csak az aktuális verzió)
 CREATE OR REPLACE FUNCTION public.vk_record_legal_event(p_event_type text) RETURNS void
@@ -138,7 +178,7 @@ BEGIN
            WHEN 'age_18_confirmed' THEN NULL
            ELSE 'invalid' END;
   IF doc = 'invalid' THEN RAISE EXCEPTION 'invalid_event_type' USING ERRCODE = '22023'; END IF;
-  IF p_event_type = 'personalization_consent_given' AND NOT vk_karrier_access_ok(uid) THEN
+  IF p_event_type = 'personalization_consent_given' AND (NOT vk__access_ok(uid) OR NOT vk_setting_enabled('personal_features_enabled')) THEN
     RAISE EXCEPTION 'karrier_terms_required' USING ERRCODE = '42501';
   END IF;
   IF doc IS NOT NULL THEN
@@ -182,7 +222,7 @@ GRANT EXECUTE ON FUNCTION public.vk_record_legal_event(text), public.vk_withdraw
   public.vk_personalization_ok(uuid), public.vk_karrier_access_ok(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.vk_current_legal_version(text) TO anon, authenticated;
 -- A kapufüggvényeket az anon szerepkör RLS-ellenőrzése is hívja (NULL felhasználóra false-t adnak).
-GRANT EXECUTE ON FUNCTION public.vk_personalization_ok(uuid), public.vk_karrier_access_ok(uuid), public.vk_personalization_active(uuid) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.vk_personalization_ok(uuid), public.vk_karrier_access_ok(uuid), public.vk_personalization_active(uuid), public.vk__caller_may_ask(uuid) TO anon, authenticated;
 
 -- 6) Fail-closed kapu a személyre szabott táblákon (RESTRICTIVE: a meglévő tulajdonosi policyk mellé)
 DO $$
@@ -224,13 +264,17 @@ BEGIN
   VALUES (uid, encode(extensions.digest(uid::text, 'sha256'), 'hex'), 'share_revoked');
 END $$;
 
--- Tokennel olvasás: csak érvényes (nem lejárt) token, és ha a tulajdonos hozzájárulása még érvényes.
-CREATE OR REPLACE FUNCTION public.vk_get_shared_preference_document(p_token uuid) RETURNS SETOF public.work_preference_documents
+-- Tokennel olvasás: csak érvényes (nem lejárt) token, a tulajdonos élő hozzájárulása mellett, és csak a
+-- megjelenítéshez szükséges oszlopok (a tulajdonos azonosítója és a token nem kerül ki – F6 javítás).
+DROP FUNCTION IF EXISTS public.vk_get_shared_preference_document(uuid);
+CREATE FUNCTION public.vk_get_shared_preference_document(p_token uuid)
+RETURNS TABLE (title_hu text, generated_text_hu text, selected_dimension_codes jsonb, updated_at timestamptz, share_expires_at timestamptz)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT d.* FROM work_preference_documents d
+  SELECT d.title_hu, d.generated_text_hu, d.selected_dimension_codes, d.updated_at, d.share_expires_at
+    FROM work_preference_documents d
    WHERE p_token IS NOT NULL AND d.share_token = p_token AND d.is_shared
      AND d.share_expires_at IS NOT NULL AND d.share_expires_at > now()
-     AND vk_personalization_active(d.user_id)
+     AND vk__personalization_active(d.user_id)
 $$;
 REVOKE ALL ON FUNCTION public.vk_share_preference_document(uuid), public.vk_revoke_preference_share(uuid),
   public.vk_get_shared_preference_document(uuid) FROM PUBLIC;

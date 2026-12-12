@@ -32,6 +32,7 @@ const STEPS = [
   { id: 'f2-legacy-lockdown', path: 'supabase/migrations/20261213000000_vedettmunka_legacy_access_lockdown.sql', kind: 'F2 (régi VédettMunka kliens-hozzáférés lezárása)', depends_on: ['f1-atomic'], note: 'nem létező régi táblákat kihagy; adatot nem töröl' },
   { id: 'f4-reference-provenance', path: 'supabase/migrations/20261214000000_vedett_karrier_reference_provenance.sql', kind: 'F3/F4 (referenciaadat forráskövetés, additív)', depends_on: ['vk-sprint3'] },
   { id: 'f5-legal-consent', path: 'supabase/migrations/20261215000000_vedett_karrier_legal_consent.sql', kind: 'F5 (jogi napló, hozzájárulási kapu, megosztási lejárat, megőrzés)', depends_on: ['f1-atomic', 'f4-reference-provenance'] },
+  { id: 'test-feature-flags', path: 'supabase/test-env/karrier/95_local_feature_flags.sql', kind: 'csak helyi teszt: funkciókapcsolók nyitása (productionben tilos)', depends_on: ['f5-legal-consent'] },
 ]
 
 const INCLUDED_IN_ATOMIC = [

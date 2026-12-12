@@ -11,13 +11,19 @@ INSERT INTO auth.users(id) VALUES ('a1000000-0000-4000-8000-0000000000a1'), ('b2
 \set A '\'a1000000-0000-4000-8000-0000000000a1\''
 \set B '\'b2000000-0000-4000-8000-0000000000b2\''
 
+-- Kapcsolók zárva (production alapállapot): közvetlen API-val sem lehet hozzájárulni / munkáltatót regisztrálni
+SET ROLE authenticated; SELECT t.as_user(:A);
+SELECT vk_record_legal_event('terms_accepted'); SELECT vk_record_legal_event('privacy_acknowledged'); SELECT vk_record_legal_event('age_18_confirmed');
+SELECT t.err($$SELECT vk_record_legal_event('personalization_consent_given')$$, 'zárt kapcsolónál a személyre szabás közvetlen RPC-vel sem kapcsolható be');
+SELECT t.err($$INSERT INTO vk_employers(owner_user_id, organization_name, contact_email) VALUES (auth.uid(), 'x', 'x@example.test')$$, 'zárt kapcsolónál munkáltató közvetlen API-val sem regisztrálhat');
+SELECT t.err($$SELECT vk_setting_enabled('x'); INSERT INTO vk_settings VALUES ('personal_features_enabled', true)$$, 'kliens nem nyithatja a kapcsolót');
+RESET ROLE;
+INSERT INTO vk_settings(key, enabled) VALUES ('personal_features_enabled', true), ('employer_registration_enabled', true);
 SET ROLE authenticated; SELECT t.as_user(:A);
 -- Hozzájárulás nélkül: a meglévő profilhoz sem fér hozzá, nem írhat
 SELECT t.err($$INSERT INTO career_profiles(user_id, is_active) VALUES (auth.uid(), true)$$, 'hozzájárulás nélkül nem írhat profilt');
-SELECT t.err($$SELECT vk_record_legal_event('personalization_consent_given')$$, 'személyre szabás előtt ÁSZF + tájékoztató + 18+ kell');
 SELECT t.err($$SELECT vk_record_legal_event('nem_letezo')$$, 'ismeretlen eseménytípus elutasítva');
 SELECT t.err($$INSERT INTO vk_legal_events(user_id, subject_ref, event_type) VALUES (auth.uid(), 'x', 'terms_accepted')$$, 'közvetlen naplóírás tiltott');
-SELECT vk_record_legal_event('terms_accepted'); SELECT vk_record_legal_event('privacy_acknowledged'); SELECT vk_record_legal_event('age_18_confirmed');
 SELECT t.ok(vk_karrier_access_ok(auth.uid()) AND NOT vk_personalization_ok(auth.uid()), 'belépési feltételek ≠ személyre szabási hozzájárulás');
 SELECT t.err($$INSERT INTO career_profiles(user_id, is_active) VALUES (auth.uid(), true)$$, 'csak ÁSZF-fel még nem írhat');
 SELECT vk_record_legal_event('personalization_consent_given');
@@ -43,7 +49,9 @@ SELECT t.ok((SELECT share_token FROM work_preference_documents WHERE user_id = a
 -- Másik felhasználó
 SELECT t.as_user(:B);
 SELECT t.ok((SELECT count(*) FROM career_profiles) = 0 AND (SELECT count(*) FROM vk_legal_events) = 0, 'másik felhasználó semmit nem lát');
+SELECT t.ok(NOT vk_personalization_active(:A) AND NOT vk_karrier_access_ok(:A) AND NOT vk_personalization_ok(:A), 'más felhasználó hozzájárulási állapota nem kérdezhető le (nincs orákulum)');
 SELECT t.err($$SELECT vk_share_preference_document((SELECT id FROM work_preference_documents LIMIT 1))$$, 'idegen dokumentum nem osztható meg');
+SELECT t.err($$SELECT vk_record_legal_event('personalization_consent_given')$$, 'személyre szabás előtt ÁSZF + tájékoztató + 18+ kell');
 RESET ROLE; SET ROLE anon; SELECT t.as_user('');
 SELECT t.ok((SELECT count(*) FROM work_preference_documents) = 0, 'anon: token nélkül nincs listázás (régi publikus policy megszűnt)');
 SELECT t.ok((SELECT count(*) FROM vk_get_shared_preference_document((SELECT share_token FROM tok))) = 0, 'anon: régi token érvénytelen');
@@ -54,6 +62,9 @@ SET ROLE anon;
 SELECT t.ok((SELECT count(*) FROM vk_get_shared_preference_document((SELECT share_token FROM cur))) = 0, 'lejárat nélküli (régi) token fail-closed');
 RESET ROLE; UPDATE work_preference_documents SET share_expires_at = now() + interval '1 day' WHERE user_id = :A; SET ROLE anon;
 SELECT t.ok((SELECT count(*) FROM vk_get_shared_preference_document((SELECT share_token FROM cur))) = 1, 'érvényes token olvasható');
+SELECT t.ok(NOT EXISTS (SELECT 1 FROM information_schema.routines r JOIN information_schema.parameters p ON p.specific_name = r.specific_name
+             WHERE r.routine_name = 'vk_get_shared_preference_document' AND p.parameter_name IN ('user_id', 'share_token', 'career_profile_id')),
+            'a tokenes olvasás nem adja ki a tulajdonos azonosítóját és a tokent');
 RESET ROLE; UPDATE work_preference_documents SET share_expires_at = now() - interval '1 second' WHERE user_id = :A; SET ROLE anon;
 SELECT t.ok((SELECT count(*) FROM vk_get_shared_preference_document((SELECT share_token FROM cur))) = 0, 'lejárt token nem olvasható');
 RESET ROLE;

@@ -49,6 +49,11 @@ describe('F5 – kapuk és szövegek', () => {
     assert.equal(isAnalyticsExcludedPath('/vedett-karrier/lehetosegek'), false)
     const cfg = read('next.config.mjs')
     for (const v of ['no-store, max-age=0', 'noindex, nofollow', '"no-referrer"']) assert.ok(cfg.includes(v), v)
+    // F6: a middleware globális fejlécei felülírták a next.config értékét → a middleware is beállítja
+    const mw = read('middleware.ts')
+    assert.match(mw, /preferencialap\|munkaprofil\|kepessegek\|karrieriranytu\|kompatibilitas\|hozzajarulas/)
+    assert.match(mw, /"Referrer-Policy", "no-referrer"/)
+    assert.match(read('app/vedett-karrier/preferencialap/megosztas/[token]/page.tsx'), /referrer: 'no-referrer'/)
   })
   it('az adatbázis-kapu: RESTRICTIVE policy minden személyre szabott táblán, append-only napló, nincs vm_consent_log', () => {
     for (const t of ['career_profiles', 'career_profile_dimensions', 'user_skills', 'career_interests', 'vk_compatibility_results', 'work_preference_documents']) assert.ok(MIG.includes(`'${t}'`), t)
