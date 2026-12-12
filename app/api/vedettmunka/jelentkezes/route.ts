@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { LEGACY_VEDETTMUNKA_CLOSED, legacyGoneResponse } from "@/lib/vedettmunka/closure";
 import { getResend } from "@/lib/resend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -34,6 +35,8 @@ function sanitizeFilename(name: string): string {
 }
 
 export async function POST(request: Request) {
+  // F2: a régi VédettMunka megszűnt – minden hívás 410, adatbázis-hozzáférés előtt (fail-closed).
+  if (LEGACY_VEDETTMUNKA_CLOSED) return legacyGoneResponse();
   try {
     // Biztonság: csak bejelentkezett felhasználó küldhet jelentkezést; a naplóba a
     // munkamenet azonosítója kerül, nem a kliens által küldött user_id / employer_id.

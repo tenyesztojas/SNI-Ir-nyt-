@@ -1,14 +1,6 @@
 {
   "crons": [
     {
-      "path": "/api/cron/expire-vedettmunka-jobs",
-      "schedule": "0 3 * * *"
-    },
-    {
-      "path": "/api/cron/send-weekly-job-alerts",
-      "schedule": "0 7 * * 1"
-    },
-    {
       "path": "/api/cron/community-report-cleanup",
       "schedule": "0 4 * * *"
     },

@@ -51,11 +51,33 @@ const VEDETTKARRIER_REDIRECTS = [
   permanent: false,
 }));
 
+// F2 – a régi VédettMunka oldalai megszűntek (lib/vedettmunka/closure.ts). Funkcionálisan megfelelő
+// Védett Karrier oldalra irányítunk; ahol nincs megfelelő új funkció, a megszűnési tájékoztatóra.
+// Ideiglenes (307) átirányítás, hogy a kivezetés visszaállítható maradjon.
+const VK_HOME = "/vedett-karrier";
+const VK_SUNSET = "/vedett-karrier/vedettmunka-megszunt";
+const LEGACY_VEDETTMUNKA_REDIRECTS = [
+  ["/vedettmunka", VK_HOME],
+  ["/vedettmunka/allasok", "/vedett-karrier/lehetosegek"],
+  ["/vedettmunka/allasok/:id*", "/vedett-karrier/lehetosegek"],
+  ["/vedettmunka/karrieriranytu", "/vedett-karrier/karrieriranytu"],
+  ["/vedettmunka/munkaprofil", "/vedett-karrier/munkaprofil"],
+  ["/vedettmunka/munkaltatok", "/vedett-karrier/munkaltato"],
+  ["/vedettmunka/munkaltatoi-regisztracio", "/vedett-karrier/munkaltato/regisztracio"],
+  ["/vedettmunka/hirdetes-feladas/:path*", "/vedett-karrier/munkaltato"],
+  ["/vedettmunka/oneletrajz/:path*", VK_SUNSET],
+  ["/vedettmunka/ertesito", VK_SUNSET],
+  ["/vedettmunka/jelentkezes/:path*", VK_SUNSET],
+  ["/vedettmunka/:path*", VK_SUNSET],
+  ["/admin/vedettmunka/:path*", "/admin/vedett-karrier/munkaltatok"],
+  ["/vedettkarrier", VK_HOME],
+].map(([source, destination]) => ({ source, destination, permanent: false }));
+
 const nextConfig = {
   async redirects() {
     return [
-      // /vedettkarrier (főoldal)
-      { source: "/vedettkarrier", destination: "/vedettmunka", permanent: false },
+      ...LEGACY_VEDETTMUNKA_REDIRECTS,
+      // /vedettkarrier/* → /vedettmunka/* → (fenti szabályok) Védett Karrier
       ...VEDETTKARRIER_REDIRECTS,
     ];
   },

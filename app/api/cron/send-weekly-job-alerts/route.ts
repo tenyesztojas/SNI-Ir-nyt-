@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { LEGACY_VEDETTMUNKA_CLOSED, legacyGoneResponse } from "@/lib/vedettmunka/closure";
 import { createHmac } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getResend } from "@/lib/resend";
@@ -20,6 +21,8 @@ function makeUnsubscribeToken(userId: string): string {
  * CRON_SECRET Bearer token védi.
  */
 export async function GET(request: Request) {
+  // F2: a régi VédettMunka megszűnt – minden hívás 410, adatbázis-hozzáférés előtt (fail-closed).
+  if (LEGACY_VEDETTMUNKA_CLOSED) return legacyGoneResponse();
   const secret = process.env.CRON_SECRET;
   if (!secret) {
     return NextResponse.json({ error: "CRON_SECRET nincs konfigurálva." }, { status: 500 });

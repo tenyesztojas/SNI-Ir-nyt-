@@ -79,9 +79,6 @@ export default async function AdminOverviewPage() {
         <Link href="/admin/media" className="btn-secondary inline-flex items-center gap-2">
           <Tv2 size={16} /> Médiamegjelenések
         </Link>
-        <Link href="/admin/vedettmunka" className="btn-secondary inline-flex items-center gap-2">
-          <Briefcase size={16} /> Védett Karrier
-        </Link>
         <Link href="/admin/vedett-karrier/munkaltatok" className="btn-secondary inline-flex items-center gap-2">
           <Briefcase size={16} /> Védett Karrier – munkáltatók
         </Link>

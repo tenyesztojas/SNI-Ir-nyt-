@@ -136,6 +136,17 @@
       ],
       "note": "tartalmazza: 20261212000000, 20261212000100, 20261212000200",
       "sha256": "6722f82d45778f7db52378d4521ae568cc76dfbdcbb3fb84cc0cfd58fcf5139f"
+    },
+    {
+      "order": 13,
+      "id": "f2-legacy-lockdown",
+      "path": "supabase/migrations/20261213000000_vedettmunka_legacy_access_lockdown.sql",
+      "kind": "F2 (régi VédettMunka kliens-hozzáférés lezárása)",
+      "depends_on": [
+        "f1-atomic"
+      ],
+      "note": "nem létező régi táblákat kihagy; adatot nem töröl",
+      "sha256": "840176fc9184ad0f9caaf4a54ff9e491af81fcb0acdf2196dc888c2ae55aa134"
     }
   ],
   "included_in_atomic": [

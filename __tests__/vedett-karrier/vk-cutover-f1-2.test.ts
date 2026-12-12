@@ -53,11 +53,14 @@ describe('Migrációs verziók', () => {
     const f1 = files.filter(f => /^20261212\d{6}_/.test(f))
     assert.deepEqual(hotfix.map(f => f.split('_')[0]), ['20261211000000', '20261211000050', '20261211000060'])
     assert.deepEqual(f1.map(f => f.split('_')[0]), ['20261212000000', '20261212000100', '20261212000200'])
-    const mine = [...hotfix, ...f1]
+    const f2 = files.filter(f => /^20261213\d{6}_/.test(f))
+    assert.deepEqual(f2.map(f => f.split('_')[0]), ['20261213000000'])
+    const mine = [...hotfix, ...f1, ...f2]
     const versions = files.map(f => f.split('_')[0])
     for (const f of mine) assert.equal(versions.filter(v => v === f.split('_')[0]).length, 1, f)
     const older = files.filter(f => !mine.includes(f)).map(f => f.split('_')[0].padEnd(14, '0'))
     for (const f of mine) for (const o of older) assert.ok(f.split('_')[0] > o, `${f} <= ${o}`)
     for (const h of hotfix) for (const x of f1) assert.ok(x > h, 'az F1 a hotfix után fut')
+    for (const x of f1) for (const y of f2) assert.ok(y > x, 'az F2 az F1 után fut')
   })
 })

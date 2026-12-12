@@ -29,6 +29,7 @@ const STEPS = [
   { id: 'hotfix-legacy-write', path: 'supabase/migrations/20261211000060_vedett_karrier_legacy_owner_write_requires_approval.sql', kind: 'biztonsági hotfix', depends_on: ['vk-sprint6'] },
   { id: 'fixture-legacy', path: 'supabase/test-env/karrier/90_synthetic_legacy_fixture.sql', kind: 'szintetikus fixture (opcionális)', depends_on: ['hotfix-legacy-write'], params: ['legacy_user_id'], optional: true, note: 'régi kötésű szintetikus munkakör a leválasztás ellenőrzéséhez' },
   { id: 'f1-atomic', path: 'supabase/deploy/vedett_karrier_f1_atomic.sql', kind: 'F1 (atomi, egy tranzakció)', depends_on: ['hotfix-employer-guard', 'hotfix-env-note', 'hotfix-legacy-write'], note: 'tartalmazza: 20261212000000, 20261212000100, 20261212000200' },
+  { id: 'f2-legacy-lockdown', path: 'supabase/migrations/20261213000000_vedettmunka_legacy_access_lockdown.sql', kind: 'F2 (régi VédettMunka kliens-hozzáférés lezárása)', depends_on: ['f1-atomic'], note: 'nem létező régi táblákat kihagy; adatot nem töröl' },
 ]
 
 const INCLUDED_IN_ATOMIC = [
