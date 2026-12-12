@@ -22,7 +22,8 @@ Az import a `slug`/`code` természetes kulcsokra hivatkozik, az UUID-ket az impo
 - **F4 (javítva):** a Karrieriránytű aldimenziónként a meglévő VKMM-kompatibilitási motorral veti össze a
   családprofilt a felhasználó preferenciáival (`discovery/family-env.ts`); a bejegyzések száma már nem számít.
   Eredmény: illeszkedik / nehézséget jelenthet / nincs elég információ, plusz külön lefedettség és „előzetes”
-  jelölés a nem validált referenciákra.
+  jelölés a nem validált referenciákra. A környezeti összevetés tájékoztató: a munkakörcsalád-ajánlást nem befolyásolja
+  (a korábbi fix 3-as küszöb megszűnt; besorolás csak képesség és érdeklődés alapján).
 - **F4 (javítva):** képességforrás családonként egy: jóváhagyott (`internally_reviewed`, `expert_validated`)
   `job_family_skills` sorok, ennek hiányában átmenetileg a `core_skills_json` / `trainable_skills_json`.
 - `skills.description_hu`: opcionális közérthető leírás (F4 migráció).

@@ -107,7 +107,6 @@ function evaluateFamily(
   family: JobFamilyRow,
   userSkillCodes: Set<string>,
   interestMap: Map<string, CareerInterestRow>,
-  envFits: number,
   skills: FamilySkillSet
 ): FamilyCandidate | null {
   const reasons = new Set<DiscoveryReasonCode>()
@@ -143,17 +142,12 @@ function evaluateFamily(
   }
   if (trainableSkillCodes.length > 0) reasons.add('trainable_skills')
 
-  // 3. Environment overlap: a meglévő küszöb (3 – a Sprint 3 óta, szakmai indoklás nincs dokumentálva; a
-  //    specifikáció csak „több jellemző” egyezést ír), most a TÉNYLEGESEN illeszkedő, validált aldimenziókra.
-  const ENV_OVERLAP_THRESHOLD = 3
-  if (envFits >= ENV_OVERLAP_THRESHOLD) {
-    reasons.add('env_overlap')
-  }
+  // 3. Környezet: NEM besorolási feltétel. A korábbi fix 3-as küszöböt (szakmai indoklás nélkül) megszüntettük;
+  //    a környezeti összevetés önálló, tájékoztató információ (envComparison), nem rangsorol és nem zár ki.
 
-  // Must have at least one qualifying reason for candidacy
+  // Must have at least one qualifying reason for candidacy (képesség vagy érdeklődés)
   const isCandidate = isExplicitInterest ||
-    matchedSkillCodes.length >= MIN_SKILLS_FOR_FAMILY_CANDIDATE ||
-    envFits >= ENV_OVERLAP_THRESHOLD
+    matchedSkillCodes.length >= MIN_SKILLS_FOR_FAMILY_CANDIDATE
 
   if (!isCandidate) return null
 
@@ -227,10 +221,8 @@ export function runCareerDiscovery(input: DiscoveryInput): DiscoveryOutput {
   for (const family of families) {
     const env = input.familyEnvComparisons?.[family.slug] ?? null
     const skills = resolveFamilySkills(family, input.familySkillSets)
-    // Csak validált referencián alapuló egyezés számít a besoroláshoz; az előzetes adat csak megjelenik.
-    // Hiány vagy „nehézséget jelenthet” nem zár ki és nem minősít negatívan (nem szerepel a besorolásban).
-    const validatedFits = env ? env.fits.filter(c => !env.unvalidated.includes(c)).length : 0
-    const candidate = evaluateFamily(family, userSkillCodes, interestMap, validatedFits, skills)
+    // A környezeti összevetés csak kísérő információ: a besorolást nem befolyásolja (sem előny, sem kizárás).
+    const candidate = evaluateFamily(family, userSkillCodes, interestMap, skills)
     if (candidate) candidates.push({ ...candidate, env, skillSource: skills.source })
   }
 

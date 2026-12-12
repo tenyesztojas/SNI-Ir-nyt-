@@ -74,6 +74,10 @@ export default function FamilyDiscoveryCard({ result }: Props) {
             <span aria-hidden="true">? </span><strong>Amiről még nincs elegendő információ:</strong>{' '}
             {result.envComparison.unknown.length} szempont
           </p>
+          <p className="text-gray-500">
+            Ellenőrzött általános adat {result.envComparison.validatedReferences ?? 0} szempontról van.
+            Ez tájékoztatás, nem befolyásolja, mely munkákat mutatjuk.
+          </p>
           {result.envComparison.unvalidated.length > 0 && (
             <p className="text-amber-700">Ez előzetes, még nem ellenőrzött általános adat.</p>
           )}

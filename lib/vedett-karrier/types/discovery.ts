@@ -131,7 +131,7 @@ export interface SaveCareerInterestResult {
 export type DiscoveryReasonCode =
   | 'has_skills'
   | 'interest_match'
-  | 'env_overlap'
+  | 'env_overlap'   // F4: már nem képződik (a környezet nem besorolási ok); a típus visszafelé kompatibilitás miatt marad
   | 'trainable_skills'
 
 /**
@@ -148,6 +148,7 @@ export interface CareerDiscoveryResult {
   envComparison?: {
     fits: string[]; mayBeHard: string[]; unknown: string[]; unvalidated: string[]
     referenceCoverage: { withReference: number; total: number }
+    validatedReferences?: number
   } | null
   /** Képességkapcsolat forrása: jóváhagyott job_family_skills vagy átmeneti core_skills_json */
   skillSource?: 'job_family_skills' | 'family_json_interim'

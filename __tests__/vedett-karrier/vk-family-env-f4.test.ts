@@ -123,12 +123,6 @@ describe('F4 lezárás – besorolás és megjelenítés', () => {
   const env = (fits: string[], unvalidated: string[], extra: Partial<Record<'mayBeHard' | 'unknown', string[]>> = {}) =>
     ({ fits, mayBeHard: extra.mayBeHard ?? [], unknown: extra.unknown ?? [], unvalidated, referenceCoverage: { withReference: fits.length, total: 51 } })
   const run = (e: Record<string, any>) => runCareerDiscovery({ families: ['a', 'b', 'c'].map(fam), userSkills: [], careerInterests: [{ job_family_slug: 'x', interest_level: 'interested' }] as any, familyEnvComparisons: e })
-  it('az előzetes (nem validált) egyezés nem eredményez ajánlást', () => {
-    const three = ['env_noise', 'env_light', 'env_crowding']
-    assert.equal(run({ a: env(three, three), b: env(three, three), c: env(three, three) }).hasEnoughData, false)
-    const ok = run({ a: env(three, []), b: env(three, []), c: env(three, []) })
-    assert.equal(ok.hasEnoughData, true); assert.ok(ok.results.every(r => r.reason_codes.includes('env_overlap')))
-  })
   it('a hiány és a „nehézséget jelenthet” nem zár ki (érdeklődés alapján megjelenik)', () => {
     const fams = ['a', 'b', 'c'].map(fam)
     const out = runCareerDiscovery({ families: fams, userSkills: [], careerInterests: fams.map(f => ({ job_family_slug: f.slug, interest_level: 'strong' })) as any,
@@ -139,5 +133,56 @@ describe('F4 lezárás – besorolás és megjelenítés', () => {
     const src = readFileSync('components/vedett-karrier/discovery/FamilyEnvProfileSection.tsx', 'utf8')
     for (const t of ["case 'ordinal'", "case 'categorical'", "case 'boolean'", "case 'frequency'", 'Jellemzően igen', 'Még nincs adat', 'Előzetes', 'nem egy konkrét munkahelyé']) assert.ok(src.includes(t), t)
     assert.match(readFileSync('app/vedett-karrier/munkakorcsaladok/[slug]/page.tsx', 'utf8'), /<FamilyEnvProfileSection entries=/)
+  })
+})
+
+describe('F4 végleges – a környezet tájékoztató, nem besorolási feltétel', () => {
+  const fam = (slug: string, core: string[] = []) => ({ id: slug, slug, name_hu: slug, description_hu: '', task_pattern_summary: slug.padEnd(25, '-'),
+    typical_tasks_json: [], core_skills_json: core, trainable_skills_json: [], example_roles_json: [], entry_threshold_description: '', growth_paths_json: [], display_order: 0, is_active: true }) as any
+  const prefs = [QUIET, row('env_temperature', { preferred_categories_json: ['comfortable'], acceptable_categories_json: ['comfortable'] }),
+    row('time_shift_work', { preferred_boolean: false, acceptable_boolean_json: [false] })]
+  const ord = SUBS.filter(s => s.value_type === 'ordinal' && s.code !== 'env_noise')
+  const known = (fits: number, extra: number, vs = 'internally_reviewed') => [
+    val('env_noise', { typical_ordinal: 1 }, vs), val('env_temperature', { typical_category: 'comfortable' }, vs), val('time_shift_work', { typical_boolean: false }, vs),
+  ].slice(0, fits).concat(ord.slice(0, extra).map(s => val(s.code, { typical_ordinal: 3 }, vs)))
+  const families = ['a', 'b', 'c', 'd'].map(s => fam(s))
+  const interests = families.map(f => ({ job_family_slug: f.slug, interest_level: 'interested' })) as any
+  const discover = (envByFam: Record<string, any>, userSkills: any[] = [], ints = interests) => runCareerDiscovery({ families, userSkills, careerInterests: ints,
+    familyEnvComparisons: Object.fromEntries(Object.entries(envByFam).map(([k, e]) => { const { results: _r, ...x } = compareFamilyEnvironment(prefs, e, SUBS); return [k, x] })) })
+  const order = (o: ReturnType<typeof runCareerDiscovery>) => o.results.map(r => r.jobFamily.slug)
+
+  it('2 ismert / 2 illeszkedő és 10 ismert / 3 illeszkedő: külön megjelenik, a besorolás azonos', () => {
+    const two = compareFamilyEnvironment(prefs, known(2, 0), SUBS), ten = compareFamilyEnvironment(prefs, known(3, 7), SUBS)
+    assert.deepEqual([two.fits.length, two.referenceCoverage.withReference, two.validatedReferences], [2, 2, 2])
+    assert.deepEqual([ten.fits.length, ten.referenceCoverage.withReference, ten.validatedReferences], [3, 10, 10])
+    const base = order(discover({}))
+    assert.deepEqual(order(discover({ a: known(2, 0), b: known(3, 7) })), base)
+    assert.deepEqual(order(discover({ b: known(2, 0), a: known(3, 7) })), base)
+    assert.ok(discover({ a: known(3, 7) }).results.every(r => !r.reason_codes.includes('env_overlap')))
+  })
+  it('teljesen hiányzó környezeti profil: nem zár ki és nem ad előnyt', () => {
+    const out = discover({ a: known(3, 7) })
+    assert.deepEqual(order(out), order(discover({})))
+    assert.equal(out.results.find(r => r.jobFamily.slug === 'b')!.envComparison, null)
+  })
+  it('kizárólag előzetes referencia: megjelenik, de nem validált lefedettség, és nem ajánl önmagában', () => {
+    const pre = compareFamilyEnvironment(prefs, known(3, 2, 'unvalidated'), SUBS)
+    assert.equal(pre.validatedReferences, 0); assert.equal(pre.unvalidated.length, 5)
+    assert.equal(discover({ a: known(3, 2, 'unvalidated'), b: known(3, 2, 'unvalidated'), c: known(3, 2, 'unvalidated') }, [], []).hasEnoughData, false)
+  })
+  it('vegyes illeszkedés és nehézség külön csoportokban, a besorolás változatlan', () => {
+    const mixed = [val('env_noise', { typical_ordinal: 5 }), val('env_temperature', { typical_category: 'comfortable' }), val('time_shift_work', { typical_boolean: true })]
+    const r = compareFamilyEnvironment(prefs, mixed, SUBS)
+    assert.deepEqual(r.fits, ['env_temperature']); assert.deepEqual(r.mayBeHard.sort(), ['env_noise', 'time_shift_work'])
+    assert.deepEqual(order(discover({ a: mixed })), order(discover({})))
+  })
+  it('a képesség- és érdeklődésalapú működés változatlan', () => {
+    const fams = [fam('s1', ['x', 'y']), fam('s2', ['x', 'y']), fam('s3', ['x', 'y']), fam('n', ['z'])]
+    const out = runCareerDiscovery({ families: fams, userSkills: [{ skill_code: 'x' }, { skill_code: 'y' }] as any, careerInterests: [] })
+    assert.deepEqual(out.results.map(r => r.jobFamily.slug).sort(), ['s1', 's2', 's3'])
+    assert.ok(out.results.every(r => r.reason_codes.includes('has_skills')))
+    const withEnv = runCareerDiscovery({ families: fams, userSkills: [{ skill_code: 'x' }, { skill_code: 'y' }] as any, careerInterests: [],
+      familyEnvComparisons: { n: { fits: ['a', 'b', 'c', 'd'], mayBeHard: [], unknown: [], unvalidated: [], referenceCoverage: { withReference: 4, total: 51 }, validatedReferences: 4 } } })
+    assert.deepEqual(withEnv.results.map(r => r.jobFamily.slug).sort(), ['s1', 's2', 's3'])
   })
 })

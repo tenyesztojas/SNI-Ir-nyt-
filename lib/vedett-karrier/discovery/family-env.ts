@@ -28,6 +28,8 @@ export interface FamilyEnvComparison {
   unknown: string[]
   /** Hány aktív aldimenzióhoz van referenciaérték (lefedettség, NEM egyezés) */
   referenceCoverage: { withReference: number; total: number }
+  /** Validált (ellenőrzött) referenciával rendelkező aldimenziók száma – lefedettség, NEM egyezés */
+  validatedReferences: number
   /** Az összevetésben használt, nem validált referenciájú aldimenziók (előzetes adat) */
   unvalidated: string[]
   results: CompatibilityResult[]
@@ -80,7 +82,8 @@ export function compareFamilyEnvironment(
     .map(e => e.sub_dimension_code)
   const out: FamilyEnvComparison = {
     fits: [], mayBeHard: [], unknown: [], unvalidated: [...new Set(unvalidated)],
-    referenceCoverage: { withReference: withRef.size, total: active.length }, results,
+    referenceCoverage: { withReference: withRef.size, total: active.length },
+    validatedReferences: withRef.size - new Set(unvalidated).size, results,
   }
   for (const r of results) {
     if (r.status === 'STRONG_FIT' || r.status === 'ACCEPTABLE') out.fits.push(r.subDimensionCode)
