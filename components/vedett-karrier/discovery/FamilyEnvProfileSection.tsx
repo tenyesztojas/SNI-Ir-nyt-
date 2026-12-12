@@ -5,6 +5,7 @@
  */
 import { VKMM_SUB_DIMENSIONS } from '@/lib/vedett-karrier/seed/vkmm-seed'
 import type { FamilyEnvEntry } from '@/lib/vedett-karrier/types/discovery'
+import VkmmIcon from '@/components/vedett-karrier/VkmmIcon'
 
 const VALIDATED = new Set(['internally_reviewed', 'expert_validated'])
 const SUB = new Map(VKMM_SUB_DIMENSIONS.map(s => [s.code, s]))
@@ -42,7 +43,7 @@ export default function FamilyEnvProfileSection({ entries }: { entries: FamilyEn
         <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
           {withValue.map(({ e, value }) => (
             <li key={e.sub_dimension_code} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-2 text-sm">
-              <span className="text-gray-600">{SUB.get(e.sub_dimension_code)!.name_user_hu}</span>
+              <span className="text-gray-600"><VkmmIcon code={e.sub_dimension_code} /> {SUB.get(e.sub_dimension_code)!.name_user_hu}</span>
               <span className="text-right text-gray-800">
                 {value}
                 {!VALIDATED.has(e.provenance?.validation_status ?? '') && (

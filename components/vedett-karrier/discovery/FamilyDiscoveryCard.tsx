@@ -7,6 +7,7 @@
  */
 
 import Link from 'next/link'
+import VkmmIcon from '@/components/vedett-karrier/VkmmIcon'
 import type { CareerDiscoveryResult, DiscoveryReasonCode } from '@/lib/vedett-karrier/types/discovery'
 import { VKMM_SUB_DIMENSIONS } from '@/lib/vedett-karrier/seed/vkmm-seed'
 
@@ -54,7 +55,7 @@ export default function FamilyDiscoveryCard({ result }: Props) {
               key={code}
               className="rounded-full bg-teal-50 border border-teal-100 px-2.5 py-0.5 text-xs text-teal-700"
             >
-              {REASON_LABELS[code]}
+              {code === 'has_skills' && <VkmmIcon code="skills" className="inline-block align-text-bottom" />}{code === 'interest_match' && <VkmmIcon code="interest" className="inline-block align-text-bottom" />} {REASON_LABELS[code]}
             </span>
           ))}
         </div>

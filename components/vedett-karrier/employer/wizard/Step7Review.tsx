@@ -14,6 +14,7 @@ import { checkActivationGate } from '../../../../lib/vedett-karrier/employer/act
 import type { JobRoleRow, WorkplaceRow, JobRoleEnvValueRow } from '../../../../lib/vedett-karrier/types/employer'
 import type { VkmmSubDimension } from '../../../../lib/vedett-karrier/types/index'
 import { VKMM_DIMENSIONS } from '../../../../lib/vedett-karrier/seed/vkmm-seed'
+import VkmmIcon from '../../VkmmIcon'
 
 interface Props {
   role: JobRoleRow
@@ -131,7 +132,7 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
           return (
             <div key={dim.code} className="mb-4 rounded-xl border border-gray-200 bg-white overflow-hidden">
               <div className="bg-gray-50 px-4 py-2.5 border-b border-gray-200">
-                <p className="text-xs font-bold text-gray-600 uppercase tracking-wide">{dim.name_hu}</p>
+                <p className="text-xs font-bold text-gray-600 uppercase tracking-wide"><VkmmIcon code={dim.code} /> {dim.name_hu}</p>
               </div>
               <div className="divide-y divide-gray-100">
                 {subs.map(sub => {

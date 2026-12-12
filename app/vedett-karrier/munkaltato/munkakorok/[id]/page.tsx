@@ -15,6 +15,7 @@ import { getJobRoleById, getEmployerByUserId, getEnvValuesByJobRoleId } from '..
 import { VKMM_DIMENSIONS, VKMM_SUB_DIMENSIONS } from '../../../../../lib/vedett-karrier/seed/vkmm-seed'
 import type { JobRoleEnvValueRow } from '../../../../../lib/vedett-karrier/types/employer'
 import type { VkmmSubDimension } from '../../../../../lib/vedett-karrier/types'
+import VkmmIcon from '@/components/vedett-karrier/VkmmIcon'
 
 interface Props {
   params: { id: string }
@@ -180,7 +181,7 @@ export default async function JobRoleMapPage({ params }: Props) {
             return (
               <div key={dim.code} className="mb-4 rounded-xl border border-gray-200 bg-white overflow-hidden">
                 <div className="bg-gray-50 px-4 py-2.5 border-b border-gray-200 flex items-center justify-between">
-                  <p className="text-xs font-bold text-gray-600 uppercase tracking-wide">{dim.name_hu}</p>
+                  <p className="text-xs font-bold text-gray-600 uppercase tracking-wide"><VkmmIcon code={dim.code} /> {dim.name_hu}</p>
                   <p className="text-xs text-gray-400">{filledCount}/{subs.length}</p>
                 </div>
                 <div className="divide-y divide-gray-100">

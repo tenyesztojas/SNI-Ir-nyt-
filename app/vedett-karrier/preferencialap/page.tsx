@@ -22,6 +22,7 @@ import { getPreferenceDocumentsByUser } from '../../../lib/vedett-karrier/prefer
 import { generateAndSavePreferenceDocument } from '../../../lib/vedett-karrier/preferencialap/actions'
 import PreferenceDocumentViewer from './PreferenceDocumentViewer'
 import type { PreferenceDocumentRow } from '../../../lib/vedett-karrier/types/preferencialap'
+import VkmmIcon from '@/components/vedett-karrier/VkmmIcon'
 
 export const metadata = {
   title: 'Munkakörülményeim – Védett Karrier',
@@ -120,11 +121,11 @@ export default async function PreferencialapPage() {
             className="space-y-5"
           >
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="title_hu" className="block text-sm font-medium text-gray-700 mb-1">
                 Dokumentum neve
               </label>
               <input
-                name="title_hu"
+                id="title_hu" name="title_hu"
                 type="text"
                 defaultValue="Munkapreferencia-lapom"
                 maxLength={200}
@@ -142,7 +143,7 @@ export default async function PreferencialapPage() {
                   return (
                     <div key={dim.code}>
                       <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
-                        {dim.name_hu}
+                        <VkmmIcon code={dim.code} /> {dim.name_hu}
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                         {subs.map(sub => {

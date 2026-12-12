@@ -19,6 +19,7 @@ import { createClient } from '../../../../../lib/supabase/server'
 import { getEmployerByUserId, isEmployerApproved, getJobRoleByIdForEmployer } from '../../../../../lib/vedett-karrier/employer/data'
 import { createJobOpportunity, activateJobOpportunity } from '../../../../../lib/vedett-karrier/opportunity/actions'
 import { buildLoginRedirect } from '../../../../../lib/vedett-karrier/returnTo'
+import OpportunityFormShell from '../../../../../components/vedett-karrier/employer/OpportunityFormShell'
 
 export const metadata = {
   title: 'Új álláslehetőség – Védett Karrier',
@@ -81,8 +82,9 @@ export default async function NewOpportunityPage({ searchParams }: Props) {
         A Védett Karrier nem kezeli a jelölteket: a kapcsolatfelvétel külső csatornán történik.
       </div>
 
-      <form
-        action={async (formData: FormData) => {
+      <OpportunityFormShell
+        submitLabel="Lehetőség mentése (piszkozatként)"
+        action={async (_prev: { error: string } | null, formData: FormData) => {
           'use server'
           const method = formData.get('application_method') as string
           const result = await createJobOpportunity({
@@ -102,15 +104,15 @@ export default async function NewOpportunityPage({ searchParams }: Props) {
           if (result.ok && result.data) {
             redirect(`/vedett-karrier/munkaltato/lehetosegek/${result.data.id}`)
           }
+          return { error: result.ok ? 'Ismeretlen hiba.' : (result.error ?? 'Ismeretlen hiba.') }
         }}
-        className="space-y-5"
       >
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="title_override_hu" className="block text-sm font-medium text-gray-700 mb-1">
             Cím (opcionális – ha eltér a munkakör nevétől)
           </label>
           <input
-            name="title_override_hu"
+            id="title_override_hu" name="title_override_hu"
             type="text"
             maxLength={300}
             placeholder={role.title_hu}
@@ -119,11 +121,11 @@ export default async function NewOpportunityPage({ searchParams }: Props) {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="description_hu" className="block text-sm font-medium text-gray-700 mb-1">
             Leírás <span className="text-red-500">*</span>
           </label>
           <textarea
-            name="description_hu"
+            id="description_hu" name="description_hu"
             required
             rows={5}
             maxLength={5000}
@@ -133,11 +135,11 @@ export default async function NewOpportunityPage({ searchParams }: Props) {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="requirements_hu" className="block text-sm font-medium text-gray-700 mb-1">
             Elvárások / megjegyzések (opcionális)
           </label>
           <textarea
-            name="requirements_hu"
+            id="requirements_hu" name="requirements_hu"
             rows={3}
             maxLength={3000}
             className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
@@ -145,11 +147,11 @@ export default async function NewOpportunityPage({ searchParams }: Props) {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="application_method" className="block text-sm font-medium text-gray-700 mb-1">
             Kapcsolatfelvétel módja <span className="text-red-500">*</span>
           </label>
           <select
-            name="application_method"
+            id="application_method" name="application_method"
             required
             className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
           >
@@ -161,51 +163,43 @@ export default async function NewOpportunityPage({ searchParams }: Props) {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Külső URL (ha „Külső weboldal&quot;)</label>
-          <input name="application_url" type="url" maxLength={2000} className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
+          <label htmlFor="application_url" className="block text-sm font-medium text-gray-700 mb-1">Külső URL (ha „Külső weboldal&quot;)</label>
+          <input id="application_url" name="application_url" type="url" maxLength={2000} className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">E-mail cím (ha „E-mail&quot;)</label>
-          <input name="application_email" type="email" maxLength={300} className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
+          <label htmlFor="application_email" className="block text-sm font-medium text-gray-700 mb-1">E-mail cím (ha „E-mail&quot;)</label>
+          <input id="application_email" name="application_email" type="email" maxLength={300} className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Útmutató szövege (ha „Leírt útmutató&quot;)</label>
-          <textarea name="application_instructions_hu" rows={3} maxLength={2000} className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
+          <label htmlFor="application_instructions_hu" className="block text-sm font-medium text-gray-700 mb-1">Útmutató szövege (ha „Leírt útmutató&quot;)</label>
+          <textarea id="application_instructions_hu" name="application_instructions_hu" rows={3} maxLength={2000} className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Kapcsolattartó neve</label>
-            <input name="contact_person_name" type="text" maxLength={200} className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
+            <label htmlFor="contact_person_name" className="block text-sm font-medium text-gray-700 mb-1">Kapcsolattartó neve</label>
+            <input id="contact_person_name" name="contact_person_name" type="text" maxLength={200} className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Beosztása</label>
-            <input name="contact_person_title" type="text" maxLength={200} className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Érvényesség kezdete</label>
-            <input name="valid_from" type="date" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Határidő</label>
-            <input name="valid_until" type="date" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
+            <label htmlFor="contact_person_title" className="block text-sm font-medium text-gray-700 mb-1">Beosztása</label>
+            <input id="contact_person_title" name="contact_person_title" type="text" maxLength={200} className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
           </div>
         </div>
 
-        <div className="pt-2">
-          <button
-            type="submit"
-            className="px-5 py-2 bg-teal-600 text-white text-sm font-medium rounded hover:bg-teal-700 transition-colors"
-          >
-            Lehetőség mentése (piszkozatként)
-          </button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="valid_from" className="block text-sm font-medium text-gray-700 mb-1">Érvényesség kezdete</label>
+            <input id="valid_from" name="valid_from" type="date" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label htmlFor="valid_until" className="block text-sm font-medium text-gray-700 mb-1">Határidő</label>
+            <input id="valid_until" name="valid_until" type="date" className="w-full border border-gray-300 rounded px-3 py-2 text-sm" />
+          </div>
         </div>
-      </form>
+
+      </OpportunityFormShell>
     </main>
   )
 }
