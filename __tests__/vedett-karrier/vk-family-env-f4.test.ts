@@ -131,7 +131,7 @@ describe('F4 lezárás – besorolás és megjelenítés', () => {
   })
   it('az adatlap mind a négy értéktípust közérthetően mutatja, a hiányt és az előzetes adatot jelölve', async () => {
     const src = readFileSync('components/vedett-karrier/discovery/FamilyEnvProfileSection.tsx', 'utf8')
-    for (const t of ["case 'ordinal'", "case 'categorical'", "case 'boolean'", "case 'frequency'", 'Jellemzően igen', 'Még nincs adat', 'Előzetes', 'nem egy konkrét munkahelyé']) assert.ok(src.includes(t), t)
+    for (const t of ["case 'ordinal'", "case 'categorical'", "case 'boolean'", "case 'frequency'", 'Jellemzően igen', 'még nincs adat', 'Előzetes', 'nem egy konkrét munkahelyé']) assert.ok(src.includes(t), t)
     assert.match(readFileSync('app/vedett-karrier/munkakorcsaladok/[slug]/page.tsx', 'utf8'), /<FamilyEnvProfileSection entries=/)
   })
 })
@@ -184,5 +184,21 @@ describe('F4 végleges – a környezet tájékoztató, nem besorolási feltéte
     const withEnv = runCareerDiscovery({ families: fams, userSkills: [{ skill_code: 'x' }, { skill_code: 'y' }] as any, careerInterests: [],
       familyEnvComparisons: { n: { fits: ['a', 'b', 'c', 'd'], mayBeHard: [], unknown: [], unvalidated: [], referenceCoverage: { withReference: 4, total: 51 }, validatedReferences: 4 } } })
     assert.deepEqual(withEnv.results.map(r => r.jobFamily.slug).sort(), ['s1', 's2', 's3'])
+  })
+})
+
+describe('Képességleírás-import (validáció, adatbázis nélkül)', () => {
+  it('ismeretlen kód, duplikáció, üres leírás és extra mező esetén biztonságosan leáll', async () => {
+    // @ts-ignore – .mjs
+    const { runSkillDescriptionImport } = await import('../../scripts/vk-test-env/import-reference-data.mjs')
+    const { writeFileSync, mkdtempSync } = await import('node:fs'); const { join } = await import('node:path'); const { tmpdir } = await import('node:os')
+    const f = join(mkdtempSync(join(tmpdir(), 'vkd-')), 'd.json')
+    writeFileSync(f, JSON.stringify([{ skill_code: 'a', description_hu: 'ok' }, { skill_code: 'a', description_hu: '' }, { skill_code: 'x', description_hu: 'y', extra: 1 }]))
+    const writes: string[] = []
+    const client = { query: async (q: string) => { if (!/^select/i.test(q)) writes.push(q); return { rows: [{ code: 'a' }] } } }
+    const r = await runSkillDescriptionImport({ file: f, apply: true, client })
+    assert.equal(r.ok, false); assert.equal(writes.length, 0)
+    const e = r.errors.join('\n')
+    for (const p of [/duplikált képességkód/, /1–500 karakteres/, /ismeretlen képességkód: x/, /csak skill_code és description_hu/]) assert.match(e, p)
   })
 })

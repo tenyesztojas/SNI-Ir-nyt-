@@ -28,6 +28,9 @@ export function formatFamilyEnvValue(e: FamilyEnvEntry): string | null {
 export default function FamilyEnvProfileSection({ entries }: { entries: FamilyEnvEntry[] }) {
   const known = entries.filter(e => SUB.has(e.sub_dimension_code))
   if (known.length === 0) return null
+  // Áttekinthetőség: csak az értékkel bíró szempontok listája; a hiányzók összecsukva, összesítve.
+  const withValue = known.map(e => ({ e, value: formatFamilyEnvValue(e) })).filter((x): x is { e: FamilyEnvEntry; value: string } => x.value !== null)
+  const unknown = known.filter(e => formatFamilyEnvValue(e) === null)
   return (
     <section className="mb-6" data-testid="family-env-profile">
       <h2 className="text-base font-semibold text-gray-800 mb-1">Munkakörülmények – általános kép</h2>
@@ -35,23 +38,29 @@ export default function FamilyEnvProfileSection({ entries }: { entries: FamilyEn
         Ez a munkatípusra jellemző általános adat, nem egy konkrét munkahelyé. Egy adott munkahelyen
         a munkáltató saját adatai számítanak.
       </p>
-      <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
-        {known.map(e => {
-          const value = formatFamilyEnvValue(e)
-          const preliminary = value !== null && !VALIDATED.has(e.provenance?.validation_status ?? '')
-          return (
+      {withValue.length > 0 ? (
+        <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
+          {withValue.map(({ e, value }) => (
             <li key={e.sub_dimension_code} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-2 text-sm">
               <span className="text-gray-600">{SUB.get(e.sub_dimension_code)!.name_user_hu}</span>
               <span className="text-right text-gray-800">
-                {value ?? <span className="text-gray-400">Még nincs adat</span>}
-                {preliminary && (
+                {value}
+                {!VALIDATED.has(e.provenance?.validation_status ?? '') && (
                   <span className="ml-2 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-700">Előzetes</span>
                 )}
               </span>
             </li>
-          )
-        })}
-      </ul>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-gray-500">Erről a munkatípusról még nincs általános munkakörülmény-adat.</p>
+      )}
+      {unknown.length > 0 && (
+        <details className="mt-2 text-sm text-gray-500">
+          <summary className="cursor-pointer">{unknown.length} szempontról még nincs adat</summary>
+          <p className="mt-1 text-xs">{unknown.map(e => SUB.get(e.sub_dimension_code)!.name_user_hu).join(', ')}</p>
+        </details>
+      )}
     </section>
   )
 }

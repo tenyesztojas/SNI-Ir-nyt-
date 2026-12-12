@@ -184,6 +184,9 @@ export default function SkillMapClient({ allSkills, initialUserSkills }: Props) 
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <span className="text-sm font-medium text-gray-800">{skill.name_hu}</span>
+                    {skill.description_hu && (
+                      <span className="block text-xs text-gray-500" data-testid="skill-description">{skill.description_hu}</span>
+                    )}
                     {existing && (
                       <span className="ml-2 text-xs text-teal-600">
                         {PROFICIENCY_LABELS[existing.proficiency]}

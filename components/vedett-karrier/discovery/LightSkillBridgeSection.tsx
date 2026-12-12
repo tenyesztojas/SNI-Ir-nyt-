@@ -24,7 +24,7 @@ export default function LightSkillBridgeSection({ bridge }: Props) {
           <p className="text-xs font-bold text-teal-700 uppercase tracking-wide mb-2">✓ Már megvan</p>
           <div className="flex flex-wrap gap-2">
             {bridge.alreadyHave.map(skill => (
-              <span key={skill.code} className="rounded-full bg-teal-100 px-3 py-1 text-xs text-teal-800">
+              <span key={skill.code} title={skill.description_hu ?? undefined} className="rounded-full bg-teal-100 px-3 py-1 text-xs text-teal-800">
                 {skill.name_hu}
               </span>
             ))}
@@ -44,7 +44,7 @@ export default function LightSkillBridgeSection({ bridge }: Props) {
           <p className="text-xs font-bold text-blue-700 uppercase tracking-wide mb-2">Érdemes fejleszteni</p>
           <div className="flex flex-wrap gap-2">
             {bridge.developNext.map(skill => (
-              <span key={skill.code} className="rounded-full bg-blue-100 px-3 py-1 text-xs text-blue-800">
+              <span key={skill.code} title={skill.description_hu ?? undefined} className="rounded-full bg-blue-100 px-3 py-1 text-xs text-blue-800">
                 {skill.name_hu}
               </span>
             ))}

@@ -83,6 +83,11 @@ step "legacy fixture + F1 atomi + F2" node scripts/vk-test-env/apply-db.mjs --ap
 step "B munkáltató" node scripts/vk-test-env/create-test-users.mjs --confirm-emails --register-b
 VK_EXPECT_F2=1 step "PostgREST/RLS (valódi API)" node scripts/vk-test-env/postgrest-rls-test.mjs
 step "referencia-import (szintetikus)" node scripts/vk-test-env/reference-import-test.mjs
+if [ -f "${VK_REFERENCE_DIR:-.vk-test-env/reference}/vk-reference-data-v1.json" ]; then
+  step "referenciacsomag (tényleges, helyi)" node scripts/vk-test-env/reference-data-check.mjs
+else
+  NAMES+=("referenciacsomag (tényleges, helyi)"); STATUS+=("SKIP (nincs csomag a VK_REFERENCE_DIR-ben)"); echo "referenciacsomag: SKIP"
+fi
 
 # 3) SQL-jogosultsági tesztek eldobható postgres:16 konténerben
 sql_tests() {

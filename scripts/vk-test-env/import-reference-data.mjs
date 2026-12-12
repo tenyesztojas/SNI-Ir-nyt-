@@ -4,6 +4,8 @@
  *
  *   node scripts/vk-test-env/import-reference-data.mjs <adat.json>            → dry-run (csak ellenőrzés)
  *   node scripts/vk-test-env/import-reference-data.mjs <adat.json> --apply    → import egy tranzakcióban
+ *   node scripts/vk-test-env/import-reference-data.mjs --skill-descriptions <leirasok.json> [--apply]
+ *        → skills.description_hu frissítése képességkód szerint (tömb: [{ skill_code, description_hu }])
  *
  * Szerződés: docs/vedett-karrier/f3/reference-import.schema.json (a validátor magát a sémát értelmezi).
  * Ellenőrzés: séma, idegen kulcsok (slug/code), értéktípus és -tartomány az aldimenzió szerint, duplikációk,
@@ -141,10 +143,36 @@ export async function runImport({ file, apply, client, failAfterSkills = false }
   return { ok: true, dryRun: false, counts }
 }
 
+/** Képességleírások: csak meglévő kód, egyedi, nem üres (≤ 500 karakter); egy tranzakció, csak description_hu. */
+export async function runSkillDescriptionImport({ file, apply, client }) {
+  let data
+  try { data = JSON.parse(readFileSync(file, 'utf8')) } catch (e) { return { ok: false, errors: [`Érvénytelen JSON: ${e.message}`] } }
+  if (!Array.isArray(data)) return { ok: false, errors: ['A leírásfájl tömb kell legyen: [{ skill_code, description_hu }]'] }
+  const codes = new Set((await client.query('select code from public.skills')).rows.map(r => r.code))
+  const errors = [], seen = new Set()
+  data.forEach((d, i) => {
+    const p = `$[${i}]`
+    if (!d || typeof d !== 'object' || Object.keys(d).some(k => !['skill_code', 'description_hu'].includes(k))) errors.push(`${p}: csak skill_code és description_hu megengedett`)
+    if (!codes.has(d?.skill_code)) errors.push(`${p}: ismeretlen képességkód: ${d?.skill_code}`)
+    if (seen.has(d?.skill_code)) errors.push(`${p}: duplikált képességkód: ${d?.skill_code}`)
+    seen.add(d?.skill_code)
+    if (typeof d?.description_hu !== 'string' || !d.description_hu.trim() || d.description_hu.length > 500) errors.push(`${p}: a leírás 1–500 karakteres szöveg legyen`)
+  })
+  if (errors.length) return { ok: false, errors }
+  if (!apply) return { ok: true, dryRun: true, counts: { skill_descriptions: data.length } }
+  await client.query('BEGIN')
+  try {
+    for (const d of data) await client.query('update public.skills set description_hu = $2 where code = $1', [d.skill_code, d.description_hu.trim()])
+    await client.query('COMMIT')
+  } catch (e) { await client.query('ROLLBACK'); return { ok: false, errors: [`Import visszagörgetve: ${e.message}`] } }
+  return { ok: true, dryRun: false, counts: { skill_descriptions: data.length } }
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   await main(async () => {
     const file = process.argv.slice(2).find(a => !a.startsWith('--'))
-    if (!file) throw new GuardError('Használat: import-reference-data.mjs <adat.json> [--apply]')
+    if (!file) throw new GuardError('Használat: import-reference-data.mjs [--skill-descriptions] <fájl.json> [--apply]')
+    const descMode = process.argv.includes('--skill-descriptions')
     const dbUrl = need(process.env, 'VK_TEST_DB_URL')
     const urls = process.env.VK_TEST_TARGET === 'local' ? [dbUrl] : [dbUrl, need(process.env, 'VK_TEST_SUPABASE_URL')]
     assertKarrierTestTarget({ env: process.env, urls })
@@ -152,7 +180,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const client = new pg.Client({ connectionString: dbUrl, ssl: process.env.VK_TEST_TARGET === 'local' ? false : { rejectUnauthorized: true } })
     await client.connect()
     try {
-      const r = await runImport({ file, apply: process.argv.includes('--apply'), client })
+      const apply = process.argv.includes('--apply')
+      const r = descMode ? await runSkillDescriptionImport({ file, apply, client }) : await runImport({ file, apply, client })
       if (!r.ok) { r.errors.slice(0, 50).forEach(e => console.log(`HIBA: ${e}`)); console.log(`${r.errors.length} hiba – semmi nem módosult.`); process.exitCode = 1; return }
       console.log(`${r.dryRun ? 'Dry-run rendben (semmi nem módosult)' : 'Import kész'}: ${JSON.stringify(r.counts)}`)
     } finally { await client.end() }

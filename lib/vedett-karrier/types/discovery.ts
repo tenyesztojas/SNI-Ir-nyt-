@@ -18,6 +18,8 @@ export interface SkillRow {
   id: string
   code: string
   name_hu: string
+  /** Közérthető leírás (F4, skills.description_hu) – opcionális */
+  description_hu?: string | null
   category: SkillCategory
   is_trainable: boolean
   display_order: number

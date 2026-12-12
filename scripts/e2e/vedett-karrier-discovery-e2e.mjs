@@ -57,6 +57,7 @@ for (const [code, cols] of dims) {
   await db.query(`insert into career_profile_dimensions (career_profile_id, sub_dimension_code, ${keys.join(',')})
     values ($1,$2,${keys.map((_, i) => `$${i + 3}`).join(',')})`, [cp.id, code, ...Object.values(cols)])
 }
+const descCount = (await db.query(`select count(*)::int n from skills where coalesce(description_hu,'') <> ''`)).rows[0].n
 await db.end()
 
 // ── Böngésző ──
@@ -98,12 +99,18 @@ for (const vp of ['desktop', 'mobile']) {
   ok(/Jellemzően nem/.test(s) && /Nincs telefonhasználat/.test(s) && /nem egy konkrét munkahelyé/.test(s), `${vp}: adatlap boolean + frequency + referencia-jelölés`, s.slice(0, 200))
   await p.goto(`${BASE}/vedett-karrier/munkakorcsaladok/${fams[2].slug}`)
   const s3 = await p.getByTestId('family-env-profile').innerText().catch(() => '')
-  ok(/Még nincs adat/.test(s3) && /Előzetes/.test(s3), `${vp}: adatlap hiány és előzetes jelölés`, s3.slice(0, 200))
+  ok(/még nincs adat/.test(s3) && /Előzetes/.test(s3), `${vp}: adatlap hiány és előzetes jelölés`, s3.slice(0, 200))
   const ov2 = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   ok(ov2 <= 1, `${vp}: nincs vízszintes túlcsordulás (adatlap)`, `${ov2}px`)
   await p.screenshot({ path: `e2e-results/discovery/${vp}-adatlap.png`, fullPage: true })
+  if (descCount > 0) {
+    await p.goto(`${BASE}/vedett-karrier/kepessegek`)
+    await p.getByTestId('skill-description').first().waitFor({ timeout: 20000 }).catch(() => {})
+    const n = await p.getByTestId('skill-description').count()
+    ok(n > 0, `${vp}: magyar képességleírások megjelennek (${n} látható, ${descCount} importálva)`)
+  } else console.log(`SKIP: ${vp}: nincs importált képességleírás (nem jelölt sikeresnek)`)
   await ctx.close()
 }
 await browser.close()
-console.log(`\nKarrieriránytű E2E: ${20 - fail} PASS, ${fail} FAIL`)
+console.log(`\nKarrieriránytű E2E: ${(descCount > 0 ? 22 : 20) - fail} PASS, ${fail} FAIL`)
 process.exit(fail ? 1 : 0)
