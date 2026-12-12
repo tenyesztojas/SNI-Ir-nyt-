@@ -127,8 +127,17 @@ export function buildSanitizedPageFields(location: { origin?: string; pathname?:
  * egy sanitizált page_view. Hozzájárulás nélkül / betöltetlen gtag mellett
  * NO-OP (false).
  */
+/**
+ * F5 – a Védett Karrier személyes adatot és megosztási tokent tartalmazó útvonalai nem kerülnek analitikába.
+ */
+export const ANALYTICS_EXCLUDED_PATH = /^\/vedett-karrier\/(munkaprofil|kepessegek|karrieriranytu|preferencialap|kompatibilitas|hozzajarulas)(\/|$)/;
+export function isAnalyticsExcludedPath(pathname: string | undefined | null): boolean {
+  return ANALYTICS_EXCLUDED_PATH.test(pathname ?? "");
+}
+
 export function sendSanitizedPageView(win: any, storage?: ConsentStorageLike | null): boolean {
   if (isIosNativeApp(win)) return false;
+  if (isAnalyticsExcludedPath(win?.location?.pathname)) return false;
   try {
     if (readAnalyticsConsent(storage === undefined ? win?.localStorage : storage) !== "granted") return false;
     if (typeof win?.gtag !== "function") return false;
@@ -171,7 +180,7 @@ export function applyAnalyticsConsent(state: AnalyticsConsentState, env: Consent
       }
       const pageFields = buildSanitizedPageFields(win.location);
       win.gtag("set", pageFields);
-      win.gtag("config", measurementId, { ...pageFields });
+      win.gtag("config", measurementId, { ...pageFields, send_page_view: !isAnalyticsExcludedPath(win.location?.pathname) });
       if (!win.__vsGaScriptLoaded) {
         win.__vsGaScriptLoaded = true;
         const s = doc.createElement("script");

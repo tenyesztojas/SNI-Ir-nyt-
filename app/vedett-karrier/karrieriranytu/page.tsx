@@ -13,6 +13,7 @@ import { runCareerDiscovery } from '@/lib/vedett-karrier/discovery/engine'
 import { getAllJobFamilies } from '@/lib/vedett-karrier/families/data'
 import FamilyDiscoveryCard from '@/components/vedett-karrier/discovery/FamilyDiscoveryCard'
 import InsufficientDataBanner from '@/components/vedett-karrier/discovery/InsufficientDataBanner'
+import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,6 +21,7 @@ export default async function KarrieriranytűPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/belepes?next=/vedett-karrier/karrieriranytu')
+  await requireKarrierPersonalization(user.id, '/vedett-karrier/karrieriranytu')   // F5: hozzájárulás nélkül nincs személyre szabott adat
 
   const input = await assembleDiscoveryInput(user.id)
   const output = runCareerDiscovery(input)

@@ -157,6 +157,17 @@
         "vk-sprint3"
       ],
       "sha256": "8f17514af686f2ba7f49d49a456b4d8e327b890a00241f84be6ffceba802dd97"
+    },
+    {
+      "order": 15,
+      "id": "f5-legal-consent",
+      "path": "supabase/migrations/20261215000000_vedett_karrier_legal_consent.sql",
+      "kind": "F5 (jogi napló, hozzájárulási kapu, megosztási lejárat, megőrzés)",
+      "depends_on": [
+        "f1-atomic",
+        "f4-reference-provenance"
+      ],
+      "sha256": "5065dc71d0dc30e2193b8271d43f4092ca62bde5f281ac8296e536666dff8fe5"
     }
   ],
   "included_in_atomic": [

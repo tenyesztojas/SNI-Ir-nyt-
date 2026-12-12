@@ -27,6 +27,10 @@ export default function PreferenceDocumentViewer({ doc }: Props) {
   const [shareToken, setShareToken]   = useState<string | null>(doc.share_token)
   const [loading, setLoading]         = useState(false)
   const [deleted, setDeleted]         = useState(false)
+  const [askShare, setAskShare] = useState(false)
+  const [shareConsent, setShareConsent] = useState(false)
+  const [shareExpiresAt, setShareExpiresAt] = useState<string | null>(null)
+  const [shareError, setShareError] = useState<string | null>(null)
 
   if (deleted) return null
 
@@ -78,13 +82,16 @@ export default function PreferenceDocumentViewer({ doc }: Props) {
     win.close()
   }
 
+  // F5: előnézet + külön, kifejezett hozzájárulás minden új linkhez; 7 napos lejárat
   const handleShare = async () => {
-    setLoading(true)
-    const result = await shareDocument(doc.id)
+    setLoading(true); setShareError(null)
+    const result = await shareDocument(doc.id, shareConsent)
     if (result.ok && result.shareToken) {
       setIsShared(true)
       setShareToken(result.shareToken)
-    }
+      setShareExpiresAt(result.shareExpiresAt ?? null)
+      setAskShare(false); setShareConsent(false)
+    } else setShareError(result.error ?? 'Nem sikerült megosztani.')
     setLoading(false)
   }
 
@@ -146,11 +153,12 @@ export default function PreferenceDocumentViewer({ doc }: Props) {
           ) : (
             <button
               type="button"
-              onClick={handleShare}
+              onClick={() => { setAskShare(true); setExpanded(true) }}
               disabled={loading}
+              aria-expanded={askShare}
               className="text-xs px-2 py-1 border border-teal-400 text-teal-700 rounded hover:bg-teal-50"
             >
-              Megosztás
+              Megosztás…
             </button>
           )}
           <button
@@ -164,15 +172,32 @@ export default function PreferenceDocumentViewer({ doc }: Props) {
         </div>
       </div>
 
+      {askShare && !isShared && (
+        <div className="mt-3 rounded border border-teal-200 bg-white p-3 text-xs" data-testid="share-consent">
+          <p className="mb-2 text-gray-700">Előnézet: a megosztott link pontosan az alább látható preferencialapot mutatja.</p>
+          <label className="flex items-start gap-2 text-gray-800">
+            <input type="checkbox" checked={shareConsent} onChange={e => setShareConsent(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>Kifejezetten hozzájárulok a most előnézetben látható adatok – köztük az esetleg egészségi állapotra utaló információk –
+              megosztásához a link birtokosaival. A link hét napig érvényes, korábban visszavonható. A már elmentett másolatokat nem lehet visszahívni.</span>
+          </label>
+          {shareError && <p role="alert" className="mt-2 text-red-700">{shareError}</p>}
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={handleShare} disabled={loading || !shareConsent}
+              className="px-3 py-1 rounded bg-teal-600 text-white disabled:opacity-50">Link létrehozása</button>
+            <button type="button" onClick={() => { setAskShare(false); setShareConsent(false) }} className="px-3 py-1 rounded border border-gray-300">Mégse</button>
+          </div>
+        </div>
+      )}
+
       {/* Megosztott link */}
       {isShared && shareUrl && (
         <div className="mt-3 p-2 bg-teal-50 border border-teal-200 rounded text-xs">
           <span className="font-medium text-teal-800">Megosztási link:</span>{' '}
-          <a href={shareUrl} target="_blank" rel="noopener noreferrer" className="text-teal-700 underline break-all">
+          <a href={shareUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="text-teal-700 underline break-all">
             {shareUrl}
           </a>
           <p className="mt-1 text-teal-600">
-            Ez a link bárki számára elérhető, akivel megosztod. A munkáltató NEM kap automatikus hozzáférést.
+            Ez a link bárki számára elérhető, akivel megosztod{shareExpiresAt ? `, ${new Date(shareExpiresAt).toLocaleDateString('hu-HU')}-ig` : ''} (legfeljebb 7 napig). A munkáltató NEM kap automatikus hozzáférést.
           </p>
         </div>
       )}

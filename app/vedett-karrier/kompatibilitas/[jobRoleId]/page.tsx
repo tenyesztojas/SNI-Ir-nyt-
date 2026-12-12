@@ -30,6 +30,7 @@ import {
   COMPATIBILITY_ENGINE_VERSION,
 } from '../../../../lib/vedett-karrier/compatibility/data'
 import type { CompatibilityResult } from '../../../../lib/vedett-karrier/types'
+import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
 
 interface Props {
   params: { jobRoleId: string }
@@ -123,6 +124,7 @@ export default async function KompatibilitasPage({ params, searchParams }: Props
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(`/belepes?next=/vedett-karrier/kompatibilitas/${params.jobRoleId}`)
+  await requireKarrierPersonalization(user.id, `/vedett-karrier/kompatibilitas/${params.jobRoleId}`)   // F5: hozzájárulás nélkül nincs személyre szabott adat
 
   // Munkakör betöltése (csak aktív)
   const role = await getJobRoleById(params.jobRoleId)

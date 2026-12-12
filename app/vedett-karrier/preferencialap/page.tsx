@@ -23,6 +23,7 @@ import { generateAndSavePreferenceDocument } from '../../../lib/vedett-karrier/p
 import PreferenceDocumentViewer from './PreferenceDocumentViewer'
 import type { PreferenceDocumentRow } from '../../../lib/vedett-karrier/types/preferencialap'
 import VkmmIcon from '@/components/vedett-karrier/VkmmIcon'
+import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
 
 export const metadata = {
   title: 'Munkakörülményeim – Védett Karrier',
@@ -32,6 +33,7 @@ export default async function PreferencialapPage() {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/belepes?next=/vedett-karrier/preferencialap')
+  await requireKarrierPersonalization(user.id, '/vedett-karrier/preferencialap')   // F5: hozzájárulás nélkül nincs személyre szabott adat
 
   // Aktív karrierprofil
   const { data: profile } = await supabase

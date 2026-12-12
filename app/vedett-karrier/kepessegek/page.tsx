@@ -9,6 +9,7 @@ import { redirect } from 'next/navigation'
 import { getAllSkills } from '@/lib/vedett-karrier/skills/data'
 import { loadUserSkills } from '@/lib/vedett-karrier/skills/data'
 import SkillMapClient from '@/components/vedett-karrier/kepessegek/SkillMapClient'
+import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,6 +17,7 @@ export default async function KepessegekPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/belepes?next=/vedett-karrier/kepessegek')
+  await requireKarrierPersonalization(user.id, '/vedett-karrier/kepessegek')   // F5: hozzájárulás nélkül nincs személyre szabott adat
 
   const [allSkills, userSkills] = await Promise.all([
     getAllSkills(),

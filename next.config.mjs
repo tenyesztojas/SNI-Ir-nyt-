@@ -89,6 +89,17 @@ const nextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      // F5 – Védett Karrier személyes és megosztási oldalak: nem gyorsítótárazható, nem indexelhető,
+      // nem küld hivatkozót (a token ne szivárogjon Referer fejlécben).
+      ...["/vedett-karrier/preferencialap/:path*", "/vedett-karrier/munkaprofil", "/vedett-karrier/kepessegek",
+          "/vedett-karrier/karrieriranytu", "/vedett-karrier/kompatibilitas/:path*", "/vedett-karrier/hozzajarulas"].map((source) => ({
+        source,
+        headers: [
+          { key: "Cache-Control", value: "no-store, max-age=0" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      })),
     ];
   },
 };

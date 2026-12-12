@@ -19,8 +19,11 @@ import { EMPLOYER_REGISTRATION_CLOSED_MESSAGE, isEmployerRegistrationOpen } from
 
 type ActionResult = { ok: true } | { ok: false; error: string }
 
-export async function registerVkEmployer(raw: unknown): Promise<ActionResult> {
+export async function registerVkEmployer(rawInput: unknown): Promise<ActionResult> {
   if (!isEmployerRegistrationOpen()) return { ok: false, error: EMPLOYER_REGISTRATION_CLOSED_MESSAGE }
+  // F5: a feltételek (VK-ASZF aktuális verziója) kifejezett elfogadása szerveroldalon ellenőrizve és naplózva
+  const { terms_accepted, ...raw } = (rawInput ?? {}) as Record<string, unknown>
+  if (terms_accepted !== true) return { ok: false, error: 'A regisztrációhoz fogadd el a feltételeket.' }
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Nincs bejelentkezett felhasználó.' }
@@ -30,6 +33,9 @@ export async function registerVkEmployer(raw: unknown): Promise<ActionResult> {
 
   const existing = await getEmployerByUserId(user.id).catch(() => null)
   if (existing) return { ok: false, error: 'Ehhez a fiókhoz már tartozik munkáltatói regisztráció.' }
+
+  const { error: termsError } = await supabase.rpc('vk_record_legal_event', { p_event_type: 'employer_terms_accepted' })
+  if (termsError) return { ok: false, error: 'A feltételek elfogadását nem sikerült rögzíteni. Próbáld újra.' }
 
   const { error } = await supabase.from('vk_employers').insert({
     owner_user_id: user.id,

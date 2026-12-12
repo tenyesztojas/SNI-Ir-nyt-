@@ -1,0 +1,50 @@
+/**
+ * F5 – Védett Karrier belépési nyilatkozat és személyre szabási hozzájárulás (tervezet szövegek: 03-NYILATKOZATOK).
+ * Nincs előre bejelölt mező; a rögzítés szerveroldali, verzióhoz kötött.
+ */
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { getKarrierConsentStatus } from '@/lib/vedett-karrier/legal/consent'
+import { KARRIER_PERSONAL_CLOSED_MESSAGE } from '@/lib/vedett-karrier/legal/gate'
+import { sanitizeReturnTo } from '@/lib/vedett-karrier/returnTo'
+import { TermsForm, PersonalizationForm, WithdrawForm } from './ConsentForms'
+
+export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Hozzájárulás – Védett Karrier', robots: { index: false, follow: false } }
+
+export default async function HozzajarulasPage({ searchParams }: { searchParams: { next?: string; visszavonva?: string } }) {
+  const supabase = createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  const next = sanitizeReturnTo(searchParams.next ?? '')
+  if (!user) redirect(`/belepes?next=${encodeURIComponent(`/vedett-karrier/hozzajarulas?next=${next}`)}`)
+  const s = await getKarrierConsentStatus(user.id)
+  return (
+    <main className="max-w-2xl mx-auto px-4 py-10 space-y-5">
+      <h1 className="text-2xl font-bold text-gray-900">Védett Karrier – mielőtt elkezded</h1>
+      <p className="text-sm text-gray-600">
+        A Karrier segít megismerni, milyen munkakörnyezet lehet számodra kényelmes. Nem vizsgáztat és nem dönt arról, hogy alkalmas
+        vagy-e egy állásra. Nem kell diagnózist megadnod. A saját profilodat a munkáltatók nem böngészhetik. Te döntesz, megosztasz-e
+        egy preferencialapot. A link hét nap után lejár. A személyre szabást kikapcsolhatod és adataid törlését kérheted.
+        Kérdés: kapcsolat@vedettsarok.hu.
+      </p>
+      <p className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+        A dokumentumok tervezetek (VK-ASZF-1.0, VK-PRIV-1.0); hatálybalépésük az éles jóváhagyáskor történik.
+      </p>
+      {searchParams.visszavonva && <p role="status" className="text-sm text-teal-700">A hozzájárulást visszavontad, az adataidat töröltük.</p>}
+      {!s.open ? (
+        <p className="text-sm text-gray-700">{KARRIER_PERSONAL_CLOSED_MESSAGE}</p>
+      ) : !s.access ? (
+        <TermsForm next={next} />
+      ) : !s.personalization ? (
+        <PersonalizationForm next={next} />
+      ) : (
+        <>
+          <p className="text-sm text-gray-700">A személyre szabás be van kapcsolva. <Link className="underline" href={next}>Tovább</Link></p>
+          <WithdrawForm />
+        </>
+      )}
+      <p className="text-sm"><Link href="/vedett-karrier/lehetosegek" className="underline">Nyilvános munkalehetőségek böngészése</Link></p>
+    </main>
+  )
+}

@@ -100,14 +100,17 @@ export async function generateAndSavePreferenceDocument(
 
 export async function shareDocument(
   documentId: string,
-): Promise<{ ok: boolean; shareToken?: string; error?: string }> {
+  shareConsent: boolean,
+): Promise<{ ok: boolean; shareToken?: string; shareExpiresAt?: string; error?: string }> {
+  // F5: minden új linkhez külön, kifejezett hozzájárulás (szerveroldalon is ellenőrizve)
+  if (shareConsent !== true) return { ok: false, error: 'A megosztáshoz jelöld be a hozzájárulást.' }
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Bejelentkezés szükséges.' }
 
   try {
-    const { shareToken } = await sharePreferenceDocument(documentId, user.id)
-    return { ok: true, shareToken }
+    const { shareToken, shareExpiresAt } = await sharePreferenceDocument(documentId, user.id)
+    return { ok: true, shareToken, shareExpiresAt }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Megosztási hiba.' }
   }

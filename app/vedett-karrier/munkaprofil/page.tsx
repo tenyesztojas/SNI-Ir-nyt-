@@ -5,6 +5,7 @@ import { VKMM_SEED } from '@/lib/vedett-karrier/seed/vkmm-seed'
 import MunkaprofilWizard from '@/components/vedett-karrier/MunkaprofilWizard'
 import type { WizardInitData } from '@/lib/vedett-karrier/profile/types'
 import type { Metadata } from 'next'
+import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
 
 export const metadata: Metadata = {
   title: 'Munkaprofilom – Védett Karrier',
@@ -20,6 +21,7 @@ export default async function MunkaprofilPage() {
   if (!user) {
     redirect('/belepes?next=/vedett-karrier/munkaprofil')
   }
+  await requireKarrierPersonalization(user.id, '/vedett-karrier/munkaprofil')   // F5
 
   // Career profile lekérése/létrehozása
   const profile = await getOrCreateCareerProfile(user.id)

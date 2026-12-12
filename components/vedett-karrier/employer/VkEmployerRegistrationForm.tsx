@@ -24,6 +24,7 @@ export default function VkEmployerRegistrationForm({ mode, initial }: Props) {
   const [organizationName, setOrganizationName] = useState(initial?.organization_name ?? '')
   const [contactEmail, setContactEmail] = useState(initial?.contact_email ?? '')
   const [websiteUrl, setWebsiteUrl] = useState(initial?.website_url ?? '')
+  const [termsAccepted, setTermsAccepted] = useState(false)   // F5: nincs előre bejelölve
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
@@ -34,6 +35,7 @@ export default function VkEmployerRegistrationForm({ mode, initial }: Props) {
       organization_name: organizationName,
       contact_email: contactEmail,
       website_url: websiteUrl,
+      ...(mode === 'register' ? { terms_accepted: termsAccepted } : {}),
     }
     startTransition(async () => {
       const result = mode === 'register'
@@ -100,6 +102,15 @@ export default function VkEmployerRegistrationForm({ mode, initial }: Props) {
         />
         <p id="vk-website-hint" className="text-xs text-gray-400 mt-1">Az ellenőrzést segíti. Csak https:// kezdetű cím adható meg.</p>
       </div>
+
+      {mode === 'register' && (
+        <label className="flex items-start gap-3 text-sm text-gray-800">
+          <input type="checkbox" name="terms_accepted" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} required className="mt-1 h-5 w-5 shrink-0" />
+          <span>Jogosult vagyok a szervezet képviseletére, elfogadom a Védett Karrier{' '}
+            <a href="/aszf#vedett-karrier" className="underline" target="_blank" rel="noopener noreferrer">feltételeit</a>, és vállalom a valós, jogszerű,
+            diszkriminációmentes közzétételt.</span>
+        </label>
+      )}
 
       {error && <p className="text-sm text-red-700 rounded-lg bg-red-50 px-3 py-2" role="alert">{error}</p>}
 

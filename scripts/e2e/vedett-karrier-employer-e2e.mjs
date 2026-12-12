@@ -139,6 +139,7 @@ await step(1, 'Munkáltatói regisztráció', emp, async () => {
   await emp.goto(`${BASE}/vedett-karrier/munkaltato/regisztracio`)
   await emp.locator('#vk-org-name').fill(ORG)
   await emp.locator('#vk-contact-email').fill(ACC.employer.email)
+  await emp.locator('input[name="terms_accepted"]').check()   // F5: feltételek kifejezett elfogadása (nincs előre bejelölve)
   await emp.getByRole('button', { name: /Regisztráció beküldése/ }).click()
   await emp.waitForURL(/\/vedett-karrier\/munkaltato$/, { timeout: 20000 })
 })

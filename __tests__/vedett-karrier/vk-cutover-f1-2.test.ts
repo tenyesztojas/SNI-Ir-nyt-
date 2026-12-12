@@ -57,7 +57,9 @@ describe('Migrációs verziók', () => {
     assert.deepEqual(f2.map(f => f.split('_')[0]), ['20261213000000'])
     const f4 = files.filter(f => /^20261214\d{6}_/.test(f))
     assert.deepEqual(f4.map(f => f.split('_')[0]), ['20261214000000'])
-    const mine = [...hotfix, ...f1, ...f2, ...f4]
+    const f5 = files.filter(f => /^20261215\d{6}_/.test(f))
+    assert.deepEqual(f5.map(f => f.split('_')[0]), ['20261215000000'])
+    const mine = [...hotfix, ...f1, ...f2, ...f4, ...f5]
     const versions = files.map(f => f.split('_')[0])
     for (const f of mine) assert.equal(versions.filter(v => v === f.split('_')[0]).length, 1, f)
     const older = files.filter(f => !mine.includes(f)).map(f => f.split('_')[0].padEnd(14, '0'))

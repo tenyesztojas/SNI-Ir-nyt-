@@ -83,6 +83,7 @@ step "legacy fixture + F1 atomi + F2" node scripts/vk-test-env/apply-db.mjs --ap
 step "B munkáltató" node scripts/vk-test-env/create-test-users.mjs --confirm-emails --register-b
 VK_EXPECT_F2=1 step "PostgREST/RLS (valódi API)" node scripts/vk-test-env/postgrest-rls-test.mjs
 step "referencia-import (szintetikus)" node scripts/vk-test-env/reference-import-test.mjs
+step "megőrzési cleanup (dry-run, helyi)" node scripts/vk-test-env/retention-cleanup.mjs
 if [ -f "${VK_REFERENCE_DIR:-.vk-test-env/reference}/vk-reference-data-v1.json" ]; then
   step "referenciacsomag (tényleges, helyi)" node scripts/vk-test-env/reference-data-check.mjs
 else
@@ -96,7 +97,8 @@ sql_tests() {
   export PGHOST=127.0.0.1 PGPORT=55433 PGUSER=postgres; local rc=0
   for r in supabase/tests/security/run_all_hotfix_tests.sh supabase/tests/security/run_env_note_privacy_test.sh \
            supabase/tests/security/run_legacy_lockdown_test.sh supabase/tests/vedett-karrier/run_vk_employers_test.sh \
-           supabase/tests/vedett-karrier/run_vk_cutover_test.sh supabase/tests/vedett-karrier/run_vk_atomic_deploy_test.sh; do
+           supabase/tests/vedett-karrier/run_vk_cutover_test.sh supabase/tests/vedett-karrier/run_vk_atomic_deploy_test.sh \
+           supabase/tests/vedett-karrier/run_vk_legal_consent_test.sh; do
     if out=$(bash "$r" 2>&1) && ! grep -qE "^FAIL|: FAIL|ERROR:" <<<"$out"; then echo "OK   $r ($(grep -c PASS <<<"$out") PASS)"; else echo "FAIL $r"; tail -5 <<<"$out"; rc=1; fi
   done
   echo "exit=$rc"; return $rc
@@ -109,7 +111,7 @@ step "Karrier + biztonsági egységtesztek" bash -c 'set -o pipefail; node --tes
 step "typecheck" npx tsc --noEmit -p .
 step "lint" bash -c 'npx next lint > /tmp/vk-lint.$$ 2>&1; rc=$?; grep -c "Warning:" /tmp/vk-lint.$$ | sed "s/^/warnings: /"; grep " Error:" /tmp/vk-lint.$$; rm -f /tmp/vk-lint.$$; exit $rc'
 export NEXT_PUBLIC_SUPABASE_URL=$VK_TEST_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY=$VK_TEST_ANON_KEY \
-  SUPABASE_SERVICE_ROLE_KEY=$VK_TEST_SERVICE_ROLE_KEY VK_EMPLOYER_REGISTRATION_OPEN=true NEXT_PUBLIC_SITE_URL=http://localhost:3000
+  SUPABASE_SERVICE_ROLE_KEY=$VK_TEST_SERVICE_ROLE_KEY VK_EMPLOYER_REGISTRATION_OPEN=true VK_PERSONAL_FEATURES_OPEN=true NEXT_PUBLIC_SITE_URL=http://localhost:3000
 # A build fordítási ellenőrzés (hálózat nélkül): a repó Preview-izolációs módjában, aláíratlan helykitöltő
 # kulcsokkal fut, mert a „production” mód Upstash-kulcsot követel (lib/rate-limit). Titkot nem használ.
 build_check() (

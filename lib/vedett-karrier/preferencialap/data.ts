@@ -49,18 +49,18 @@ export async function getPreferenceDocumentById(
   } as PreferenceDocumentRow
 }
 
-/** Megosztott dokumentum share_token alapján (anon is elérheti). */
+/**
+ * Megosztott dokumentum token alapján (anon is). F5: csak érvényes, nem lejárt token és a tulajdonos
+ * élő hozzájárulása mellett ad eredményt (vk_get_shared_preference_document); érvénytelen tokenre null.
+ */
 export async function getSharedPreferenceDocument(
   shareToken: string,
 ): Promise<PreferenceDocumentRow | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(shareToken)) return null
   const supabase = createClient()
-  const { data, error } = await supabase
-    .from('work_preference_documents')
-    .select('*')
-    .eq('share_token', shareToken)
-    .eq('is_shared', true)
-    .maybeSingle()
-  if (error) throw new Error(`getSharedPreferenceDocument: ${error.message}`)
+  const { data: rows, error } = await supabase.rpc('vk_get_shared_preference_document', { p_token: shareToken })
+  if (error) throw new Error('getSharedPreferenceDocument: lekérdezési hiba')
+  const data = Array.isArray(rows) ? rows[0] : null
   if (!data) return null
   return {
     ...data,
@@ -119,36 +119,27 @@ export async function upsertPreferenceDocument(input: {
   }
 }
 
-/** User explicit megosztja a dokumentumát → share_token generálódik. */
+/**
+ * F5 – megosztás: csak érvényes személyre szabási hozzájárulással; minden megosztás új tokent és 7 napos
+ * szerveroldali lejáratot kap, és külön naplózott hozzájárulási esemény (vk_share_preference_document).
+ */
 export async function sharePreferenceDocument(
   id: string,
-  userId: string,
-): Promise<{ shareToken: string }> {
+  _userId: string,
+): Promise<{ shareToken: string; shareExpiresAt: string }> {
   const supabase = createClient()
-  // Megjegyzés: gen_random_uuid() PostgreSQL függvénnyel generálunk tokent
-  // a supabase.rpc('gen_random_uuid') helyett JS-ben generáljuk, hogy ne kelljen RPC
-  const shareToken = crypto.randomUUID()
-
-  const { error } = await supabase
-    .from('work_preference_documents')
-    .update({ is_shared: true, share_token: shareToken })
-    .eq('id', id)
-    .eq('user_id', userId)   // ownership check
-  if (error) throw new Error(`sharePreferenceDocument: ${error.message}`)
-  return { shareToken }
+  const { data, error } = await supabase.rpc('vk_share_preference_document', { p_document_id: id })
+  if (error || !data) throw new Error(`sharePreferenceDocument: ${error?.message ?? 'nincs válasz'}`)
+  return { shareToken: data.share_token, shareExpiresAt: data.share_expires_at }
 }
 
-/** User visszavonja a megosztást. */
+/** User visszavonja a megosztást (token törlése, naplózott esemény). */
 export async function unsharePreferenceDocument(
   id: string,
-  userId: string,
+  _userId: string,
 ): Promise<void> {
   const supabase = createClient()
-  const { error } = await supabase
-    .from('work_preference_documents')
-    .update({ is_shared: false, share_token: null })
-    .eq('id', id)
-    .eq('user_id', userId)
+  const { error } = await supabase.rpc('vk_revoke_preference_share', { p_document_id: id })
   if (error) throw new Error(`unsharePreferenceDocument: ${error.message}`)
 }
 
