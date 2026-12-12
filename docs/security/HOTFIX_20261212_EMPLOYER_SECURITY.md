@@ -19,9 +19,13 @@ ellenőrzésekor került elő.
 
 ## 2. Telepítés (élesítés csak külön jóváhagyással)
 
-1. Kód és migrációk egy lépésben: a kód (3., 4., 5. pont) a `20261211000050` nélkül is működik, de a `select('*')`
-   eltávolítása miatt a migráció **a kód deployja után** fusson (fordított sorrendben a régi kód `select('*')`-a
-   jogosultsági hibát adna a munkáltatói szerkesztőben).
+1. Kód és migrációk egy karbantartási lépésben, **először a kód, közvetlenül utána a migrációk**.
+   - Fordított sorrendben a régi kód `select('*')`-a és `employer_note`-os upsertje jogosultsági hibát adna a
+     munkáltatói szerkesztőben.
+   - A kód deployja és a `20261211000050` közötti rövid ablakban a munkáltatói környezeti-érték szerkesztő oldal
+     hibát ad, mert a tulajdonosi RPC (`vk_get_own_job_role_env_notes`) még nem létezik. Ez fail-closed: adatot nem
+     szivárogtat, csak az adott oldal nem töltődik be. A publikus oldalak és a többi munkáltatói oldal működik.
+   - Az ablak a migrációk azonnali futtatásával percekre szűkíthető.
 2. Migrációk sorrendje: `20261211000000` → `20261211000050` → `20261211000060`. Mindhárom idempotens és tranzakción
    belül futtatható (nincs `CONCURRENTLY` vagy más tranzakción kívüli utasítás); ajánlott egy tranzakcióban:
    `psql --single-transaction -f …000000… -f …000050… -f …000060…`, vagy az SQL Editorban `BEGIN; … COMMIT;`.
