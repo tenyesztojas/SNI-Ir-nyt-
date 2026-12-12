@@ -7,7 +7,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 
-const MIG = readFileSync('supabase/migrations/20261211000200_vedett_karrier_vk_employers_cutover.sql', 'utf8')
+const MIG = readFileSync('supabase/migrations/20261212000200_vedett_karrier_vk_employers_cutover.sql', 'utf8')
 const CODE = MIG.replace(/--.*$/gm, '')
 
 describe('F1.2 cutover – adatbiztonság', () => {
@@ -42,18 +42,22 @@ describe('F1.2 cutover – jogosultság', () => {
   it('van utóellenőrzés és visszaállító szkript', () => {
     assert.match(CODE, /cutover: a legacy employers-based VK policy still exists/)
     assert.match(CODE, /cutover: active legacy-bound rows remain/)
-    assert.ok(existsSync('supabase/deferred_migrations/ROLLBACK_20261211000200_vedett_karrier_vk_employers_cutover.sql'))
+    assert.ok(existsSync('supabase/deferred_migrations/ROLLBACK_20261212000200_vedett_karrier_vk_employers_cutover.sql'))
   })
 })
 
 describe('Migrációs verziók', () => {
-  it('az új VK-migrációk 14 jegyű, egyedi verziót kapnak, a meglévők után', () => {
+  it('a hotfix (20261211*) és az F1 (20261212*) migrációk 14 jegyű, egyedi verziót kapnak, a meglévők után', () => {
     const files = readdirSync('supabase/migrations').filter(f => f.endsWith('.sql'))
-    const mine = files.filter(f => /^2026121[01]\d{6}_/.test(f))
-    assert.equal(mine.length, 4)
+    const hotfix = files.filter(f => /^20261211\d{6}_/.test(f))
+    const f1 = files.filter(f => /^20261212\d{6}_/.test(f))
+    assert.deepEqual(hotfix.map(f => f.split('_')[0]), ['20261211000000', '20261211000050', '20261211000060'])
+    assert.deepEqual(f1.map(f => f.split('_')[0]), ['20261212000000', '20261212000100', '20261212000200'])
+    const mine = [...hotfix, ...f1]
     const versions = files.map(f => f.split('_')[0])
     for (const f of mine) assert.equal(versions.filter(v => v === f.split('_')[0]).length, 1, f)
     const older = files.filter(f => !mine.includes(f)).map(f => f.split('_')[0].padEnd(14, '0'))
     for (const f of mine) for (const o of older) assert.ok(f.split('_')[0] > o, `${f} <= ${o}`)
+    for (const h of hotfix) for (const x of f1) assert.ok(x > h, 'az F1 a hotfix után fut')
   })
 })

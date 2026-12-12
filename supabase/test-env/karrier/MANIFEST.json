@@ -1,0 +1,189 @@
+{
+  "name": "Védett Karrier – új, üres teszt-Supabase telepítési manifest",
+  "generated_by": "scripts/vk-test-env/manifest.mjs",
+  "order": [
+    {
+      "order": 1,
+      "id": "base",
+      "path": "supabase/test-env/karrier/00_base_shared_profiles.sql",
+      "kind": "közös alapséma",
+      "depends_on": [],
+      "note": "profiles, is_admin, handle_new_user, szerepkör-emelés tiltása (supabase/schema.sql részlete)",
+      "sha256": "dbb40ca5f71395ba48428012083fc0628d107738c3617b0fc5fed9fb8ebef1ec"
+    },
+    {
+      "order": 2,
+      "id": "legacy-stub",
+      "path": "supabase/test-env/karrier/01_legacy_employers_minimal.sql",
+      "kind": "minimális technikai legacy",
+      "depends_on": [
+        "base"
+      ],
+      "note": "csak a VK FK-k, a hotfix és a leválasztás teszteléséhez szükséges oszlopok; régi üzleti mezők nélkül",
+      "sha256": "202232079285aa248ddac8e1da6f506c216ef94c81466cdef53623c078ab87f6"
+    },
+    {
+      "order": 3,
+      "id": "vk-foundation",
+      "path": "supabase/migrations/20260903_vedett_karrier_foundation.sql",
+      "kind": "VK történeti",
+      "depends_on": [
+        "base",
+        "legacy-stub"
+      ],
+      "note": "VKMM (10/51), munkahely, munkakör, környezeti értékek, karrierprofil",
+      "sha256": "6496787e9eb3f52d5745ab224f012e83bf26a8be75ca7734874ed054512f30ae"
+    },
+    {
+      "order": 4,
+      "id": "vk-sprint3",
+      "path": "supabase/migrations/20260903_vedett_karrier_sprint3.sql",
+      "kind": "VK történeti",
+      "depends_on": [
+        "vk-foundation"
+      ],
+      "note": "munkakörcsaládok, képességek, iparágak (VK saját seed)",
+      "sha256": "a0875ee857282eeb221300e994f1dfa89dc596b81e06c78adc969ec440fc781c"
+    },
+    {
+      "order": 5,
+      "id": "vk-sprint4",
+      "path": "supabase/migrations/20260903_vedett_karrier_sprint4.sql",
+      "kind": "VK történeti",
+      "depends_on": [
+        "vk-sprint3"
+      ],
+      "note": "munkáltatói bővítések, publikus nézet",
+      "sha256": "8e38b477ceffdc8f8c990a0cd1afef8a64da1b91622d47461e87cca387cff893"
+    },
+    {
+      "order": 6,
+      "id": "vk-sprint5",
+      "path": "supabase/migrations/20260903_vedett_karrier_sprint5.sql",
+      "kind": "VK történeti",
+      "depends_on": [
+        "vk-sprint4"
+      ],
+      "note": "kompatibilitási eredmények",
+      "sha256": "0caf809e28cbfa3ec77ec4814162b55a8dc6cf25694ad31c154e01405b1bee9d"
+    },
+    {
+      "order": 7,
+      "id": "vk-sprint6",
+      "path": "supabase/migrations/20260903_vedett_karrier_sprint6.sql",
+      "kind": "VK történeti",
+      "depends_on": [
+        "vk-sprint5"
+      ],
+      "note": "lehetőségek, preferencialap",
+      "sha256": "5f9499fa310a1c1370c4f127b6b03713f039dc447a16ab4fab4a16c7ae9ed2b5"
+    },
+    {
+      "order": 8,
+      "id": "hotfix-employer-guard",
+      "path": "supabase/migrations/20261211000000_vedettmunka_employers_status_guard.sql",
+      "kind": "biztonsági hotfix",
+      "depends_on": [
+        "base",
+        "legacy-stub"
+      ],
+      "sha256": "ca345e7842e3d17ebfd6fbdfaa966c424f3e8b7fcef9e2c807fe8221fcbf337e"
+    },
+    {
+      "order": 9,
+      "id": "hotfix-env-note",
+      "path": "supabase/migrations/20261211000050_vedett_karrier_env_note_column_privacy.sql",
+      "kind": "biztonsági hotfix",
+      "depends_on": [
+        "vk-sprint4"
+      ],
+      "sha256": "4ef44a97663266195a6389342122ddd19989807d2e8c0fde2ddbc87397778534"
+    },
+    {
+      "order": 10,
+      "id": "hotfix-legacy-write",
+      "path": "supabase/migrations/20261211000060_vedett_karrier_legacy_owner_write_requires_approval.sql",
+      "kind": "biztonsági hotfix",
+      "depends_on": [
+        "vk-sprint6"
+      ],
+      "sha256": "0596d200508f093840f0fe870ad675895c0559b64bc57679651de6a5fa559e50"
+    },
+    {
+      "order": 11,
+      "id": "fixture-legacy",
+      "path": "supabase/test-env/karrier/90_synthetic_legacy_fixture.sql",
+      "kind": "szintetikus fixture (opcionális)",
+      "depends_on": [
+        "hotfix-legacy-write"
+      ],
+      "params": [
+        "legacy_user_id"
+      ],
+      "optional": true,
+      "note": "régi kötésű szintetikus munkakör a leválasztás ellenőrzéséhez",
+      "sha256": "d5f9c07687d2b24ec82fcbb3cc481d492fca23b6dfd8144f6c73abbcdc94abe0"
+    },
+    {
+      "order": 12,
+      "id": "f1-atomic",
+      "path": "supabase/deploy/vedett_karrier_f1_atomic.sql",
+      "kind": "F1 (atomi, egy tranzakció)",
+      "depends_on": [
+        "hotfix-employer-guard",
+        "hotfix-env-note",
+        "hotfix-legacy-write"
+      ],
+      "note": "tartalmazza: 20261212000000, 20261212000100, 20261212000200",
+      "sha256": "6722f82d45778f7db52378d4521ae568cc76dfbdcbb3fb84cc0cfd58fcf5139f"
+    }
+  ],
+  "included_in_atomic": [
+    {
+      "path": "supabase/migrations/20261212000000_vedett_karrier_vk_employers.sql",
+      "sha256": "c84e7216fc0b7f386bebd6b4ef8147e67e7c4432d501813624a73aea248f60a9",
+      "apply_directly": false
+    },
+    {
+      "path": "supabase/migrations/20261212000100_vedett_karrier_env_note_privacy_vk_owner.sql",
+      "sha256": "3a850a029c91acc73d1ddc7ff8d34572f0fa0e710d09ad5da6e5d44018ef64b4",
+      "apply_directly": false
+    },
+    {
+      "path": "supabase/migrations/20261212000200_vedett_karrier_vk_employers_cutover.sql",
+      "sha256": "3e8ca050d717db7a018760ed989d27bb1bc3330dec02ba1cc4b91a3d79f96659",
+      "apply_directly": false
+    }
+  ],
+  "excluded": [
+    {
+      "path": "supabase/migrations/20260829_vedettmunka.sql",
+      "reason": "régi VédettMunka teljes séma üzleti mezőkkel – helyette a minimális technikai stub"
+    },
+    {
+      "path": "supabase/migrations/20260830_vedettmunka_legal.sql",
+      "reason": "régi VédettMunka jogi/hozzájárulási táblák – nem szükséges"
+    },
+    {
+      "path": "supabase/migrations/20260901_vm_attributes.sql",
+      "reason": "régi VédettMunka attribútum-taxonómia – clean-room: tiltott"
+    },
+    {
+      "path": "supabase/migrations/20260902_vm_pictogram_system.sql",
+      "reason": "régi VédettMunka piktogramrendszer – nem szükséges"
+    },
+    {
+      "path": "supabase/deferred_migrations/20260922_vedett_karrier_easy_language_job_families.sql",
+      "reason": "halasztott, tulajdonosi átnézésre vár – NEM alkalmazható"
+    },
+    {
+      "path": "(minden más supabase/migrations fájl)",
+      "reason": "más modulok (Védett Család, Védett Útvonal stb.) – a Karrier tesztprojektbe nem kerülnek"
+    }
+  ],
+  "platform_prerequisites": [
+    "Supabase Auth (auth.users, auth.uid(), auth.role())",
+    "anon / authenticated / service_role szerepkörök",
+    "pgcrypto (gen_random_uuid)"
+  ]
+}

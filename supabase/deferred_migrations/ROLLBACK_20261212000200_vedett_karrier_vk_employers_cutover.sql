@@ -1,6 +1,9 @@
 -- ============================================================================
--- VISSZAÁLLÍTÁS – 20261211000200_vedett_karrier_vk_employers_cutover.sql
+-- VISSZAÁLLÍTÁS – 20261212000200_vedett_karrier_vk_employers_cutover.sql
 -- Csak szükség esetén, külön jóváhagyással, előbb a tesztkörnyezetben.
+-- A biztonsági hotfix (20261211000000/000050/000060) javításait NEM vonja vissza:
+-- az employers-trigger és az employer_note oszlopjog marad, a régi írási policyk
+-- a javított (jóváhagyást követelő) változatban térnek vissza.
 -- A CLI nem futtatja (deferred_migrations). Adatot nem töröl.
 -- ============================================================================
 BEGIN;
@@ -11,7 +14,7 @@ DROP TRIGGER IF EXISTS trg_vk_opportunities_legacy_archive_guard   ON public.vk_
 DROP TRIGGER IF EXISTS trg_vk_workplaces_legacy_archive_guard      ON public.vk_employer_workplaces;
 DROP FUNCTION IF EXISTS public.vk_legacy_archive_guard();
 
--- 6. Publikus olvasás: a 20261210000000 szerinti állapot (régi sorok is publikusak)
+-- 6. Publikus olvasás: a 20261212000000 szerinti állapot (régi sorok is publikusak)
 DROP POLICY IF EXISTS "vk_job_roles: public_read_active" ON public.vk_job_roles;
 CREATE POLICY "vk_job_roles: public_read_active" ON public.vk_job_roles FOR SELECT
   USING (status = 'active' AND (expires_at IS NULL OR expires_at > now())
@@ -33,34 +36,36 @@ JOIN public.vk_job_roles jr ON jr.id = jrev.job_role_id
 WHERE jr.status = 'active' AND (jr.expires_at IS NULL OR jr.expires_at > now())
   AND (jr.vk_employer_id IS NULL OR public.vk_employer_is_public(jr.vk_employer_id));
 
--- 5. Régi employers-alapú policyk (eredeti definíciók: foundation és sprint6 migráció)
+-- 5. Régi employers-alapú policyk – a BIZTONSÁGI HOTFIX (20261211000060) szerinti, javított
+--    változatban: az írási policyk jóváhagyott munkáltatót követelnek. Az eredeti (javítás
+--    előtti) definíciót visszaállítani TILOS, mert újranyitná a jóváhagyás-megkerülést.
 CREATE POLICY "vk_employer_workplaces: employer_read_own" ON public.vk_employer_workplaces FOR SELECT
   USING (employer_id IN (SELECT id FROM public.employers WHERE user_id = (SELECT auth.uid())));
 CREATE POLICY "vk_employer_workplaces: employer_write_own" ON public.vk_employer_workplaces FOR ALL
-  USING (employer_id IN (SELECT id FROM public.employers WHERE user_id = (SELECT auth.uid())))
-  WITH CHECK (employer_id IN (SELECT id FROM public.employers WHERE user_id = (SELECT auth.uid())));
+  USING (employer_id IN (SELECT id FROM public.employers WHERE user_id = (SELECT auth.uid()) AND status = 'approved'))
+  WITH CHECK (employer_id IN (SELECT id FROM public.employers WHERE user_id = (SELECT auth.uid()) AND status = 'approved'));
 CREATE POLICY "vk_job_roles: employer_read_own" ON public.vk_job_roles FOR SELECT
   USING (employer_id IN (SELECT id FROM public.employers WHERE user_id = (SELECT auth.uid())));
 CREATE POLICY "vk_job_roles: employer_write_own" ON public.vk_job_roles FOR ALL
-  USING (employer_id IN (SELECT id FROM public.employers WHERE user_id = (SELECT auth.uid())))
-  WITH CHECK (employer_id IN (SELECT id FROM public.employers WHERE user_id = (SELECT auth.uid())));
+  USING (employer_id IN (SELECT id FROM public.employers WHERE user_id = (SELECT auth.uid()) AND status = 'approved'))
+  WITH CHECK (employer_id IN (SELECT id FROM public.employers WHERE user_id = (SELECT auth.uid()) AND status = 'approved'));
 CREATE POLICY "job_role_env_values: employer_read_own" ON public.job_role_env_values FOR SELECT
   USING (job_role_id IN (SELECT jr.id FROM public.vk_job_roles jr JOIN public.employers e ON e.id = jr.employer_id
          WHERE e.user_id = (SELECT auth.uid())));
 CREATE POLICY "job_role_env_values: employer_write_own" ON public.job_role_env_values FOR ALL
   USING (job_role_id IN (SELECT jr.id FROM public.vk_job_roles jr JOIN public.employers e ON e.id = jr.employer_id
-         WHERE e.user_id = (SELECT auth.uid())))
+         WHERE e.user_id = (SELECT auth.uid()) AND e.status = 'approved'))
   WITH CHECK (job_role_id IN (SELECT jr.id FROM public.vk_job_roles jr JOIN public.employers e ON e.id = jr.employer_id
-         WHERE e.user_id = (SELECT auth.uid())));
+         WHERE e.user_id = (SELECT auth.uid()) AND e.status = 'approved'));
 CREATE POLICY "vk_opp_employer_own_select" ON public.vk_opportunities FOR SELECT
   USING (employer_id IN (SELECT id FROM public.employers WHERE user_id = auth.uid()));
 CREATE POLICY "vk_opp_employer_own_insert" ON public.vk_opportunities FOR INSERT
-  WITH CHECK (employer_id IN (SELECT id FROM public.employers WHERE user_id = auth.uid()));
+  WITH CHECK (employer_id IN (SELECT id FROM public.employers WHERE user_id = auth.uid() AND status = 'approved'));
 CREATE POLICY "vk_opp_employer_own_update" ON public.vk_opportunities FOR UPDATE
-  USING (employer_id IN (SELECT id FROM public.employers WHERE user_id = auth.uid()))
-  WITH CHECK (employer_id IN (SELECT id FROM public.employers WHERE user_id = auth.uid()));
+  USING (employer_id IN (SELECT id FROM public.employers WHERE user_id = auth.uid() AND status = 'approved'))
+  WITH CHECK (employer_id IN (SELECT id FROM public.employers WHERE user_id = auth.uid() AND status = 'approved'));
 
--- 4. Tulajdonosi CHECK a 20261210000000 szerint
+-- 4. Tulajdonosi CHECK a 20261212000000 szerint
 ALTER TABLE public.vk_employer_workplaces DROP CONSTRAINT IF EXISTS ck_vk_workplace_has_owner;
 ALTER TABLE public.vk_employer_workplaces ADD CONSTRAINT ck_vk_workplace_has_owner
   CHECK (employer_id IS NOT NULL OR vk_employer_id IS NOT NULL) NOT VALID;

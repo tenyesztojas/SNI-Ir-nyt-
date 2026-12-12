@@ -33,16 +33,24 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA t TO anon, authenticated, service_role;
 SELECT :'phase' = 'A' AS is_a, :'phase' = 'B' AS is_b, :'phase' = 'C' AS is_c \gset
 
 \if :is_a
-  -- Átmeneti állapot (csak additív migráció): a régi policyk még élnek. Ez a meglévő
-  -- (F1 előtti) rés, ezért a cutovert az additív migrációval EGY lépésben kell telepíteni.
+  -- Átmeneti állapot (hotfix + additív migráció, cutover előtt). A hotfix óta a régi úton
+  -- csak JÓVÁHAGYOTT régi munkáltató írhat (ez a meglévő, jogosult működés); jóvá nem
+  -- hagyott munkáltató nem. Az ajánlott telepítés az F1-et atomi egységként alkalmazza.
   SET ROLE authenticated;
   SELECT set_config('request.jwt.claim.sub', '11000000-0000-4000-8000-000000000011', false);
   SELECT t.expect_ok($$INSERT INTO public.vk_job_roles(id, employer_id, title_hu, status)
      VALUES ('16000000-0000-4000-8000-000000000016', '12000000-0000-4000-8000-000000000012', 'Átmeneti régi munkakör', 'active')$$,
-     'ÁTMENETI RÉS (ismert, F1 előtti): régi munkáltató a régi policyval még VK-munkakört hozhat létre');
+     'ÁTMENETI ÁLLAPOT: jóváhagyott régi munkáltató a régi úton még írhat (F1 előtti, jogosult működés)');
   RESET ROLE;
+  UPDATE public.employers SET status = 'pending_review' WHERE id = '12000000-0000-4000-8000-000000000012';
+  SET ROLE authenticated;
+  SELECT t.expect_error($$INSERT INTO public.vk_job_roles(employer_id, title_hu, status)
+     VALUES ('12000000-0000-4000-8000-000000000012', 'Jóváhagyás nélkül', 'active')$$, 'row-level security',
+     'ÁTMENETI ÁLLAPOT: jóvá nem hagyott régi munkáltató a hotfix óta nem írhat (fail-closed)');
+  RESET ROLE;
+  UPDATE public.employers SET status = 'approved' WHERE id = '12000000-0000-4000-8000-000000000012';
   SET ROLE anon;
-  SELECT t.expect_value($$SELECT count(*)::text FROM public.vk_job_roles WHERE employer_id IS NOT NULL$$, '2', 'ÁTMENETI RÉS: a régi kötésű aktív munkakörök még publikusak');
+  SELECT t.expect_value($$SELECT count(*)::text FROM public.vk_job_roles WHERE employer_id IS NOT NULL$$, '2', 'ÁTMENETI ÁLLAPOT: a jóváhagyott régi munkáltató aktív munkakörei a régi szabály szerint publikusak');
   RESET ROLE;
   DO $$ BEGIN RAISE NOTICE 'PHASE A DONE'; END $$;
 \endif
@@ -88,5 +96,15 @@ SELECT :'phase' = 'A' AS is_a, :'phase' = 'B' AS is_b, :'phase' = 'C' AS is_c \g
   SELECT t.expect_value($$SELECT count(*)::text FROM pg_policies WHERE schemaname = 'public' AND (coalesce(qual,'') || coalesce(with_check,'')) ~* '\memployers\M' AND tablename IN ('vk_employer_workplaces','vk_job_roles','vk_opportunities','job_role_env_values')$$, '9', 'VISSZAÁLLÍTÁS: mind a 9 régi policy visszakerült');
   SELECT t.expect_value($$SELECT string_agg(DISTINCT confdeltype::text, ',') FROM pg_constraint WHERE contype = 'f' AND confrelid = 'public.employers'::regclass AND conrelid IN ('public.vk_employer_workplaces'::regclass,'public.vk_job_roles'::regclass,'public.vk_opportunities'::regclass)$$, 'c', 'VISSZAÁLLÍTÁS: FK-k eredeti (CASCADE) viselkedése');
   SELECT t.expect_value($$SELECT count(*)::text FROM public.job_role_env_values$$, '1', 'VISSZAÁLLÍTÁS: adatvesztés nincs');
+  -- A visszaállítás nem nyitja újra a hotfixszel javított sérülékenységeket
+  SELECT t.expect_value($$SELECT count(*)::text FROM pg_trigger WHERE tgrelid = 'public.employers'::regclass AND tgname = 'trg_vm_employers_status_guard'$$, '1', 'VISSZAÁLLÍTÁS: az employers önjóváhagyás elleni trigger megmaradt');
+  SELECT t.expect_value($$SELECT has_column_privilege('anon', 'public.job_role_env_values', 'employer_note', 'SELECT')::text$$, 'false', 'VISSZAÁLLÍTÁS: employer_note továbbra sem olvasható');
+  SELECT t.expect_value($$SELECT count(*)::text FROM pg_policies WHERE policyname IN ('vk_employer_workplaces: employer_write_own','vk_job_roles: employer_write_own','job_role_env_values: employer_write_own','vk_opp_employer_own_insert','vk_opp_employer_own_update') AND (coalesce(qual,'') || coalesce(with_check,'')) ~* 'approved'$$, '5', 'VISSZAÁLLÍTÁS: a régi írási policyk a javított (jóváhagyást követelő) változatban térnek vissza');
+  UPDATE public.employers SET status = 'pending_review' WHERE id = '12000000-0000-4000-8000-000000000012';
+  SET ROLE authenticated;
+  SELECT set_config('request.jwt.claim.sub', '11000000-0000-4000-8000-000000000011', false);
+  SELECT t.expect_error($$INSERT INTO public.vk_job_roles(employer_id, title_hu, status) VALUES ('12000000-0000-4000-8000-000000000012', 'x', 'active')$$, 'row-level security', 'VISSZAÁLLÍTÁS után: jóvá nem hagyott régi munkáltató nem írhat');
+  SELECT t.expect_error($$UPDATE public.employers SET status = 'approved' WHERE id = '12000000-0000-4000-8000-000000000012'$$, 'only be changed by an administrator', 'VISSZAÁLLÍTÁS után: önjóváhagyás továbbra is tiltott');
+  RESET ROLE;
   DO $$ BEGIN RAISE NOTICE 'PHASE C DONE'; END $$;
 \endif

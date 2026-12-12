@@ -1,5 +1,5 @@
 -- ============================================================================
--- Regressziós teszt – job_role_env_values.employer_note szivárgás (20261211000100)
+-- Regressziós teszt – job_role_env_values.employer_note szivárgás (20261212000100)
 -- ELDOBHATÓ, HELYI Postgres; soha ne futtasd hosztolt projekten.
 -- Futtató: supabase/tests/security/run_env_note_privacy_test.sh
 -- :fixed = 0 → a hibát reprodukálni kell; :fixed = 1 → a hozzáférésnek el kell buknia.

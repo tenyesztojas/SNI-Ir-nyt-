@@ -1,7 +1,7 @@
 /**
  * Védett Karrier – F1.1: employer_note adatvédelem (kódszintű invariánsok)
  *
- * Az adatbázis oszlopjoggal tiltja az employer_note olvasását (20261211000100);
+ * Az adatbázis oszlopjoggal tiltja az employer_note olvasását (20261212000100);
  * a kódnak ehhez igazodnia kell, különben `select('*')` jogosultsági hibát adna,
  * vagy egy jövőbeli módosítás visszahozhatná a mezőt publikus válaszba.
  * DB-szintű bizonyítás: supabase/tests/security/run_env_note_privacy_test.sh
@@ -25,7 +25,7 @@ function walk(dir: string): string[] {
 }
 const FILES = ['app', 'lib', 'components'].flatMap(walk)
 const DATA = read('lib/vedett-karrier/employer/data.ts')
-const MIG = read('supabase/migrations/20261211000100_vedett_karrier_env_note_privacy.sql')
+const MIG = read('supabase/migrations/20261212000100_vedett_karrier_env_note_privacy_vk_owner.sql')
 
 describe('employer_note – kód', () => {
   it('a job_role_env_values táblát sehol nem olvassák select(*)-gal', () => {

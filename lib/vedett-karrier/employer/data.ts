@@ -209,7 +209,7 @@ export async function activateJobRole(roleId: string, employerId: string): Promi
 
 /**
  * A job_role_env_values publikusan olvasható oszlopai. Az employer_note SZÁNDÉKOSAN
- * hiányzik: anon/authenticated szerepkör nem olvashatja (oszlopjog, 20261211000100).
+ * hiányzik: anon/authenticated szerepkör nem olvashatja (oszlopjog: hotfix 20261211000050, F1 20261212000100).
  * `select('*')` ezért tilos ezen a táblán.
  */
 export const ENV_VALUE_PUBLIC_COLUMNS =

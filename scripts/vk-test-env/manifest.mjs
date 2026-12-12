@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+/**
+ * Karrier tesztkörnyezet – migrációs manifest (előállítás és ellenőrzés)
+ *
+ *   node scripts/vk-test-env/manifest.mjs           → supabase/test-env/karrier/MANIFEST.json
+ *   node scripts/vk-test-env/manifest.mjs --check   → hash- és sorrend-ellenőrzés (hálózat nélkül)
+ *
+ * A manifest határozza meg, MIT és MILYEN SORRENDBEN szabad az új, üres Karrier
+ * teszt-Supabase projektre alkalmazni. A repó többi migrációja NEM része.
+ */
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const OUT = join(ROOT, 'supabase/test-env/karrier/MANIFEST.json')
+
+const STEPS = [
+  { id: 'base', path: 'supabase/test-env/karrier/00_base_shared_profiles.sql', kind: 'közös alapséma', depends_on: [], note: 'profiles, is_admin, handle_new_user, szerepkör-emelés tiltása (supabase/schema.sql részlete)' },
+  { id: 'legacy-stub', path: 'supabase/test-env/karrier/01_legacy_employers_minimal.sql', kind: 'minimális technikai legacy', depends_on: ['base'], note: 'csak a VK FK-k, a hotfix és a leválasztás teszteléséhez szükséges oszlopok; régi üzleti mezők nélkül' },
+  { id: 'vk-foundation', path: 'supabase/migrations/20260903_vedett_karrier_foundation.sql', kind: 'VK történeti', depends_on: ['base', 'legacy-stub'], note: 'VKMM (10/51), munkahely, munkakör, környezeti értékek, karrierprofil' },
+  { id: 'vk-sprint3', path: 'supabase/migrations/20260903_vedett_karrier_sprint3.sql', kind: 'VK történeti', depends_on: ['vk-foundation'], note: 'munkakörcsaládok, képességek, iparágak (VK saját seed)' },
+  { id: 'vk-sprint4', path: 'supabase/migrations/20260903_vedett_karrier_sprint4.sql', kind: 'VK történeti', depends_on: ['vk-sprint3'], note: 'munkáltatói bővítések, publikus nézet' },
+  { id: 'vk-sprint5', path: 'supabase/migrations/20260903_vedett_karrier_sprint5.sql', kind: 'VK történeti', depends_on: ['vk-sprint4'], note: 'kompatibilitási eredmények' },
+  { id: 'vk-sprint6', path: 'supabase/migrations/20260903_vedett_karrier_sprint6.sql', kind: 'VK történeti', depends_on: ['vk-sprint5'], note: 'lehetőségek, preferencialap' },
+  { id: 'hotfix-employer-guard', path: 'supabase/migrations/20261211000000_vedettmunka_employers_status_guard.sql', kind: 'biztonsági hotfix', depends_on: ['base', 'legacy-stub'] },
+  { id: 'hotfix-env-note', path: 'supabase/migrations/20261211000050_vedett_karrier_env_note_column_privacy.sql', kind: 'biztonsági hotfix', depends_on: ['vk-sprint4'] },
+  { id: 'hotfix-legacy-write', path: 'supabase/migrations/20261211000060_vedett_karrier_legacy_owner_write_requires_approval.sql', kind: 'biztonsági hotfix', depends_on: ['vk-sprint6'] },
+  { id: 'fixture-legacy', path: 'supabase/test-env/karrier/90_synthetic_legacy_fixture.sql', kind: 'szintetikus fixture (opcionális)', depends_on: ['hotfix-legacy-write'], params: ['legacy_user_id'], optional: true, note: 'régi kötésű szintetikus munkakör a leválasztás ellenőrzéséhez' },
+  { id: 'f1-atomic', path: 'supabase/deploy/vedett_karrier_f1_atomic.sql', kind: 'F1 (atomi, egy tranzakció)', depends_on: ['hotfix-employer-guard', 'hotfix-env-note', 'hotfix-legacy-write'], note: 'tartalmazza: 20261212000000, 20261212000100, 20261212000200' },
+]
+
+const INCLUDED_IN_ATOMIC = [
+  'supabase/migrations/20261212000000_vedett_karrier_vk_employers.sql',
+  'supabase/migrations/20261212000100_vedett_karrier_env_note_privacy_vk_owner.sql',
+  'supabase/migrations/20261212000200_vedett_karrier_vk_employers_cutover.sql',
+]
+
+const EXCLUDED = [
+  { path: 'supabase/migrations/20260829_vedettmunka.sql', reason: 'régi VédettMunka teljes séma üzleti mezőkkel – helyette a minimális technikai stub' },
+  { path: 'supabase/migrations/20260830_vedettmunka_legal.sql', reason: 'régi VédettMunka jogi/hozzájárulási táblák – nem szükséges' },
+  { path: 'supabase/migrations/20260901_vm_attributes.sql', reason: 'régi VédettMunka attribútum-taxonómia – clean-room: tiltott' },
+  { path: 'supabase/migrations/20260902_vm_pictogram_system.sql', reason: 'régi VédettMunka piktogramrendszer – nem szükséges' },
+  { path: 'supabase/deferred_migrations/20260922_vedett_karrier_easy_language_job_families.sql', reason: 'halasztott, tulajdonosi átnézésre vár – NEM alkalmazható' },
+  { path: '(minden más supabase/migrations fájl)', reason: 'más modulok (Védett Család, Védett Útvonal stb.) – a Karrier tesztprojektbe nem kerülnek' },
+]
+
+// Sorvég-normalizált hash: Windows-on (core.autocrlf) is ugyanazt adja.
+const sha = p => createHash('sha256').update(readFileSync(join(ROOT, p), 'utf8').replace(/\r\n/g, '\n')).digest('hex')
+
+function build() {
+  return {
+    name: 'Védett Karrier – új, üres teszt-Supabase telepítési manifest',
+    generated_by: 'scripts/vk-test-env/manifest.mjs',
+    order: STEPS.map((s, i) => ({ order: i + 1, ...s, sha256: sha(s.path) })),
+    included_in_atomic: INCLUDED_IN_ATOMIC.map(p => ({ path: p, sha256: sha(p), apply_directly: false })),
+    excluded: EXCLUDED,
+    platform_prerequisites: ['Supabase Auth (auth.users, auth.uid(), auth.role())', 'anon / authenticated / service_role szerepkörök', 'pgcrypto (gen_random_uuid)'],
+  }
+}
+
+function check() {
+  const cur = JSON.parse(readFileSync(OUT, 'utf8'))
+  const exp = build()
+  const errors = []
+  if (JSON.stringify(cur) !== JSON.stringify(exp)) errors.push('A MANIFEST.json elavult vagy kézzel módosították (hash/sorrend eltérés).')
+  const seen = new Set()
+  for (const s of exp.order) {
+    for (const d of s.depends_on) if (!seen.has(d)) errors.push(`${s.id}: függőség (${d}) később következik vagy hiányzik`)
+    seen.add(s.id)
+    if (/deferred_migrations/.test(s.path)) errors.push(`${s.path}: halasztott migráció nem lehet a sorrendben`)
+  }
+  for (const e of EXCLUDED) if (exp.order.some(s => s.path === e.path)) errors.push(`${e.path}: kizárt fájl a sorrendben`)
+  if (errors.length) { console.error(errors.map(e => `HIBA: ${e}`).join('\n')); process.exit(1) }
+  console.log(`Manifest rendben: ${exp.order.length} lépés, ${exp.included_in_atomic.length} atomi részfájl, ${EXCLUDED.length} kizárás.`)
+}
+
+export function loadManifest() {
+  if (!existsSync(OUT)) throw new Error('MANIFEST.json hiányzik')
+  const m = JSON.parse(readFileSync(OUT, 'utf8'))
+  for (const s of m.order) if (sha(s.path) !== s.sha256) throw new Error(`Hash-eltérés: ${s.path}`)
+  return { manifest: m, root: ROOT }
+}
+
+if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('manifest.mjs')) {
+  if (process.argv.includes('--check')) check()
+  else { writeFileSync(OUT, JSON.stringify(build(), null, 2) + '\n'); console.log(`Kész: ${OUT}`) }
+}

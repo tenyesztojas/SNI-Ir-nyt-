@@ -22,3 +22,6 @@ vps-accessibility-sidecar/dist-test/
 
 # Védett Karrier E2E kimenet (képernyőképek, eredmények)
 e2e-results/
+
+# Karrier tesztkörnyezet helyi hitelesítő adatai (soha ne commitold)
+.vk-test-env/

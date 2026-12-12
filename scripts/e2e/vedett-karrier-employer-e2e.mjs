@@ -147,37 +147,40 @@ await step(6, 'Munkakör létrehozása (alapadatok)', emp, async () => {
   await emp.getByRole('button', { name: /Munkakör létrehozása/ }).click()
   await emp.waitForURL(/\/munkakorok\/([0-9a-f-]{36})\/szerkesztes/, { timeout: 20000 })
   state.roleId = emp.url().match(/munkakorok\/([0-9a-f-]{36})/)[1]
+  // Step1Basics: #workplace, #family, #summary, „1. feladat” (aria-label)
   await emp.locator('#workplace').selectOption({ label: WORKPLACE })
-  const family = emp.locator('select').nth(1)
-  const opts = await family.locator('option').evaluateAll(os => os.map(o => o.value).filter(Boolean))
-  await family.selectOption(opts[0])
-  await emp.locator('textarea').first().fill('E2E-SZINTETIKUS összefoglaló.')
-  const task = emp.locator('input[type="text"]').last()
-  await task.fill('E2E-SZINTETIKUS feladat')
-  await emp.getByRole('button', { name: /^Mentés$/ }).first().click()
-  await emp.getByText(/Mentve/).first().waitFor({ timeout: 15000 })
+  const familyValues = await emp.locator('#family option').evaluateAll(os => os.map(o => o.value).filter(Boolean))
+  expect(familyValues.length > 0, 'nincs választható munkakörcsalád (a sprint3 seed hiányzik?)')
+  await emp.locator('#family').selectOption(familyValues[0])
+  await emp.locator('#summary').fill('E2E-SZINTETIKUS tényszerű összefoglaló.')
+  await emp.getByLabel('1. feladat').fill('E2E-SZINTETIKUS feladat')
+  // „Mentés és tovább →” ment, és a 2. lépésre visz (a varázsló 1. lépésén nincs „Következő” gomb)
+  await emp.getByRole('button', { name: /Mentés és tovább/ }).click()
+  await emp.getByText(/^2\. /).first().waitFor({ timeout: 15000 })
 })
 
 await step(7, 'Munkakörnyezeti értékek rögzítése és aktiválás', emp, async () => {
+  // 2–6. lépés: minden DimensionQuestionCard (rádiógombok + saját „Mentés” gomb)
   for (let s = 2; s <= 6; s++) {
-    await emp.getByRole('button', { name: /Következő/ }).last().click()
-    await emp.waitForTimeout(800)
-    const cards = emp.locator('div.rounded-xl.border.bg-white.p-5.mb-4')
+    const cards = emp.locator('div.rounded-xl.border.bg-white.p-5.mb-4').filter({ has: emp.locator('input[type="radio"]') })
+    await cards.first().waitFor({ timeout: 15000 })
     const n = await cards.count()
+    expect(n > 0, `a(z) ${s}. lépésen nincs kitölthető kérdés`)
     for (let i = 0; i < n; i++) {
       const card = cards.nth(i)
-      const radio = card.locator('input[type="radio"]').first()
-      if (await radio.count()) await radio.check({ force: true })
-      else await card.locator('button').filter({ hasNotText: /Mentés/ }).first().click()
-      await card.getByRole('button', { name: /Mentés/ }).click()
-      await card.getByText(/Mentve/).waitFor({ timeout: 15000 })
+      await card.locator('input[type="radio"]').first().check({ force: true })
+      await card.getByRole('button', { name: /^Mentés$/ }).click()
+      // Sikeres mentés után 2 mp-ig „✓ Mentve” / „Sikeresen mentve” látszik
+      await card.getByText(/Sikeresen mentve|✓ Mentve/).first().waitFor({ timeout: 15000 })
     }
+    // 2–5. lépésen két „Következő →” gomb van (lépés + varázsló), a 6.-on egy; mindkettő továbblép
+    await emp.getByRole('button', { name: /Következő/ }).last().click()
+    await emp.getByText(new RegExp(`^${s + 1}\\. `)).first().waitFor({ timeout: 15000 })
   }
-  await emp.getByRole('button', { name: /Következő/ }).last().click()
   await emp.getByRole('button', { name: /Munkakör aktiválása/ }).click()
   await emp.waitForTimeout(2000)
   await emp.goto(`${BASE}/vedett-karrier/munkaltato`)
-  await emp.locator('a, div').filter({ hasText: ROLE_TITLE }).first().waitFor({ timeout: 10000 })
+  await emp.getByText(ROLE_TITLE).first().waitFor({ timeout: 10000 })
 })
 
 await step(8, 'Álláslehetőség létrehozása és aktiválása', emp, async () => {
@@ -185,10 +188,10 @@ await step(8, 'Álláslehetőség létrehozása és aktiválása', emp, async ()
   await emp.locator('textarea[name="description_hu"]').fill('E2E-SZINTETIKUS lehetőség leírása.')
   await emp.locator('select[name="application_method"]').selectOption('EMAIL')
   await emp.locator('input[name="application_email"]').fill(ACC.employer.email)
-  await emp.locator('button[type="submit"]').click()
+  await emp.locator('form').filter({ has: emp.locator('textarea[name="description_hu"]') }).locator('button[type="submit"]').click()
   await emp.waitForURL(/\/lehetosegek\/([0-9a-f-]{36})/, { timeout: 20000 })
   state.oppId = emp.url().match(/lehetosegek\/([0-9a-f-]{36})/)[1]
-  await emp.getByRole('button', { name: /Aktiv/ }).first().click()
+  await emp.getByRole('button', { name: /Aktiválás \(nyilvánosra\)/ }).click()
   await emp.waitForTimeout(2000)
 })
 

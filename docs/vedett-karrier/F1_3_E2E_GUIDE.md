@@ -1,5 +1,9 @@
 # F1.3 – Tesztkörnyezet és böngészős E2E (futtatási útmutató)
 
+> **F1.4 (2026-12-12):** a tesztkörnyezet telepítése és futtatása most a
+> `docs/vedett-karrier/F1_4_KARRIER_TEST_ENV_POWERSHELL.md` szerint, egy új, csak a Védett Karrierhez használt
+> Supabase projekten történik (`scripts/vk-test-env/karrier-test-env.ps1`). Az alábbi rész háttér-információ.
+
 **Állapot (2026-12-11):** a böngészős E2E és a hosztolt adatbázis-tesztek **nem futottak le**; az alábbi okok
 miatt csak a reprodukálható szkript és ez az útmutató készült el. Nem jelöljük őket sikeresnek.
 
@@ -24,8 +28,8 @@ kötött Vercel Preview (vagy helyi `next dev`). Ne a Védett Család tesztproje
 1. Supabase: Auth → e-mail-megerősítés maradjon bekapcsolva; tesztfiókokat a felhasználó regisztrál és erősít meg.
 2. SQL Editor, a projektazonosító ellenőrzése után, ebben a sorrendben, fájlonként:
    `20260829_vedettmunka` → `20260903_vedett_karrier_foundation` → `…_sprint3` → `…_sprint4` → `…_sprint5` →
-   `…_sprint6` → `20261210000000_vedett_karrier_vk_employers` → `20261211000000_vedettmunka_employers_status_guard` →
-   `20261211000100_vedett_karrier_env_note_privacy` → `20261211000200_vedett_karrier_vk_employers_cutover`.
+   `…_sprint6` → `20261212000000_vedett_karrier_vk_employers` → `20261211000000_vedettmunka_employers_status_guard` →
+   `20261212000100_vedett_karrier_env_note_privacy_vk_owner` → `20261212000200_vedett_karrier_vk_employers_cutover`.
    (A `public.profiles` táblának és a `role` oszlopnak léteznie kell – az alap `supabase/schema.sql` szerint.)
 3. Tesztfiókok (szintetikus e-mail-címekkel, a felhasználó által kezelt postafiókokkal):
    - munkáltató A, munkáltató B (mindkettő normál `user`);

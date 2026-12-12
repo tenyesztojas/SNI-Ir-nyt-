@@ -53,7 +53,7 @@ const VK_CODE_DIRS = [
   'app/admin/vedett-karrier',
 ]
 const VK_FILES = VK_CODE_DIRS.flatMap(walk)
-const MIGRATION = read('supabase/migrations/20261210000000_vedett_karrier_vk_employers.sql')
+const MIGRATION = read('supabase/migrations/20261212000000_vedett_karrier_vk_employers.sql')
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe('Fail-closed jóváhagyás', () => {
@@ -217,7 +217,7 @@ describe('Szerveroldali sorrend (Server Actions)', () => {
   })
 })
 
-describe('Migrációs invariánsok (20261210000000_vedett_karrier_vk_employers)', () => {
+describe('Migrációs invariánsok (20261212000000_vedett_karrier_vk_employers)', () => {
   it('a státuszoszlopok nem kapnak INSERT/UPDATE jogot authenticated szerepnek', () => {
     const grants = [...MIGRATION.matchAll(/GRANT (INSERT|UPDATE) \(([^)]*)\)\s+ON public\.vk_employers TO authenticated/g)]
     assert.equal(grants.length, 2)

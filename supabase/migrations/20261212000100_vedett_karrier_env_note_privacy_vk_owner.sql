@@ -1,6 +1,11 @@
 -- ============================================================================
--- Védett Karrier – F1.1: employer_note adatszivárgás javítása
--- Dátum: 2026-12-11
+-- Védett Karrier – F1.1: employer_note védelme a vk_employers tulajdonmodellben
+-- Dátum: 2026-12-11 (verzió átszámozva 2026-12-12: a biztonsági hotfix után fut)
+--
+-- Viszony a hotfixhez: a 20261211000050 (hotfix) már bevezeti az oszlopszintű
+-- jogosultságot és a vk_get_own_job_role_env_notes() függvényt a RÉGI tulajdonmodellel.
+-- Ez a migráció az oszlopjogot idempotensen újra érvényesíti (hotfix nélkül is
+-- biztonságos), és a függvényt azonos szignatúrával a vk_employers-alapú tulajdonra cseréli.
 --
 -- Hiba: a job_role_env_values "public_read_active" policy SORT szűr, oszlopot nem,
 -- ezért aktív munkakör belső munkáltatói megjegyzése (employer_note) közvetlen

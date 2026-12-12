@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Védett Karrier – F1.2: végleges leválasztás a régi `employers` táblától
--- Dátum: 2026-12-11 · Előfeltétel: 20261210000000_vedett_karrier_vk_employers.sql
+-- Dátum: 2026-12-11 · Előfeltétel: 20261212000000_vedett_karrier_vk_employers.sql
 --
 -- Tulajdonosi döntés (2026-12-11): a régi munkáltatóhoz kötött meglévő VK-sor(ok)
 -- ARCHIVÁLÁSA, törlés és adatátvitel nélkül (B változat).
@@ -21,9 +21,9 @@
 --
 -- Nem csinál: táblát/oszlopot/sort nem töröl; régi adatot nem másol; a régi
 -- employer_id oszlop és FK megmarad (a régi rendszer kivezetésekor dönthető el).
--- Visszaállítás: supabase/deferred_migrations/ROLLBACK_20261211000200_vedett_karrier_vk_employers_cutover.sql
+-- Visszaállítás: supabase/deferred_migrations/ROLLBACK_20261212000200_vedett_karrier_vk_employers_cutover.sql
 --
--- Telepítés: a 20261210000000 migrációval EGY lépésben (azonos karbantartási
+-- Telepítés: a 20261212000000 migrációval EGY lépésben (azonos karbantartási
 -- ablakban), hogy ne legyen átmeneti állapot a két rendszer között.
 -- ============================================================================
 
