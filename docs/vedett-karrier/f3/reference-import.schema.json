@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vedett-karrier/reference-import/v1",
+  "title": "Védett Karrier – munkakörcsalád referenciaadat-import (job_family_skills, job_family_env_profile)",
+  "type": "object",
+  "required": ["dataset", "job_family_skills", "job_family_env_profile"],
+  "additionalProperties": false,
+  "properties": {
+    "dataset": {
+      "type": "object",
+      "required": ["id", "version", "created_at", "methodology_ref", "sources"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "created_at": { "type": "string", "format": "date" },
+        "methodology_ref": { "type": "string", "description": "A megfeleltetési módszertan dokumentumának azonosítója/verziója" },
+        "sources": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["source_id", "name", "version", "license", "url"],
+            "additionalProperties": false,
+            "properties": {
+              "source_id": { "type": "string", "pattern": "^[a-z0-9_-]+$", "description": "pl. onet, esco, feor" },
+              "name": { "type": "string" },
+              "version": { "type": "string", "description": "pl. O*NET 30.0, ESCO v1.2.0, FEOR-08" },
+              "license": { "type": "string" },
+              "url": { "type": "string" },
+              "attribution": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "job_family_skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["job_family_slug", "skill_code", "relevance", "provenance"],
+        "additionalProperties": false,
+        "properties": {
+          "job_family_slug": { "type": "string", "description": "a 25 meglévő job_families.slug egyike" },
+          "skill_code": { "type": "string", "description": "a 60 meglévő skills.code egyike" },
+          "relevance": { "enum": ["core", "preferred", "trainable"] },
+          "provenance": { "$ref": "#/$defs/provenance" }
+        }
+      }
+    },
+    "job_family_env_profile": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["job_family_slug", "entries"],
+        "additionalProperties": false,
+        "properties": {
+          "job_family_slug": { "type": "string" },
+          "notes_hu": { "type": ["string", "null"] },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["sub_dimension_code", "status", "provenance"],
+              "additionalProperties": false,
+              "properties": {
+                "sub_dimension_code": { "type": "string", "description": "az 51 vkmm_sub_dimensions.code egyike" },
+                "status": { "enum": ["value", "unknown"], "description": "unknown: hiányzó adat – NEM nulla, értéket nem tartalmaz" },
+                "typical_ordinal": { "type": ["integer", "null"], "minimum": 1, "maximum": 5, "description": "csak ordinal aldimenziónál; az aldimenzió ordinal_min..ordinal_max tartományában" },
+                "typical_category": { "type": ["string", "null"], "description": "csak categorical aldimenziónál; a categorical_options egyike" },
+                "typical_boolean": { "type": ["boolean", "null"], "description": "csak boolean aldimenziónál (jelenleg a kód nem olvassa – lásd README)" },
+                "typical_frequency": { "type": ["string", "null"], "description": "csak frequency aldimenziónál; a frequency_options egyike (jelenleg a kód nem olvassa)" },
+                "provenance": { "$ref": "#/$defs/provenance" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "required": ["kind", "validation_status"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": ["source_direct", "source_transformed", "professional_inference", "expert_validation_required", "unknown"],
+          "description": "forrásból közvetlenül | matematikailag transzformált | szakmai következtetés | szakértői validációt igényel | ismeretlen/hiányzó"
+        },
+        "source_id": { "type": ["string", "null"], "description": "dataset.sources[].source_id" },
+        "source_occupation_codes": { "type": "array", "items": { "type": "string" }, "description": "pl. O*NET-SOC 43-9061.00, ESCO URI, FEOR 4131" },
+        "source_element": { "type": ["string", "null"], "description": "eredeti elem azonosítója, pl. O*NET 4.C.2.b.1.c (Sounds, Noise Levels)" },
+        "source_value": { "description": "az eredeti érték változatlanul (szám, szöveg vagy objektum)" },
+        "transformation": { "type": ["string", "null"], "description": "pl. 'onet_cx_1to5_linear_v1' – a módszertanban dokumentált, reprodukálható szabály" },
+        "uncertainty": { "enum": ["low", "medium", "high", null] },
+        "validation_status": { "enum": ["unvalidated", "internally_reviewed", "expert_validated", "rejected"] },
+        "notes": { "type": ["string", "null"] }
+      }
+    }
+  }
+}
