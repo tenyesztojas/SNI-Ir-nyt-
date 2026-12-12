@@ -1,74 +1,147 @@
 #!/usr/bin/env node
 /**
- * Védett Karrier – élesítési ellenőrzés (CSAK OLVASÁS). Semmit nem módosít, nem deployol.
+ * Védett Karrier – élesítési ellenőrzés (CSAK OLVASÁS; az adatbázis-ellenőrzés READ ONLY tranzakcióban).
  *
- *   node scripts/vk-release/release-check.mjs --pre  [--stage=hotfix|karrier]   → céladatbázis állapota (READ ONLY tranzakció)
- *   node scripts/vk-release/release-check.mjs --smoke=<https://alap-url> [--stage=hotfix|karrier]  → HTTP smoke (csak GET/HEAD)
+ *   node scripts/vk-release/release-check.mjs --mode=preflight|postflight --stage=hotfix|karrier
+ *   node scripts/vk-release/release-check.mjs --mode=smoke --stage=hotfix|karrier --url=https://…
  *
- * Környezet: VK_RELEASE_DB_URL (titok; csak a --pre-hez). A kimenet nem tartalmaz kulcsot vagy jelszót.
- * Kilépési kód: 0 = minden feltétel teljesül; 1 = MEGSZAKÍTÁSI FELTÉTEL (a lépést nem szabad folytatni).
- * Eljárás: docs/vedett-karrier/F6_F7_RELEASE_RUNBOOK.md
+ * Kötelező környezet:
+ *   VK_RELEASE_ENV          production | staging | local   (local csak loopback „scratch” adatbázison, önteszthez)
+ *   VK_RELEASE_PROJECT_REF  a cél Supabase-projekt azonosítója (local esetén: local)
+ *   VK_RELEASE_DB_URL       adatbázis-kapcsolat (TITOK; a kimenetben csak maszkolva) – preflight/postflight
+ *   Preflight production/staging esetén: VK_RELEASE_BACKUP_ID és VK_RELEASE_RESTORE_TESTED=yes (mentés és visszaállíthatóság)
+ *   Karrier preflight: VK_RELEASE_HOSTED_TEST_REPORT = hosztolt (nem helyi, nem production) tesztfutás report.md-je
+ * Kilépési kód: 0 = minden feltétel teljesül; 1 = STOP (megszakítás); 2 = hibás paraméter / tiltott cél.
  */
-import { maskUrl } from '../vk-test-env/_guard.mjs'
-const arg = k => process.argv.find(a => a.startsWith(`--${k}`))?.split('=')[1]
-const stage = arg('stage') ?? 'hotfix'
-let fail = 0
-const ok = (c, n, why = '') => { console.log(`${c ? 'PASS' : 'STOP'}: ${n}${c ? '' : ' – ' + why}`); if (!c) fail++ }
+import { existsSync, readFileSync } from 'node:fs'
+import { refFromUrl, maskUrl, DENYLIST } from '../vk-test-env/_guard.mjs'
 
-if (process.argv.includes('--pre')) {
-  const url = process.env.VK_RELEASE_DB_URL
-  if (!url) { console.error('Hiányzó VK_RELEASE_DB_URL'); process.exit(2) }
-  console.log(`Cél: ${maskUrl(url)} · szakasz: ${stage}`)
+const arg = k => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3)
+const die = (m) => { console.error(`HIBÁS PARAMÉTER: ${m}`); process.exit(2) }
+const mode = arg('mode'), stage = arg('stage'), env = process.env
+if (!['preflight', 'postflight', 'smoke'].includes(mode)) die('--mode=preflight|postflight|smoke kötelező')
+if (!['hotfix', 'karrier'].includes(stage)) die('--stage=hotfix|karrier kötelező')
+const relEnv = env.VK_RELEASE_ENV
+if (!['production', 'staging', 'local'].includes(relEnv)) die('VK_RELEASE_ENV=production|staging|local kötelező')
+const ref = (env.VK_RELEASE_PROJECT_REF ?? '').trim()
+const FAMILY_TEST = 'csyjctsgmmxubibwrapv'
+if (relEnv === 'local') { if (ref !== 'local') die('local módban VK_RELEASE_PROJECT_REF=local') }
+else {
+  if (!/^[a-z0-9]{20}$/.test(ref)) die('VK_RELEASE_PROJECT_REF érvénytelen')
+  if (ref === FAMILY_TEST) die('a Védett Család tesztprojekt nem élesítési cél')
+  if (relEnv === 'staging' && DENYLIST[ref]) die('staging cél nem lehet tiltólistás projekt')
+}
+
+let stop = 0
+const ok = (c, n, why = '') => { console.log(`${c ? 'PASS' : 'STOP'}: ${n}${c ? '' : ' – ' + why}`); if (!c) stop++ }
+
+function checkDbTarget(url) {
+  if (!url) die('VK_RELEASE_DB_URL kötelező')
+  if (relEnv === 'local') {
+    const u = new URL(url); const loop = ['localhost', '127.0.0.1', ''].includes(u.hostname) || u.searchParams.get('host')?.startsWith('/')
+    if (!loop || !/scratch/.test(u.pathname)) die('local mód csak loopback „scratch” adatbázison')
+  } else if (refFromUrl(url) !== ref) die('a VK_RELEASE_DB_URL nem a VK_RELEASE_PROJECT_REF projekté')
+}
+
+const HOTFIX_VERSIONS = ['20261211000000', '20261211000050', '20261211000060']
+const KARRIER_VERSIONS = ['20261212000000', '20261212000100', '20261212000200', '20261213000000', '20261214000000', '20261215000000']
+
+async function dbChecks() {
+  const url = env.VK_RELEASE_DB_URL; checkDbTarget(url)
+  console.log(`Cél: ${relEnv} · ${ref} · ${maskUrl(url)} · ${mode}/${stage}`)
+  if (mode === 'preflight' && relEnv !== 'local') {
+    ok(!!env.VK_RELEASE_BACKUP_ID && env.VK_RELEASE_RESTORE_TESTED === 'yes',
+      'friss mentés azonosítója és igazolt visszaállíthatóság (VK_RELEASE_BACKUP_ID, VK_RELEASE_RESTORE_TESTED=yes)', 'nem igazolt')
+  }
+  if (mode === 'preflight' && stage === 'karrier') {
+    const p = env.VK_RELEASE_HOSTED_TEST_REPORT
+    const t = p && existsSync(p) ? readFileSync(p, 'utf8') : ''
+    const m = t.match(/^Cél: hosztolt ([a-z0-9]{20})/m)
+    ok(!!m && !DENYLIST[m[1]] && m[1] !== ref && !/\| FAIL/.test(t),
+      'hosztolt (nem helyi, nem production) tesztfutás sikeres jelentése', p ? 'érvénytelen vagy helyi/hibás jelentés' : 'hiányzik (helyi Docker-teszt nem helyettesíti)')
+    ok(env.VK_RELEASE_APPROVALS === 'legal,dpia,reference,placement', 'jogi, DPIA, referencia- és munkaközvetítési jóváhagyás rögzítve (VK_RELEASE_APPROVALS)', 'hiányzik')
+  }
   const pg = (await import('pg')).default
-  const db = new pg.Client({ connectionString: url, ssl: /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: true } })
+  const db = new pg.Client({ connectionString: url, ssl: relEnv === 'local' ? false : { rejectUnauthorized: true } })
   await db.connect()
   try {
     await db.query('BEGIN TRANSACTION READ ONLY')
-    const q = async (sql) => (await db.query(sql)).rows[0]
-    const has = async (rel) => (await q(`select to_regclass('${rel}') is not null as x`)).x
-    const fn = async (name) => (await q(`select count(*)::int n from pg_proc where proname = '${name}'`)).n > 0
-    const trig = (await q(`select count(*)::int n from pg_trigger where tgname = 'trg_vm_employers_status_guard'`)).n > 0
-    const notePriv = (await q(`select has_column_privilege('anon','public.job_role_env_values','employer_note','select') as x`)).x
-    ok(await has('public.employers') && await has('public.vk_job_roles'), 'alapséma (régi employers + VK) létezik')
-    if (stage === 'hotfix') {
-      console.log(`Info: hotfix már telepítve: trigger=${trig}, employer_note privát=${!notePriv}`)
-      ok(!(await has('public.vk_employers')), 'a hotfix szakaszban az F1 még nincs telepítve (különben a karrier szakasz eljárása érvényes)')
-    } else {
-      ok(trig && !notePriv, 'az önálló biztonsági hotfix telepítve (előfeltétel)')
-      const f5 = await has('public.vk_settings')
-      if (f5) {
-        const r = (await db.query(`select key, enabled from public.vk_settings`)).rows
-        ok(!r.some(x => x.enabled), `funkciókapcsolók zárva: ${JSON.stringify(r)}`)
-        ok(!(await q(`select count(*)::int n from pg_policies where policyname = 'work_pref_doc_shared_read'`)).n, 'a token nélkül listázható megosztási policy nincs')
-        ok(await fn('vk_personalization_ok'), 'hozzájárulási kapu függvényei megvannak')
-        // A titok értékét NEM olvassuk: csak a kulcs létezését és verzióját (név alapján).
-        const keys = (await db.query(`select name from vault.secrets where name ~ '^vk_legal_hmac_v[0-9]+$' order by name`)).rows.map(r => r.name)
-        ok(keys.length > 0, `jogi napló HMAC-kulcs provisionálva (verziók: ${keys.join(', ') || 'nincs'})`)
-      } else console.log('Info: az F5 még nincs telepítve')
+    const one = async (sql) => (await db.query(sql)).rows[0]
+    const has = async (rel) => (await one(`select to_regclass('${rel}') is not null as x`)).x
+    const fn = async (name) => (await one(`select count(*)::int n from pg_proc where proname = '${name}'`)).n > 0
+    const log = await has('supabase_migrations.schema_migrations')
+      ? new Set((await db.query(`select version from supabase_migrations.schema_migrations`)).rows.map(r => r.version)) : null
+    const hotfix = {
+      trigger: (await one(`select count(*)::int n from pg_trigger where tgname = 'trg_vm_employers_status_guard'`)).n === 1,
+      notePrivate: !(await one(`select has_column_privilege('anon','public.job_role_env_values','employer_note','select') as x`)).x,
+      ownerRpc: await fn('vk_get_own_job_role_env_notes'),
+      hardened: (await one(`select count(*)::int n from pg_policies where policyname in ('vk_employer_workplaces: employer_write_own','vk_job_roles: employer_write_own','job_role_env_values: employer_write_own','vk_opp_employer_own_insert','vk_opp_employer_own_update') and coalesce(with_check, qual) ilike '%approved%'`)).n,
     }
-    const mig = await has('supabase_migrations.schema_migrations')
-      ? (await db.query(`select version from supabase_migrations.schema_migrations where version >= '20261211000000' order by 1`)).rows.map(r => r.version) : []
-    console.log(`Info: alkalmazott F-migrációk (napló): ${mig.join(', ') || '–'}`)
+    const hotfixDone = hotfix.trigger && hotfix.notePrivate && hotfix.ownerRpc
+    const f1 = await has('public.vk_employers'), f5 = await has('public.vk_settings')
+    const consistent = (versions, applied) => !log || versions.every(v => log.has(v) === applied)
+    ok(await has('public.employers') && await has('public.vk_job_roles'), 'alapséma létezik')
+
+    if (stage === 'hotfix' && mode === 'preflight') {
+      ok(!f1, 'az F1 még nincs telepítve (a hotfix-szakasz előtt)')
+      ok(consistent(HOTFIX_VERSIONS, hotfixDone), 'migrációs napló és séma konzisztens (hotfix)', 'eltérés')
+    }
+    if (stage === 'hotfix' && mode === 'postflight') {
+      ok(hotfix.trigger, 'önjóváhagyási / jóváhagyott regisztrációs trigger')
+      ok(hotfix.notePrivate && hotfix.ownerRpc, 'employer_note oszlopjog + tulajdonosi RPC')
+      ok(f1 || hotfix.hardened === 5, `5 szigorított (csak jóváhagyott) írási policy (${hotfix.hardened}/5)`)
+      ok(consistent(HOTFIX_VERSIONS, true), 'a migrációs napló tartalmazza a hotfix verzióit', 'hiányzó naplóbejegyzés')
+    }
+    if (stage === 'karrier' && mode === 'preflight') {
+      ok(hotfixDone, 'az önálló biztonsági hotfix telepítve (előfeltétel)')
+      ok(consistent(HOTFIX_VERSIONS, true), 'hotfix a migrációs naplóban')
+      ok(consistent(KARRIER_VERSIONS, f1 && f5), 'migrációs napló és séma konzisztens (Karrier)', 'eltérés')
+    }
+    if (stage === 'karrier' && mode === 'postflight') {
+      ok(hotfixDone, 'hotfix továbbra is érvényes')
+      ok(f1 && !(await one(`select count(*)::int n from pg_policies where (qual ilike '%public.employers%' or with_check ilike '%public.employers%') and tablename like 'vk_%'`)).n, 'F1: vk_employers, nincs régi employers-alapú VK policy')
+      ok(!(await one(`select has_table_privilege('anon','public.employers','select') or has_table_privilege('authenticated','public.employers','insert') as x`)).x, 'F2: régi táblák kliensről zárva')
+      ok((await one(`select count(*)::int n from information_schema.columns where table_name='job_family_skills' and column_name='validation_status'`)).n === 1, 'F4: forráskövetési oszlopok')
+      ok(f5 && await fn('vk_personalization_ok') && !(await one(`select count(*)::int n from pg_policies where policyname = 'work_pref_doc_shared_read'`)).n, 'F5: hozzájárulási kapu, nincs listázható megosztás')
+      const flags = (await db.query(`select key from public.vk_settings where enabled`)).rows
+      ok(flags.length === 0, 'funkciókapcsolók zárva', JSON.stringify(flags))
+      const keys = (await db.query(`select name from vault.secrets where name ~ '^vk_legal_hmac_v[0-9]+$'`)).rows   // csak név, érték nem
+      ok(keys.length > 0, `HMAC-kulcs provisionálva (${keys.map(k => k.name).join(', ') || 'nincs'})`)
+      ok(consistent([...HOTFIX_VERSIONS, ...KARRIER_VERSIONS], true), 'minden F-verzió a migrációs naplóban', 'hiányzó naplóbejegyzés')
+    }
     await db.query('ROLLBACK')
   } finally { await db.end() }
 }
 
-const base = arg('smoke')
-if (base) {
-  const B = base.replace(/\/$/, '')
-  const get = (p, o = {}) => fetch(B + p, { redirect: 'manual', ...o })
+async function smoke() {
+  const base = (arg('url') ?? '').replace(/\/$/, '')
+  if (!/^https?:\/\//.test(base)) die('--url=<alap-URL> kötelező')
+  if (relEnv === 'local' && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(base)) die('local smoke csak loopback URL-re')
+  const get = (p, o = {}) => fetch(base + p, { redirect: 'manual', ...o })
+  const loc = r => { try { return new URL(r.headers.get('location') ?? '', base).pathname } catch { return '' } }
   const r1 = await get('/api/vedettmunka/jelentkezes', { method: 'POST' })
-  ok(stage === 'hotfix' ? r1.status === 401 || r1.status === 410 : r1.status === 410, `régi jelentkezési végpont zárva (${r1.status})`)
+  ok(stage === 'hotfix' ? [401, 410].includes(r1.status) : r1.status === 410, `régi jelentkezési végpont zárt (${r1.status})`)
   if (stage === 'karrier') {
-    const r2 = await get('/vedettmunka/allasok'); ok([307, 308].includes(r2.status), `régi URL átirányít (${r2.status})`)
-    const r3 = await get('/vedett-karrier/munkaltato/regisztracio'); const t3 = await r3.text()
-    ok(/még nem nyílt meg/.test(t3) || [302, 303, 307].includes(r3.status), 'munkáltatói regisztráció zárt')
-    const r4 = await get('/vedett-karrier/preferencialap/megosztas/00000000-0000-4000-8000-000000000000')
-    ok(/no-store/.test(r4.headers.get('cache-control') ?? '') && /noindex/.test(r4.headers.get('x-robots-tag') ?? '') && r4.headers.get('referrer-policy') === 'no-referrer',
-      'megosztási oldal: no-store, noindex, no-referrer')
-    const r5 = await get('/vedett-karrier/lehetosegek'); ok(r5.status === 200, `nyilvános böngészés működik (${r5.status})`)
+    for (const [src, dst] of [['/vedettmunka', '/vedett-karrier'], ['/vedettmunka/allasok', '/vedett-karrier/lehetosegek'], ['/vedettmunka/oneletrajz/x', '/vedett-karrier/vedettmunka-megszunt']]) {
+      const r = await get(src); ok([307, 308].includes(r.status) && loc(r) === dst, `${src} → ${dst}`, `${r.status} → ${loc(r)}`)
+    }
+    for (const p of ['/api/cron/expire-vedettmunka-jobs', '/api/cron/send-weekly-job-alerts']) { const r = await get(p); ok(r.status === 410, `${p} → 410 (${r.status})`) }
+    const reg = await get('/vedett-karrier/munkaltato/regisztracio')
+    ok((reg.status === 200 && /még nem nyílt meg/.test(await reg.text())) || ([302, 303, 307].includes(reg.status) && loc(reg) === '/belepes'),
+      `munkáltatói regisztráció zárt (${reg.status} ${loc(reg)})`)
+    for (const p of ['/vedett-karrier/munkaprofil', '/vedett-karrier/karrieriranytu', '/vedett-karrier/preferencialap']) {
+      const r = await get(p); ok([302, 303, 307].includes(r.status) && loc(r) === '/belepes', `${p}: bejelentkezés nélkül csak a belépésre irányít (${r.status} ${loc(r)})`)
+    }
+    const h = await get('/vedett-karrier/hozzajarulas'); ok([302, 303, 307].includes(h.status) && loc(h) === '/belepes', `hozzájárulási oldal bejelentkezést kér (${h.status})`)
+    const s = await get('/vedett-karrier/preferencialap/megosztas/00000000-0000-4000-8000-000000000000')
+    ok(/no-store/.test(s.headers.get('cache-control') ?? '') && /noindex/.test(s.headers.get('x-robots-tag') ?? '') && s.headers.get('referrer-policy') === 'no-referrer'
+      && !/Munkapreferencia|generated_text/.test(await s.text()), 'megosztási oldal: no-store, noindex, no-referrer, érvénytelen tokenre nincs tartalom')
+    const pub = await get('/vedett-karrier/lehetosegek'); ok(pub.status === 200, `nyilvános böngészés (${pub.status})`)
   }
-  const r6 = await get('/'); ok(r6.status < 500, `főoldal (${r6.status})`)
+  const home = await get('/'); ok(home.status === 200, `főoldal (${home.status})`)
+  console.log('Megjegyzés: a személyre szabott funkciók bejelentkezett zártsága (production-kapu) a kódban és a vk_settings kapcsolókban ellenőrzött (postflight).')
 }
-console.log(fail ? `\nMEGSZAKÍTÁS: ${fail} feltétel nem teljesült.` : '\nMinden ellenőrzött feltétel teljesült.')
-process.exit(fail ? 1 : 0)
+
+if (mode === 'smoke') await smoke(); else await dbChecks()
+console.log(stop ? `\nSTOP: ${stop} feltétel nem teljesült – a folyamat nem folytatható.` : '\nMinden feltétel teljesült.')
+process.exit(stop ? 1 : 0)

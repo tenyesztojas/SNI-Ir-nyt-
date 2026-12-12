@@ -29,7 +29,7 @@ step() {  # step <név> <parancs...>  – a kimenet a naplóba, a konzolra csak 
 }
 need_pass() { [ "${STATUS[-1]}" = PASS ] || { echo "Megszakítva: a(z) '${NAMES[-1]}' lépés hibája után a függő lépések nem futnak."; report; exit 1; }; }
 report() {
-  { echo "# Védett Karrier – összesített tesztjelentés"; echo; echo "Futás: $(date -Iseconds)  ·  commit: $(git rev-parse --short HEAD)"; echo
+  { echo "# Védett Karrier – összesített tesztjelentés"; echo; echo "Futás: $(date -Iseconds)  ·  commit: $(git rev-parse --short HEAD)"; echo; echo "Cél: helyi Docker (nem hosztolt; élesítési bizonyítékként nem fogadható el)"; echo
     echo "| Lépés | Eredmény | Részlet |"; echo "|---|---|---|"
     for i in "${!NAMES[@]}"; do
       local log="$LOGS/$(echo "${NAMES[$i]}" | tr ' /' '__').log"
