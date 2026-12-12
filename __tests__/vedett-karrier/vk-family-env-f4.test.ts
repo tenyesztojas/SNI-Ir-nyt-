@@ -116,3 +116,28 @@ describe('Referenciaadat-validátor (séma + tartalom)', () => {
     for (const p of [/duplikált kapcsolat/, /ismeretlen képesség/, /kívül esik/, /ismeretlen kategória/, /nem tartalmazhat értéket/, /duplikált aldimenzió/]) assert.match(e, p)
   })
 })
+
+describe('F4 lezárás – besorolás és megjelenítés', () => {
+  const fam = (slug: string) => ({ id: slug, slug, name_hu: slug, description_hu: '', task_pattern_summary: slug.padEnd(25, '-'),
+    typical_tasks_json: [], core_skills_json: [], trainable_skills_json: [], example_roles_json: [], entry_threshold_description: '', growth_paths_json: [], display_order: 0, is_active: true }) as any
+  const env = (fits: string[], unvalidated: string[], extra: Partial<Record<'mayBeHard' | 'unknown', string[]>> = {}) =>
+    ({ fits, mayBeHard: extra.mayBeHard ?? [], unknown: extra.unknown ?? [], unvalidated, referenceCoverage: { withReference: fits.length, total: 51 } })
+  const run = (e: Record<string, any>) => runCareerDiscovery({ families: ['a', 'b', 'c'].map(fam), userSkills: [], careerInterests: [{ job_family_slug: 'x', interest_level: 'interested' }] as any, familyEnvComparisons: e })
+  it('az előzetes (nem validált) egyezés nem eredményez ajánlást', () => {
+    const three = ['env_noise', 'env_light', 'env_crowding']
+    assert.equal(run({ a: env(three, three), b: env(three, three), c: env(three, three) }).hasEnoughData, false)
+    const ok = run({ a: env(three, []), b: env(three, []), c: env(three, []) })
+    assert.equal(ok.hasEnoughData, true); assert.ok(ok.results.every(r => r.reason_codes.includes('env_overlap')))
+  })
+  it('a hiány és a „nehézséget jelenthet” nem zár ki (érdeklődés alapján megjelenik)', () => {
+    const fams = ['a', 'b', 'c'].map(fam)
+    const out = runCareerDiscovery({ families: fams, userSkills: [], careerInterests: fams.map(f => ({ job_family_slug: f.slug, interest_level: 'strong' })) as any,
+      familyEnvComparisons: { a: env([], [], { mayBeHard: ['env_noise', 'env_light', 'env_crowding'], unknown: ['x'] }) } })
+    assert.ok(out.results.some(r => r.jobFamily.slug === 'a'))
+  })
+  it('az adatlap mind a négy értéktípust közérthetően mutatja, a hiányt és az előzetes adatot jelölve', async () => {
+    const src = readFileSync('components/vedett-karrier/discovery/FamilyEnvProfileSection.tsx', 'utf8')
+    for (const t of ["case 'ordinal'", "case 'categorical'", "case 'boolean'", "case 'frequency'", 'Jellemzően igen', 'Még nincs adat', 'Előzetes', 'nem egy konkrét munkahelyé']) assert.ok(src.includes(t), t)
+    assert.match(readFileSync('app/vedett-karrier/munkakorcsaladok/[slug]/page.tsx', 'utf8'), /<FamilyEnvProfileSection entries=/)
+  })
+})

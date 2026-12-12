@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+/**
+ * Védett Karrier – Karrieriránytű eredménykártya böngészős E2E (asztali + mobil), helyi Docker-Supabase-en.
+ *
+ * Minimális szintetikus adatot ír (csak VK_TEST_TARGET=local): az RLS-teszt fiók preferenciái és
+ * érdeklődése, valamint 3 munkakörcsalád „E2E-SZINTETIKUS” környezeti profilja:
+ *   A: validált illeszkedés · B: nehézséget jelenthet · C: előzetes (nem validált) adat + hiány.
+ * Ellenőrzi a három csoport és az „előzetes” jelölés megjelenését, a munkakörcsalád-adatlap általános
+ * referencia-blokkját (boolean és frequency értékkel), és hogy mobilon nincs vízszintes túlcsordulás.
+ * Előfeltétel: run-local-docker.sh lépései (adatbázis, fiókok) és futó `next dev` (E2E_BASE_URL).
+ */
+import { readFileSync, mkdirSync } from 'node:fs'
+import { assertKarrierTestTarget, need } from '../vk-test-env/_guard.mjs'
+
+const env = process.env
+if (env.VK_TEST_TARGET !== 'local') { console.error('MEGTAGADVA: csak helyi Docker-Supabase-en.'); process.exit(2) }
+const dbUrl = need(env, 'VK_TEST_DB_URL'); assertKarrierTestTarget({ env, urls: [dbUrl] })
+const BASE = (env.E2E_BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '')
+const creds = JSON.parse(readFileSync('.vk-test-env/credentials.local.json', 'utf8'))
+const pg = (await import('pg')).default
+const db = new pg.Client({ connectionString: dbUrl }); await db.connect()
+
+// ── Szintetikus adat (idempotens) ──
+const uid = creds.E2E_RLS_ID
+const fams = (await db.query(`select distinct on (left(task_pattern_summary, 20)) id, slug, name_hu
+  from job_families where is_active order by left(task_pattern_summary, 20), display_order limit 3`)).rows
+if (fams.length < 3) throw new Error('kevés munkakörcsalád')
+const prov = vs => ({ kind: 'source_transformed', source_id: 'synthetic', validation_status: vs })
+const profiles = [
+  [{ sub_dimension_code: 'env_noise', status: 'value', typical_ordinal: 1, provenance: prov('internally_reviewed') },
+   { sub_dimension_code: 'env_temperature', status: 'value', typical_category: 'comfortable', provenance: prov('internally_reviewed') },
+   { sub_dimension_code: 'time_shift_work', status: 'value', typical_boolean: false, provenance: prov('internally_reviewed') },
+   { sub_dimension_code: 'comm_phone', status: 'value', typical_frequency: 'none', provenance: prov('internally_reviewed') }],
+  [{ sub_dimension_code: 'env_noise', status: 'value', typical_ordinal: 5, provenance: prov('internally_reviewed') },
+   { sub_dimension_code: 'time_shift_work', status: 'value', typical_boolean: true, provenance: prov('internally_reviewed') }],
+  [{ sub_dimension_code: 'env_noise', status: 'value', typical_ordinal: 2, provenance: prov('unvalidated') },
+   { sub_dimension_code: 'env_light', status: 'unknown', provenance: { kind: 'unknown', validation_status: 'unvalidated' } }],
+]
+for (let i = 0; i < 3; i++) {
+  await db.query(`insert into job_family_env_profile (job_family_id, profile_entries, notes_hu, dataset_id, dataset_version)
+    values ($1,$2,'E2E-SZINTETIKUS','vk-e2e-szintetikus','0.0.0') on conflict (job_family_id) do update
+    set profile_entries = excluded.profile_entries, dataset_id = excluded.dataset_id, updated_at = now()`, [fams[i].id, JSON.stringify(profiles[i])])
+  await db.query(`insert into career_interests (user_id, job_family_id, interest_level) values ($1,$2,'strong')
+    on conflict do nothing`, [uid, fams[i].id])
+}
+let cp = (await db.query(`select id from career_profiles where user_id=$1 and is_active`, [uid])).rows[0]
+cp ??= (await db.query(`insert into career_profiles (user_id, is_active) values ($1, true) returning id`, [uid])).rows[0]
+const dims = [
+  ['env_noise', { preferred_max_value: 2, acceptable_max_value: 3 }],
+  ['env_temperature', { preferred_categories_json: JSON.stringify(['comfortable']), acceptable_categories_json: JSON.stringify(['comfortable']) }],
+  ['time_shift_work', { preferred_boolean: false, acceptable_boolean_json: JSON.stringify([false]) }],
+  ['comm_phone', { preferred_min_frequency: 'none', preferred_max_frequency: 'rare', acceptable_min_frequency: 'none', acceptable_max_frequency: 'rare' }],
+]
+for (const [code, cols] of dims) {
+  const keys = Object.keys(cols)
+  await db.query(`delete from career_profile_dimensions where career_profile_id=$1 and sub_dimension_code=$2`, [cp.id, code])
+  await db.query(`insert into career_profile_dimensions (career_profile_id, sub_dimension_code, ${keys.join(',')})
+    values ($1,$2,${keys.map((_, i) => `$${i + 3}`).join(',')})`, [cp.id, code, ...Object.values(cols)])
+}
+await db.end()
+
+// ── Böngésző ──
+const { chromium, devices } = await import('playwright')
+const browser = await chromium.launch()
+let fail = 0
+const ok = (c, n, why = '') => { console.log(`${c ? 'PASS' : 'FAIL'}: ${n}${c ? '' : ' – ' + why}`); if (!c) fail++ }
+for (const vp of ['desktop', 'mobile']) {
+  const ctx = await browser.newContext(vp === 'mobile' ? { ...devices['Pixel 7'], locale: 'hu-HU' } : { viewport: { width: 1366, height: 900 }, locale: 'hu-HU' })
+  await ctx.addInitScript(() => { try { localStorage.setItem('pwa-banner-dismissed', String(Date.now())) } catch {} })
+  const p = await ctx.newPage()
+  await p.goto(`${BASE}/belepes?next=${encodeURIComponent('/vedett-karrier/karrieriranytu')}`)
+  await p.waitForLoadState('networkidle').catch(() => {})
+  const pw = p.locator('input[name="password"]').first()
+  if (!(await pw.isVisible().catch(() => false))) await p.getByRole('button', { name: /Belépés e-maillel/ }).click()
+  const form = p.locator('form').filter({ has: p.locator('input[name="password"]') }).first()
+  await form.locator('input[name="email"]').fill(creds.E2E_RLS_EMAIL)
+  await form.locator('input[name="password"]').fill(creds.E2E_RLS_PASSWORD)
+  await form.getByRole('button', { name: /^Belépés$/ }).click()
+  await p.waitForURL(u => !u.pathname.startsWith('/belepes'), { timeout: 30000 })
+  if (!p.url().includes('/karrieriranytu')) await p.goto(`${BASE}/vedett-karrier/karrieriranytu`)
+  const btn = p.getByRole('button', { name: /Csak szükséges sütik/ }); if (await btn.isVisible().catch(() => false)) await btn.click()
+  const card = name => p.locator('div.rounded-xl').filter({ has: p.getByRole('heading', { name, exact: true }) }).first()
+  await card(fams[0].name_hu).waitFor({ timeout: 30000 })
+  const a = await card(fams[0].name_hu).innerText(), b = await card(fams[1].name_hu).innerText(), c = await card(fams[2].name_hu).innerText()
+  ok(/Ami illeszkedik hozzád:.*Zajszint/s.test(a) && !/Ami nehézséget/.test(a), `${vp}: illeszkedő értékek`, a.slice(0, 200))
+  ok(/Ami nehézséget jelenthet:.*Zajszint/s.test(b), `${vp}: nehézséget jelentő értékek`, b.slice(0, 200))
+  ok(/Amiről még nincs elegendő információ:/.test(c) && /előzetes, még nem ellenőrzött/.test(c), `${vp}: ismeretlen és előzetes jelölés`, c.slice(0, 200))
+  ok(!/előzetes, még nem ellenőrzött/.test(a), `${vp}: validált adat nem kap előzetes jelölést`)
+  ok([a, b, c].every(t => /nem konkrét munkahely|konkrét munkahelyen/i.test(t) || /munkáltató adatai számítanak/.test(t)), `${vp}: általános referencia elkülönítve a munkáltatói adattól`)
+  ok(![a, b, c].some(t => /alkalmas|pontszám|%/.test(t)), `${vp}: nincs alkalmassági minősítés vagy pontszám`)
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  ok(overflow <= 1, `${vp}: nincs vízszintes túlcsordulás (eredmények)`, `${overflow}px`)
+  mkdirSync('e2e-results/discovery', { recursive: true })
+  await p.screenshot({ path: `e2e-results/discovery/${vp}-karrieriranytu.png`, fullPage: true })
+  await p.goto(`${BASE}/vedett-karrier/munkakorcsaladok/${fams[0].slug}`)
+  const sec = p.getByTestId('family-env-profile')
+  const s = await sec.innerText().catch(() => '')
+  ok(/Jellemzően nem/.test(s) && /Nincs telefonhasználat/.test(s) && /nem egy konkrét munkahelyé/.test(s), `${vp}: adatlap boolean + frequency + referencia-jelölés`, s.slice(0, 200))
+  await p.goto(`${BASE}/vedett-karrier/munkakorcsaladok/${fams[2].slug}`)
+  const s3 = await p.getByTestId('family-env-profile').innerText().catch(() => '')
+  ok(/Még nincs adat/.test(s3) && /Előzetes/.test(s3), `${vp}: adatlap hiány és előzetes jelölés`, s3.slice(0, 200))
+  const ov2 = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  ok(ov2 <= 1, `${vp}: nincs vízszintes túlcsordulás (adatlap)`, `${ov2}px`)
+  await p.screenshot({ path: `e2e-results/discovery/${vp}-adatlap.png`, fullPage: true })
+  await ctx.close()
+}
+await browser.close()
+console.log(`\nKarrieriránytű E2E: ${20 - fail} PASS, ${fail} FAIL`)
+process.exit(fail ? 1 : 0)

@@ -133,6 +133,7 @@ e2e() {
 step "E2E asztali" e2e desktop
 step "E2E mobil" e2e mobile
 step "F2 régi URL-ek (HTTP)" node scripts/vk-test-env/legacy-sunset-http-test.mjs
+step "Karrieriránytű E2E (asztali+mobil)" env E2E_BASE_URL=http://localhost:3000 node scripts/e2e/vedett-karrier-discovery-e2e.mjs
 
 report
 exit $FAILED

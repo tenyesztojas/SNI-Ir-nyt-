@@ -5,7 +5,8 @@
  */
 
 import { notFound } from 'next/navigation'
-import { getJobFamilyBySlug } from '@/lib/vedett-karrier/families/data'
+import { getJobFamilyBySlug, getJobFamilyEnvProfile } from '@/lib/vedett-karrier/families/data'
+import FamilyEnvProfileSection from '@/components/vedett-karrier/discovery/FamilyEnvProfileSection'
 import { createClient } from '@/lib/supabase/server'
 import { getAllSkills, loadUserSkills } from '@/lib/vedett-karrier/skills/data'
 import { computeLightSkillBridge } from '@/lib/vedett-karrier/discovery/skill-bridge'
@@ -25,6 +26,7 @@ export default async function FamilyDetailPage({ params }: Props) {
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
+  const envProfile = await getJobFamilyEnvProfile(family.id)
 
   let skillBridge = null
   let currentInterest = null
@@ -94,6 +96,8 @@ export default async function FamilyDetailPage({ params }: Props) {
           ))}
         </div>
       </section>
+
+      <FamilyEnvProfileSection entries={envProfile?.profile_entries ?? []} />
 
       {/* Belépési lehetőségek */}
       <section className="mb-6">

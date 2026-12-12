@@ -143,8 +143,8 @@ function evaluateFamily(
   }
   if (trainableSkillCodes.length > 0) reasons.add('trainable_skills')
 
-  // 3. Environment overlap: a meglévő küszöb, de már a TÉNYLEGESEN illeszkedő aldimenziók számára
-  //    (a referenciabejegyzések száma önmagában nem számít).
+  // 3. Environment overlap: a meglévő küszöb (3 – a Sprint 3 óta, szakmai indoklás nincs dokumentálva; a
+  //    specifikáció csak „több jellemző” egyezést ír), most a TÉNYLEGESEN illeszkedő, validált aldimenziókra.
   const ENV_OVERLAP_THRESHOLD = 3
   if (envFits >= ENV_OVERLAP_THRESHOLD) {
     reasons.add('env_overlap')
@@ -227,7 +227,10 @@ export function runCareerDiscovery(input: DiscoveryInput): DiscoveryOutput {
   for (const family of families) {
     const env = input.familyEnvComparisons?.[family.slug] ?? null
     const skills = resolveFamilySkills(family, input.familySkillSets)
-    const candidate = evaluateFamily(family, userSkillCodes, interestMap, env?.fits.length ?? 0, skills)
+    // Csak validált referencián alapuló egyezés számít a besoroláshoz; az előzetes adat csak megjelenik.
+    // Hiány vagy „nehézséget jelenthet” nem zár ki és nem minősít negatívan (nem szerepel a besorolásban).
+    const validatedFits = env ? env.fits.filter(c => !env.unvalidated.includes(c)).length : 0
+    const candidate = evaluateFamily(family, userSkillCodes, interestMap, validatedFits, skills)
     if (candidate) candidates.push({ ...candidate, env, skillSource: skills.source })
   }
 
