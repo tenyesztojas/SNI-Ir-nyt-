@@ -1,0 +1,20 @@
+{
+  "dataset": { "id": "vk-szintetikus-teszt", "version": "0.0.1", "created_at": "2026-12-12",
+    "methodology_ref": "SZINTETIKUS – csak teszt, nem szakmai adat",
+    "sources": [{ "source_id": "synthetic", "name": "Szintetikus tesztforrás", "version": "0", "license": "n/a", "url": "https://example.test" }] },
+  "job_family_skills": [
+    { "job_family_slug": "admin-strukturalt", "skill_code": "data-entry", "relevance": "core",
+      "provenance": { "kind": "professional_inference", "source_id": "synthetic", "validation_status": "internally_reviewed" } },
+    { "job_family_slug": "admin-strukturalt", "skill_code": "spreadsheet-basic", "relevance": "trainable",
+      "provenance": { "kind": "unknown", "validation_status": "unvalidated" } }
+  ],
+  "job_family_env_profile": [
+    { "job_family_slug": "admin-strukturalt", "notes_hu": null, "entries": [
+      { "sub_dimension_code": "env_noise", "status": "value", "typical_ordinal": 2,
+        "provenance": { "kind": "source_transformed", "source_id": "synthetic", "source_value": 2, "transformation": "identity", "uncertainty": "low", "validation_status": "unvalidated" } },
+      { "sub_dimension_code": "env_temperature", "status": "value", "typical_category": "comfortable",
+        "provenance": { "kind": "professional_inference", "source_id": "synthetic", "validation_status": "unvalidated" } },
+      { "sub_dimension_code": "env_light", "status": "unknown", "provenance": { "kind": "unknown", "validation_status": "unvalidated" } }
+    ] }
+  ]
+}

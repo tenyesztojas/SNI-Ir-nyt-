@@ -147,6 +147,16 @@
       ],
       "note": "nem létező régi táblákat kihagy; adatot nem töröl",
       "sha256": "840176fc9184ad0f9caaf4a54ff9e491af81fcb0acdf2196dc888c2ae55aa134"
+    },
+    {
+      "order": 14,
+      "id": "f4-reference-provenance",
+      "path": "supabase/migrations/20261214000000_vedett_karrier_reference_provenance.sql",
+      "kind": "F3/F4 (referenciaadat forráskövetés, additív)",
+      "depends_on": [
+        "vk-sprint3"
+      ],
+      "sha256": "8f17514af686f2ba7f49d49a456b4d8e327b890a00241f84be6ffceba802dd97"
     }
   ],
   "included_in_atomic": [

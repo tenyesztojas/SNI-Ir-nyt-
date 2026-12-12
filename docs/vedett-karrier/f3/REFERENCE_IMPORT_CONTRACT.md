@@ -19,27 +19,26 @@ Az import a `slug`/`code` természetes kulcsokra hivatkozik, az UUID-ket az impo
   (`lib/vedett-karrier/types/discovery.ts`). A többi kulcs (pl. `provenance`, `status`) tárolható, a kód figyelmen kívül hagyja.
   Boolean és frequency aldimenzióra (6 + 4 db) jelenleg nincs olvasott mező: ezek csak `status: "unknown"` vagy
   a sémában opcionális mezővel tárolhatók, megjelenítésük későbbi kódmódosítást igényel.
-- **Figyelem (nem blokkoló, de félrevezető lehet):** a Karrieriránytű (`discovery/data.ts`, `engine.ts`)
-  a munkakörcsalád környezeti profiljából csak az **elemek számát** használja („envOverlapCount”), nem a
-  felhasználó preferenciáival való tényleges egyezést. Az import után minden kitöltött családnál nő ez a szám.
-  Ezt a feltöltés előtt érdemes célzottan felülvizsgálni; az algoritmust ebben a fázisban nem módosítottam.
-- A Karrieriránytű a képességkapcsolatot ma a `job_families.core_skills_json` / `trainable_skills_json`
-  mezőkből számolja (mind a 25 családnál ki van töltve); a `job_family_skills` táblát csak a családadatlap
-  (`families/data.ts`) olvassa. Az import után a két forrás összhangjáról dönteni kell (javaslat: a
-  `job_family_skills` legyen az egyetlen forrás, a JSON-mezők abból generálva).
-- A `skills` táblának nincs leírás mezője (csak `code`, `name_hu`, `category`, `is_trainable`).
+- **F4 (javítva):** a Karrieriránytű aldimenziónként a meglévő VKMM-kompatibilitási motorral veti össze a
+  családprofilt a felhasználó preferenciáival (`discovery/family-env.ts`); a bejegyzések száma már nem számít.
+  Eredmény: illeszkedik / nehézséget jelenthet / nincs elég információ, plusz külön lefedettség és „előzetes”
+  jelölés a nem validált referenciákra.
+- **F4 (javítva):** képességforrás családonként egy: jóváhagyott (`internally_reviewed`, `expert_validated`)
+  `job_family_skills` sorok, ennek hiányában átmenetileg a `core_skills_json` / `trainable_skills_json`.
+- `skills.description_hu`: opcionális közérthető leírás (F4 migráció).
 
 ## Forráskövetés
 
 - `job_family_env_profile`: a forrásadatok entry-szinten, a `provenance` kulcsban tárolhatók (jsonb) – sémamódosítás nem kell.
-- `job_family_skills`: nincs helye a forrásadatnak. **Minimális javaslat (nem implementált):** egy additív
-  `provenance jsonb` és `dataset_version text` oszlop, vagy egy `vk_reference_import_log(dataset_id, version,
-  sha256, imported_at, imported_by)` napló + a teljes import-JSON megőrzése a repón kívül.
+- `job_family_skills`: `provenance jsonb`, `validation_status`, `dataset_id`, `dataset_version` (F4 migráció `20261214000000`);
+  a futásokat a `vk_reference_import_log` naplózza (fájl-sha256-tal; csak service_role).
 - Hiányzó adat: `status: "unknown"`, érték nélkül – **soha nem 0**. A kategóriák: forrásból közvetlen,
   transzformált, szakmai következtetés, szakértői validációt igényel, ismeretlen (`provenance.kind`).
 - Foglalkozási átlag nem munkáltatói tény: a konkrét munkahely `job_role_env_values` adatai mindig elsőbbséget élveznek.
 
-## Importálási szabályok (a következő fázis importálójához)
+## Importálás
+
+`node scripts/vk-test-env/import-reference-data.mjs <adat.json>` (dry-run), majd `--apply`. Szabályok:
 
 1. Séma-validáció; minden `slug`/`code` létező; az érték típusa megfelel az aldimenzió `value_type`-jának és tartományának.
 2. Egy tranzakció, `ON CONFLICT … DO UPDATE` (újrafuttatható); a `dataset.version` és a fájl sha256-ja naplózva.

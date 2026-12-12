@@ -82,6 +82,7 @@ export VK_TEST_LEGACY_USER_ID=$(node -p 'require("./.vk-test-env/credentials.loc
 step "legacy fixture + F1 atomi + F2" node scripts/vk-test-env/apply-db.mjs --apply --with-fixture; need_pass
 step "B munkáltató" node scripts/vk-test-env/create-test-users.mjs --confirm-emails --register-b
 VK_EXPECT_F2=1 step "PostgREST/RLS (valódi API)" node scripts/vk-test-env/postgrest-rls-test.mjs
+step "referencia-import (szintetikus)" node scripts/vk-test-env/reference-import-test.mjs
 
 # 3) SQL-jogosultsági tesztek eldobható postgres:16 konténerben
 sql_tests() {

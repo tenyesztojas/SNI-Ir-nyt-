@@ -11,42 +11,42 @@ import { createClient } from '@/lib/supabase/server'
 import { getAllJobFamilies } from '../families/data'
 import { loadUserSkills } from '../skills/data'
 import { loadCareerInterests } from '../interests/data'
-import type { DiscoveryInput } from './engine'
-import type { JobFamilyEnvProfileRow } from '../types/discovery'
+import { loadSavedDimensions } from '../profile/data'
+import { VKMM_SUB_DIMENSIONS } from '../seed/vkmm-seed'
+import { compareFamilyEnvironment } from './family-env'
+import { buildFamilySkillSets, type DiscoveryInput } from './engine'
+import type { FamilyEnvEntry } from '../types/discovery'
 
-/**
- * Assembles all discovery input for a user.
- * env overlap computation is lightweight — just counts matching ordinal buckets.
- */
+const APPROVED_SKILL_STATUSES = ['internally_reviewed', 'expert_validated']
+
+/** Assembles all discovery input for a user (valódi VKMM-összevetés, egyetlen képességforrás). */
 export async function assembleDiscoveryInput(userId: string): Promise<DiscoveryInput> {
-  const [families, userSkills, careerInterests] = await Promise.all([
+  const supabase = await createClient()
+  const [families, userSkills, careerInterests, profileRes, envRes, skillRes] = await Promise.all([
     getAllJobFamilies(),
     loadUserSkills(userId),
     loadCareerInterests(userId),
+    supabase.from('career_profiles').select('id').eq('user_id', userId).eq('is_active', true).maybeSingle(),
+    supabase.from('job_family_env_profile').select('job_family_id, profile_entries'),
+    supabase.from('job_family_skills').select('relevance, job_families!inner(slug), skills!inner(code)')
+      .in('validation_status', APPROVED_SKILL_STATUSES),
   ])
 
-  // Load env profiles for overlap computation
-  const supabase = await createClient()
-  const { data: envProfiles } = await supabase
-    .from('job_family_env_profile')
-    .select('job_family_id, profile_entries')
-
-  const envProfileMap = new Map<string, JobFamilyEnvProfileRow>()
-  for (const p of (envProfiles ?? [])) {
-    envProfileMap.set(p.job_family_id, {
-      ...p,
-      profile_entries: Array.isArray(p.profile_entries) ? p.profile_entries : [],
-    } as JobFamilyEnvProfileRow)
+  const savedRows = profileRes.data?.id ? await loadSavedDimensions(profileRes.data.id) : []
+  const envByFamilyId = new Map<string, FamilyEnvEntry[]>()
+  for (const p of (envRes.data ?? []) as { job_family_id: string; profile_entries: unknown }[]) {
+    envByFamilyId.set(p.job_family_id, Array.isArray(p.profile_entries) ? (p.profile_entries as FamilyEnvEntry[]) : [])
   }
 
-  // Compute env overlap counts per family slug
-  // (simplified: count env_profile entries that exist — full VKMM overlap
-  //  would require career_profile_dimensions join, out of scope for Sprint 3 UI)
-  const familyEnvOverlapCounts: Record<string, number> = {}
+  const familyEnvComparisons: NonNullable<DiscoveryInput['familyEnvComparisons']> = {}
   for (const family of families) {
-    const envProfile = envProfileMap.get(family.id)
-    familyEnvOverlapCounts[family.slug] = envProfile?.profile_entries.length ?? 0
+    const entries = envByFamilyId.get(family.id)
+    // Nincs profil vagy nincs felhasználói preferencia → nincs összevetés (nem 0, nem egyezés)
+    if (!entries?.length || savedRows.length === 0) continue
+    const { results: _r, ...summary } = compareFamilyEnvironment(savedRows, entries, VKMM_SUB_DIMENSIONS)
+    familyEnvComparisons[family.slug] = summary
   }
 
-  return { families, userSkills, careerInterests, familyEnvOverlapCounts }
+  const familySkillSets = buildFamilySkillSets((skillRes.data ?? []) as unknown as Parameters<typeof buildFamilySkillSets>[0])
+  return { families, userSkills, careerInterests, familyEnvComparisons, familySkillSets }
 }

@@ -19,6 +19,7 @@ import type {
   DiscoveryOutput,
   DiscoveryReasonCode,
   DisplayPriorityTuple,
+  FamilySkillSet,
   JobFamilyRow,
   UserSkillRow,
 } from '../types/discovery'
@@ -41,8 +42,38 @@ export interface DiscoveryInput {
   families: JobFamilyRow[]
   userSkills: UserSkillRow[]
   careerInterests: CareerInterestRow[]
-  /** Optional: set of sub_dimension_codes where user has preferred/acceptable overlap with family env */
-  familyEnvOverlapCounts: Record<string, number>  // slug → overlap count
+  /**
+   * Munkakörcsaládonkénti tényleges VKMM-összevetés (family-env.ts). Hiányzó kulcs = nincs adat.
+   * Korábban itt a profilbejegyzések SZÁMA állt, ami több adatot jobb egyezésnek mutatott (javítva).
+   */
+  familyEnvComparisons?: Record<string, CareerDiscoveryResult['envComparison']>
+  /** Munkakörcsaládonkénti képességkészlet egyetlen forrásból; hiányzó kulcs → átmeneti core_skills_json */
+  familySkillSets?: Record<string, FamilySkillSet>
+}
+
+/**
+ * Jóváhagyott job_family_skills sorok → családonkénti képességkészlet. Csak azoknál a családoknál
+ * jön létre bejegyzés, ahol van jóváhagyott sor; a többinél a motor az átmeneti core_skills_json-t
+ * használja (egyetlen forrás családonként – nincs kettős beszámítás). A hiányzó kapcsolat nem jelenti,
+ * hogy a képesség szükségtelen.
+ */
+export function buildFamilySkillSets(
+  rows: { relevance: string; job_families: { slug: string } | null; skills: { code: string } | null }[],
+): Record<string, FamilySkillSet> {
+  const sets: Record<string, FamilySkillSet> = {}
+  for (const r of rows) {
+    const slug = r.job_families?.slug, code = r.skills?.code
+    if (!slug || !code) continue
+    const set = (sets[slug] ??= { core: [], trainable: [], source: 'job_family_skills' })
+    const list = r.relevance === 'trainable' ? set.trainable : set.core
+    if (!list.includes(code)) list.push(code)
+  }
+  return sets
+}
+
+/** Átmeneti forrás: a saját job_families JSON-mezői, ha nincs jóváhagyott job_family_skills sor. */
+export function resolveFamilySkills(family: JobFamilyRow, sets?: Record<string, FamilySkillSet>): FamilySkillSet {
+  return sets?.[family.slug] ?? { core: family.core_skills_json, trainable: family.trainable_skills_json, source: 'family_json_interim' }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -66,6 +97,8 @@ interface FamilyCandidate {
   reasons: Set<DiscoveryReasonCode>
   matchedSkillCodes: string[]
   trainableSkillCodes: string[]
+  env?: CareerDiscoveryResult['envComparison']
+  skillSource?: FamilySkillSet['source']
   /** Internal only – not exposed in public result */
   _priority: DisplayPriorityTuple
 }
@@ -74,7 +107,8 @@ function evaluateFamily(
   family: JobFamilyRow,
   userSkillCodes: Set<string>,
   interestMap: Map<string, CareerInterestRow>,
-  envOverlapCount: number
+  envFits: number,
+  skills: FamilySkillSet
 ): FamilyCandidate | null {
   const reasons = new Set<DiscoveryReasonCode>()
   const matchedSkillCodes: string[] = []
@@ -87,9 +121,9 @@ function evaluateFamily(
     interest?.interest_level === 'strong'
   if (isExplicitInterest) reasons.add('interest_match')
 
-  // 2. Skill connection: user has ≥2 skills in core_skills_json
-  const familyCoreCodes = new Set<string>(family.core_skills_json)
-  const familyTrainableCodes = new Set<string>(family.trainable_skills_json)
+  // 2. Skill connection: user has ≥2 skills in the family's skill set (egyetlen forrás, kettős beszámítás nélkül)
+  const familyCoreCodes = new Set<string>(skills.core)
+  const familyTrainableCodes = new Set<string>(skills.trainable)
 
   for (const code of userSkillCodes) {
     if (familyCoreCodes.has(code) || familyTrainableCodes.has(code)) {
@@ -109,16 +143,17 @@ function evaluateFamily(
   }
   if (trainableSkillCodes.length > 0) reasons.add('trainable_skills')
 
-  // 3. Environment overlap
+  // 3. Environment overlap: a meglévő küszöb, de már a TÉNYLEGESEN illeszkedő aldimenziók számára
+  //    (a referenciabejegyzések száma önmagában nem számít).
   const ENV_OVERLAP_THRESHOLD = 3
-  if (envOverlapCount >= ENV_OVERLAP_THRESHOLD) {
+  if (envFits >= ENV_OVERLAP_THRESHOLD) {
     reasons.add('env_overlap')
   }
 
   // Must have at least one qualifying reason for candidacy
   const isCandidate = isExplicitInterest ||
     matchedSkillCodes.length >= MIN_SKILLS_FOR_FAMILY_CANDIDATE ||
-    envOverlapCount >= ENV_OVERLAP_THRESHOLD
+    envFits >= ENV_OVERLAP_THRESHOLD
 
   if (!isCandidate) return null
 
@@ -128,7 +163,7 @@ function evaluateFamily(
   const _priority: DisplayPriorityTuple = [
     tier,
     -matchedSkillCodes.length,
-    -envOverlapCount,
+    0, // a környezeti adat mennyisége nem rangsorol (forrás nélküli súly lenne)
     family.slug,
   ]
 
@@ -180,7 +215,7 @@ export function runCareerDiscovery(input: DiscoveryInput): DiscoveryOutput {
   const { families, userSkills, careerInterests } = input
 
   // Data sufficiency check
-  if (!hasEnoughDiscoveryData({ userSkills, careerInterests, familyEnvOverlapCounts: input.familyEnvOverlapCounts })) {
+  if (!hasEnoughDiscoveryData({ userSkills, careerInterests })) {
     return { hasEnoughData: false, results: [] }
   }
 
@@ -190,9 +225,10 @@ export function runCareerDiscovery(input: DiscoveryInput): DiscoveryOutput {
   // Evaluate all families
   const candidates: FamilyCandidate[] = []
   for (const family of families) {
-    const envCount = input.familyEnvOverlapCounts[family.slug] ?? 0
-    const candidate = evaluateFamily(family, userSkillCodes, interestMap, envCount)
-    if (candidate) candidates.push(candidate)
+    const env = input.familyEnvComparisons?.[family.slug] ?? null
+    const skills = resolveFamilySkills(family, input.familySkillSets)
+    const candidate = evaluateFamily(family, userSkillCodes, interestMap, env?.fits.length ?? 0, skills)
+    if (candidate) candidates.push({ ...candidate, env, skillSource: skills.source })
   }
 
   // Sort by priority (stable: display_order then slug as tie-breaker)
@@ -213,6 +249,8 @@ export function runCareerDiscovery(input: DiscoveryInput): DiscoveryOutput {
     reason_codes: Array.from(c.reasons),
     matchedSkillCodes: c.matchedSkillCodes,
     trainableSkillCodes: c.trainableSkillCodes,
+    envComparison: c.env ?? null,
+    skillSource: c.skillSource,
   }))
 
   return { hasEnoughData: true, results }

@@ -63,6 +63,8 @@ export async function getJobFamilySkillCodes(jobFamilyId: string): Promise<{ cod
     .from('job_family_skills')
     .select('relevance, skills!inner(code)')
     .eq('job_family_id', jobFamilyId)
+    // Csak jóváhagyott (validált) kapcsolat jelenik meg tényként; a nem validált import nem.
+    .in('validation_status', ['internally_reviewed', 'expert_validated'])
   if (error || !data) return []
   return (data as any[]).map(row => ({
     code: row.skills.code,

@@ -36,7 +36,7 @@ import {
   handleBP,
   handleFR,
   ExplKey,
-} from './handlers'
+} from './handlers.ts'
 
 export const COMPATIBILITY_ENGINE_VERSION = '1.0.0'
 

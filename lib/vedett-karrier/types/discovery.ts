@@ -53,8 +53,13 @@ export interface JobFamilyEnvProfileRow {
 
 export interface FamilyEnvEntry {
   sub_dimension_code: string
+  /** F3 importszerződés: "unknown" = hiányzó adat (nem nulla) */
+  status?: 'value' | 'unknown'
   typical_ordinal?: number | null
   typical_category?: string | null
+  typical_boolean?: boolean | null
+  typical_frequency?: string | null
+  provenance?: { kind?: string; validation_status?: string; [k: string]: unknown }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -139,6 +144,20 @@ export interface CareerDiscoveryResult {
   // Accessible summary info (no numbers that feel like scores)
   matchedSkillCodes: string[]     // user skills that connect to this family
   trainableSkillCodes: string[]   // skills user could develop
+  /** Általános (munkakörcsalád-szintű) környezeti összevetés; null, ha nincs profil vagy preferencia */
+  envComparison?: {
+    fits: string[]; mayBeHard: string[]; unknown: string[]; unvalidated: string[]
+    referenceCoverage: { withReference: number; total: number }
+  } | null
+  /** Képességkapcsolat forrása: jóváhagyott job_family_skills vagy átmeneti core_skills_json */
+  skillSource?: 'job_family_skills' | 'family_json_interim'
+}
+
+/** Munkakörcsalád képességkapcsolatai (egyetlen forrásból, kettős beszámítás nélkül) */
+export interface FamilySkillSet {
+  core: string[]
+  trainable: string[]
+  source: 'job_family_skills' | 'family_json_interim'
 }
 
 /**
@@ -146,7 +165,7 @@ export interface CareerDiscoveryResult {
  * 0 = explicit érdeklődés; 1 = készség-kapcsolat; 2 = env-overlap
  * Alacsonyabb = előrébb kerül.
  */
-export type DisplayPriorityTuple = [number, number, number, string]  // [tier, -skillCount, -envCount, slug]
+export type DisplayPriorityTuple = [number, number, number, string]  // [tier, -skillCount, 0 (env nem rangsorol), slug]
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Light Skill Bridge

@@ -1,0 +1,118 @@
+/**
+ * F3/F4 – Karrieriránytű: tényleges VKMM környezeti összevetés, egyetlen képességforrás,
+ * referenciaadat-validátor. Hálózat és adatbázis nélkül.
+ */
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { compareFamilyEnvironment } from '../../lib/vedett-karrier/discovery/family-env.ts'
+import { runCareerDiscovery, resolveFamilySkills } from '../../lib/vedett-karrier/discovery/engine.ts'
+import { buildFamilySkillSets } from '../../lib/vedett-karrier/discovery/engine.ts'
+import { computeCompatibility } from '../../lib/vedett-karrier/compatibility/engine.ts'
+import { VKMM_SUB_DIMENSIONS } from '../../lib/vedett-karrier/seed/vkmm-seed.ts'
+// @ts-ignore – .mjs
+import { validateSchema, validateContent } from '../../scripts/vk-test-env/import-reference-data.mjs'
+
+const SUBS = VKMM_SUB_DIMENSIONS
+const row = (code: string, o: Record<string, unknown> = {}) => ({
+  sub_dimension_code: code, importance_level: 'medium', is_unknown: false, user_note: null,
+  preferred_max_value: null, acceptable_max_value: null, preferred_min_value: null, acceptable_min_value: null,
+  preferred_categories_json: null, acceptable_categories_json: null, preferred_boolean: null, acceptable_boolean_json: null,
+  preferred_min_frequency: null, preferred_max_frequency: null, acceptable_min_frequency: null, acceptable_max_frequency: null, ...o,
+}) as any
+const QUIET = row('env_noise', { preferred_max_value: 2, acceptable_max_value: 3 })
+const val = (code: string, o: Record<string, unknown>, vs = 'internally_reviewed') =>
+  ({ sub_dimension_code: code, status: 'value', ...o, provenance: { kind: 'source_transformed', validation_status: vs } })
+
+describe('Környezeti összevetés (munkakörcsalád)', () => {
+  it('több referenciaadat önmagában nem javítja az egyezést', () => {
+    const one = compareFamilyEnvironment([QUIET], [val('env_noise', { typical_ordinal: 2 })], SUBS)
+    const many = compareFamilyEnvironment([QUIET], [val('env_noise', { typical_ordinal: 2 }),
+      ...SUBS.filter(s => s.value_type === 'ordinal' && s.code !== 'env_noise').slice(0, 15).map(s => val(s.code, { typical_ordinal: 3 }))], SUBS)
+    assert.deepEqual(one.fits, ['env_noise'])
+    assert.deepEqual(many.fits, ['env_noise'])          // preferencia nélküli aldimenzió nem lesz egyezés
+    assert.ok(many.referenceCoverage.withReference > one.referenceCoverage.withReference) // a lefedettség külön nő
+  })
+  it('hiányzó környezeti érték (nincs bejegyzés vagy "unknown") → ismeretlen, nem egyezés és nem 0', () => {
+    const r = compareFamilyEnvironment([QUIET], [{ sub_dimension_code: 'env_noise', status: 'unknown' }], SUBS)
+    assert.ok(r.unknown.includes('env_noise')); assert.equal(r.fits.length, 0); assert.equal(r.referenceCoverage.withReference, 0)
+    const z = compareFamilyEnvironment([QUIET], [val('env_noise', { typical_ordinal: 0 as any, status: 'unknown' })], SUBS)
+    assert.ok(z.unknown.includes('env_noise'))
+  })
+  it('hiányzó felhasználói preferencia → ismeretlen', () => {
+    const r = compareFamilyEnvironment([], [val('env_noise', { typical_ordinal: 1 })], SUBS)
+    assert.ok(r.unknown.includes('env_noise')); assert.equal(r.fits.length, 0)
+  })
+  it('eltérő összehasonlítási típusok a meglévő VKMM-kezelőkkel (HI, SM, BP, FR)', () => {
+    const saved = [QUIET,
+      row('env_temperature', { preferred_categories_json: ['comfortable'], acceptable_categories_json: ['comfortable'] }),
+      row('time_shift_work', { preferred_boolean: false, acceptable_boolean_json: [false] }),
+      row('comm_phone', { preferred_min_frequency: 'none', preferred_max_frequency: 'rare', acceptable_min_frequency: 'none', acceptable_max_frequency: 'rare' })]
+    const hard = compareFamilyEnvironment(saved, [val('env_noise', { typical_ordinal: 5 }), val('env_temperature', { typical_category: 'cold' }),
+      val('time_shift_work', { typical_boolean: true }), val('comm_phone', { typical_frequency: 'central' })], SUBS)
+    for (const c of ['env_noise', 'env_temperature', 'time_shift_work', 'comm_phone']) assert.ok(hard.mayBeHard.includes(c), c)
+    const fit = compareFamilyEnvironment(saved, [val('env_noise', { typical_ordinal: 1 }), val('env_temperature', { typical_category: 'comfortable' }),
+      val('time_shift_work', { typical_boolean: false }), val('comm_phone', { typical_frequency: 'none' })], SUBS)
+    for (const c of ['env_noise', 'env_temperature', 'time_shift_work', 'comm_phone']) assert.ok(fit.fits.includes(c), c)
+  })
+  it('nem validált referencia előzetes jelölést kap', () => {
+    const r = compareFamilyEnvironment([QUIET], [val('env_noise', { typical_ordinal: 2 }, 'unvalidated')], SUBS)
+    assert.deepEqual(r.unvalidated, ['env_noise'])
+    assert.deepEqual(compareFamilyEnvironment([QUIET], [val('env_noise', { typical_ordinal: 2 })], SUBS).unvalidated, [])
+  })
+  it('konkrét munkakörnél a munkáltató adata számít, nem a családprofil', () => {
+    const family = compareFamilyEnvironment([QUIET], [val('env_noise', { typical_ordinal: 1 })], SUBS)
+    const employer = computeCompatibility([QUIET], [{ sub_dimension_code: 'env_noise', ordinal_value: 5, categorical_value: null, boolean_value: null,
+      frequency_value: null, data_source: 'CONFIRMED' } as any], SUBS).find(r => r.subDimensionCode === 'env_noise')!
+    assert.ok(family.fits.includes('env_noise'))
+    assert.equal(employer.status, 'LOAD_POINT')
+    assert.doesNotMatch(readFileSync('app/vedett-karrier/kompatibilitas/[jobRoleId]/page.tsx', 'utf8'), /job_family_env_profile|compareFamilyEnvironment/)
+  })
+  it('nincs összesített pontszám, a környezeti adat nem rangsorol', () => {
+    const src = readFileSync('lib/vedett-karrier/discovery/engine.ts', 'utf8')
+    assert.match(src, /0, \/\/ a környezeti adat mennyisége nem rangsorol/)
+    assert.doesNotMatch(readFileSync('lib/vedett-karrier/discovery/family-env.ts', 'utf8'), /score|percent|weight/i)
+  })
+})
+
+describe('Képességforrás (kettős beszámítás nélkül)', () => {
+  const fam = (slug: string, core: string[], tr: string[] = []) => ({ id: slug, slug, name_hu: slug, description_hu: '', task_pattern_summary: slug.padEnd(25, '-'),
+    typical_tasks_json: [], core_skills_json: core, trainable_skills_json: tr, example_roles_json: [], entry_threshold_description: '', growth_paths_json: [], display_order: 0, is_active: true }) as any
+  it('jóváhagyott job_family_skills esetén kizárólag az a forrás', () => {
+    const sets = buildFamilySkillSets([{ relevance: 'core', job_families: { slug: 'a' }, skills: { code: 'x' } },
+      { relevance: 'core', job_families: { slug: 'a' }, skills: { code: 'x' } }, { relevance: 'trainable', job_families: { slug: 'a' }, skills: { code: 't' } }])
+    const r = resolveFamilySkills(fam('a', ['json1', 'json2']), sets)
+    assert.deepEqual(r, { core: ['x'], trainable: ['t'], source: 'job_family_skills' })
+    assert.equal(resolveFamilySkills(fam('b', ['j']), sets).source, 'family_json_interim')
+  })
+  it('a felhasználó képességei családonként egyszer számítanak', () => {
+    const families = [fam('a', ['x', 'y']), fam('b', ['x', 'y']), fam('c', ['x', 'y'])]
+    const out = runCareerDiscovery({ families, userSkills: [{ skill_code: 'x' }, { skill_code: 'y' }] as any, careerInterests: [],
+      familySkillSets: { a: { core: ['x', 'y'], trainable: [], source: 'job_family_skills' } } })
+    const a = out.results.find(r => r.jobFamily.slug === 'a')!
+    assert.deepEqual(a.matchedSkillCodes.sort(), ['x', 'y']); assert.equal(a.skillSource, 'job_family_skills')
+  })
+})
+
+describe('Referenciaadat-validátor (séma + tartalom)', () => {
+  const data = () => JSON.parse(readFileSync('supabase/tests/fixtures/vk-reference-synthetic.json', 'utf8'))
+  const ref = { families: new Map([['admin-strukturalt', '1']]), skills: new Map([['data-entry', '1'], ['spreadsheet-basic', '2']]),
+    subs: new Map([['env_noise', { code: 'env_noise', value_type: 'ordinal', ordinal_min: 1, ordinal_max: 5 }],
+      ['env_temperature', { code: 'env_temperature', value_type: 'categorical', categorical_options: ['cold', 'comfortable', 'warm', 'variable'] }],
+      ['env_light', { code: 'env_light', value_type: 'ordinal', ordinal_min: 1, ordinal_max: 5 }]]) }
+  it('a szintetikus minta érvényes', () => { assert.deepEqual(validateSchema(data()), []); assert.deepEqual(validateContent(data(), ref), []) })
+  it('sémahibák: hiányzó provenance, ismeretlen mező, rossz enum', () => {
+    const d = data(); delete d.job_family_skills[0].provenance; d.job_family_skills[1].extra = 1; d.job_family_skills[1].relevance = 'must'
+    const e = validateSchema(d).join('\n')
+    assert.match(e, /hiányzó mező: provenance/); assert.match(e, /ismeretlen mező: extra/); assert.match(e, /nem megengedett érték/)
+  })
+  it('tartalmi hibák: idegen kulcs, duplikáció, tartomány, unknown értékkel, rossz típusmező', () => {
+    const d = data()
+    d.job_family_skills.push({ ...d.job_family_skills[0] }); d.job_family_skills[1].skill_code = 'nincs-ilyen'
+    const en = d.job_family_env_profile[0].entries
+    en[0].typical_ordinal = 7; en[1].typical_category = 'forro'; en[2].typical_ordinal = 3
+    en.push({ sub_dimension_code: 'env_temperature', status: 'value', typical_ordinal: 2, provenance: { kind: 'unknown', validation_status: 'unvalidated' } })
+    const e = validateContent(d, ref).join('\n')
+    for (const p of [/duplikált kapcsolat/, /ismeretlen képesség/, /kívül esik/, /ismeretlen kategória/, /nem tartalmazhat értéket/, /duplikált aldimenzió/]) assert.match(e, p)
+  })
+})

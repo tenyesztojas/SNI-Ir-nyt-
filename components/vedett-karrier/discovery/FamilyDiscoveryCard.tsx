@@ -8,6 +8,10 @@
 
 import Link from 'next/link'
 import type { CareerDiscoveryResult, DiscoveryReasonCode } from '@/lib/vedett-karrier/types/discovery'
+import { VKMM_SUB_DIMENSIONS } from '@/lib/vedett-karrier/seed/vkmm-seed'
+
+const SUB_NAME = new Map(VKMM_SUB_DIMENSIONS.map(s => [s.code, s.name_user_hu]))
+const names = (codes: string[]) => codes.map(c => SUB_NAME.get(c) ?? c).join(', ')
 
 const REASON_LABELS: Record<DiscoveryReasonCode, string> = {
   has_skills:      'Több készséged használható ebben a munkában.',
@@ -55,6 +59,27 @@ export default function FamilyDiscoveryCard({ result }: Props) {
           ))}
         </div>
       </div>
+
+      {/* Munkakörülmények – általános (munkakörcsalád-szintű) összevetés, nem konkrét munkahely */}
+      {result.envComparison && (
+        <div className="mb-4 rounded-lg bg-gray-50 p-3 text-xs text-gray-600 space-y-1.5">
+          <p className="font-semibold text-gray-500">Munkakörülmények – általános kép erről a munkatípusról</p>
+          {result.envComparison.fits.length > 0 && (
+            <p><span aria-hidden="true">✓ </span><strong>Ami illeszkedik hozzád:</strong> {names(result.envComparison.fits)}</p>
+          )}
+          {result.envComparison.mayBeHard.length > 0 && (
+            <p><span aria-hidden="true">! </span><strong>Ami nehézséget jelenthet:</strong> {names(result.envComparison.mayBeHard)}</p>
+          )}
+          <p>
+            <span aria-hidden="true">? </span><strong>Amiről még nincs elegendő információ:</strong>{' '}
+            {result.envComparison.unknown.length} szempont
+          </p>
+          {result.envComparison.unvalidated.length > 0 && (
+            <p className="text-amber-700">Ez előzetes, még nem ellenőrzött általános adat.</p>
+          )}
+          <p className="text-gray-400">Egy konkrét munkahelyen mások lehetnek a körülmények. Ott a munkáltató adatai számítanak.</p>
+        </div>
+      )}
 
       <Link
         href={`/vedett-karrier/munkakorcsaladok/${family.slug}`}
