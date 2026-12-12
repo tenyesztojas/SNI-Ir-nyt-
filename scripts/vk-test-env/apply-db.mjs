@@ -57,7 +57,7 @@ await main(async () => {
 
   let pg
   try { pg = (await import('pg')).default } catch { throw new Error('A pg csomag hiányzik: npm i --no-save pg@8') }
-  const ssl = LOCAL_SCRATCH ? false
+  const ssl = (LOCAL_SCRATCH || env.VK_TEST_TARGET === 'local') ? false
     : env.VK_TEST_DB_CA_FILE ? { ca: readFileSync(env.VK_TEST_DB_CA_FILE, 'utf8'), rejectUnauthorized: true }
     : { rejectUnauthorized: true }
   const client = new pg.Client({ connectionString: dbUrl, ssl })

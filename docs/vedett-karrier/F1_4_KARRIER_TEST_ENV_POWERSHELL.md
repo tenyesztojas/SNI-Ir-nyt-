@@ -6,6 +6,23 @@ Ez az útmutató egy **új, üres, csak a Védett Karrierhez használt** Supabas
 A production (`swrhxhbjkrbjrhlcepjb`) és a Védett Család tesztprojektje (`csyjctsgmmxubibwrapv`) tiltólistán van:
 a szkriptek ezekre nem indulnak el. Production adat nem kerül át, csak szintetikus („E2E-SZINTETIKUS”) adat.
 
+## 0. Ajánlott: teljesen automatizált futtatás helyi Docker-Supabase-zel (F1.5)
+
+Hosztolt projekt, kulcsmásolás és kézi lépés nélkül, költségmentesen:
+
+```bash
+bash scripts/vk-test-env/run-local-docker.sh          # a végén leállítja a helyi stacket
+bash scripts/vk-test-env/run-local-docker.sh --keep   # a stack fut tovább
+```
+
+A szkript a hivatalos Supabase CLI-vel (`supabase start`, csak adatbázis, Auth, PostgREST és API-átjáró)
+elindítja a helyi stacket egy külön, gitignore-olt mappában (`.vk-test-env/supabase-local`), majd végigfuttatja a
+manifestet, a hotfixet, a szintetikus legacy-adatot, az F1 atomi csomagot, a tesztfiókokat, a 31 PostgREST/RLS
+ellenőrzést, a helyi Next.js szervert és a 15 lépéses E2E-t asztali és mobil nézetben. A célvédelem helyi módban
+(`VK_TEST_TARGET=local`) csak loopback címet enged. Kilépési kód 0, ha minden ellenőrzés sikeres.
+
+Windowson Docker Desktop és WSL2 vagy Git Bash szükséges; a lenti PowerShell-folyamat a hosztolt projekthez kell.
+
 ## 1. Mit kell megadnod az új projekt létrehozása után
 
 | # | Adat | Hol találod | Titok? | Mire kell |

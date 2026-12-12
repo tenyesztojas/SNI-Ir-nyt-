@@ -26,7 +26,9 @@ interface Props {
   savedEnvValues: JobRoleEnvValueRow[]
 }
 
-export default function JobRoleWizard({ role, workplaces, allFamilies, allSubDimensions, savedEnvValues }: Props) {
+export default function JobRoleWizard({ role: initialRole, workplaces, allFamilies, allSubDimensions, savedEnvValues }: Props) {
+  // A mentett alapadatok helyi másolata: az ellenőrző és aktiváló lépés ne a betöltéskori állapotot lássa.
+  const [role, setRole] = useState<JobRoleRow>(initialRole)
   const [currentStep, setCurrentStep] = useState<number>(Math.max(1, role.last_saved_step || 1))
   const [completionPct, setCompletionPct] = useState<number>(role.profile_completion_pct)
   // Track saved env values locally for review step
@@ -112,7 +114,10 @@ export default function JobRoleWizard({ role, workplaces, allFamilies, allSubDim
             role={role}
             workplaces={workplaces}
             allFamilies={allFamilies}
-            onSaved={() => setCurrentStep(2)}
+            onSaved={(basics, andContinue) => {
+              setRole(prev => ({ ...prev, ...basics }))
+              if (andContinue) setCurrentStep(2)
+            }}
           />
         )}
 

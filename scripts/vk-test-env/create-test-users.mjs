@@ -12,6 +12,8 @@
  *  4. A hitelesítő adatokat a gitignore-olt .vk-test-env/credentials.local.json fájlba írja.
  * A jelszavak és kulcsok nem jelennek meg a kimeneten.
  *
+ * --fresh-a: új, egyedi „A” munkáltatói fiók (az E2E minden futása a felületen regisztrálja az
+ *   „A” munkáltatót, ezért ismételt futtatáshoz új fiók kell; a korábbi szintetikus fiók megmarad).
  * --confirm-emails: az Auth Admin API megerősítettként hozza létre a fiókokat (e-mail nélkül).
  *   Csak ebben a dedikált tesztprojektben, a tulajdonos kifejezett döntésével használd.
  *
@@ -59,8 +61,12 @@ await main(async () => {
     return null
   }
 
+  if (process.argv.includes('--fresh-a')) {
+    for (const k of ['EMAIL', 'PASSWORD', 'ID']) delete creds[`E2E_EMPLOYER_${k}`]
+  }
   for (const role of ROLES) {
-    const email = `${role.local}@${domain}`
+    const suffix = role.key === 'EMPLOYER' && process.argv.includes('--fresh-a') ? `-${Date.now().toString(36)}` : ''
+    const email = creds[`E2E_${role.key}_EMAIL`] ?? `${role.local}${suffix}@${domain}`
     const existing = await findUserByEmail(email)
     if (existing) {
       if (!creds[`E2E_${role.key}_PASSWORD`]) throw new GuardError(`${email} már létezik, de a jelszava nincs a ${CRED_FILE} fájlban – töröld a fiókot a Dashboardon, vagy állíts be új jelszót.`)

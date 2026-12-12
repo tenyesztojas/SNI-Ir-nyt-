@@ -74,17 +74,41 @@ function expect(cond, msg) { if (!cond) throw new Error(msg) }
 
 const browser = await chromium.launch()
 const ctxOptions = VIEWPORT === 'mobile' ? { ...devices['Pixel 7'], locale: 'hu-HU' } : { viewport: { width: 1366, height: 900 }, locale: 'hu-HU' }
-const newCtx = () => browser.newContext(ctxOptions)
+// A mobilos telepítési ajánló késleltetve jelenik meg és takarja az űrlapot: a tesztben előre
+// „elutasítottnak” jelöljük (ugyanaz a kulcs, amit a „Most nem” gomb ír; csak a teszt böngészőjében).
+const newCtx = async () => {
+  const ctx = await browser.newContext(ctxOptions)
+  await ctx.addInitScript(() => { try { localStorage.setItem('pwa-banner-dismissed', String(Date.now())) } catch {} })
+  return ctx
+}
 
 async function login(page, acc, next) {
   await page.goto(`${BASE}/belepes?next=${encodeURIComponent(next)}`)
-  const emailMode = page.getByRole('button', { name: /Belépés e-maillel/ })
-  if (await emailMode.isVisible().catch(() => false)) await emailMode.click()
+  // A „Belépés e-maillel” gomb lenyitó kapcsoló: csak akkor kattintunk, ha az űrlap még rejtett
+  // (kattintás a már nyitott űrlapot bezárná).
+  const pw = page.locator('input[name="password"]').first()
+  await page.waitForLoadState('networkidle').catch(() => {})
+  if (!(await pw.isVisible().catch(() => false))) {
+    await page.getByRole('button', { name: /Belépés e-maillel/ }).click()
+    await pw.waitFor({ state: 'visible' })
+  }
   const form = page.locator('form').filter({ has: page.locator('input[name="password"]') }).first()
   await form.locator('input[name="email"]').fill(acc.email)
   await form.locator('input[name="password"]').fill(acc.password)
   await form.getByRole('button', { name: /^Belépés$/ }).click()
   await page.waitForURL(u => !u.pathname.startsWith('/belepes'), { timeout: 20000 })
+  await dismissCookies(page)
+}
+
+/**
+ * Takaró rétegek bezárása: sütisáv (a legkevesebb adatot gyűjtő „Csak szükséges sütik”) és a mobilos
+ * „Tedd ki a VédettSarkot a telefonodra” ajánló („Most nem”), hogy ne takarják az űrlapot.
+ */
+async function dismissCookies(page) {
+  for (const name of [/Csak szükséges sütik/, /^Most nem$/]) {
+    const btn = page.getByRole('button', { name })
+    if (await btn.isVisible().catch(() => false)) await btn.click()
+  }
 }
 
 const anon = await (await newCtx()).newPage()
@@ -164,11 +188,12 @@ await step(7, 'Munkakörnyezeti értékek rögzítése és aktiválás', emp, as
   for (let s = 2; s <= 6; s++) {
     const cards = emp.locator('div.rounded-xl.border.bg-white.p-5.mb-4').filter({ has: emp.locator('input[type="radio"]') })
     await cards.first().waitFor({ timeout: 15000 })
+    await dismissCookies(emp)
     const n = await cards.count()
     expect(n > 0, `a(z) ${s}. lépésen nincs kitölthető kérdés`)
     for (let i = 0; i < n; i++) {
       const card = cards.nth(i)
-      await card.locator('input[type="radio"]').first().check({ force: true })
+      await card.locator('label:has(input[type="radio"])').first().click()
       await card.getByRole('button', { name: /^Mentés$/ }).click()
       // Sikeres mentés után 2 mp-ig „✓ Mentve” / „Sikeresen mentve” látszik
       await card.getByText(/Sikeresen mentve|✓ Mentve/).first().waitFor({ timeout: 15000 })

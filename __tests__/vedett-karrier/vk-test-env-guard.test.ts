@@ -38,6 +38,12 @@ describe('Karrier tesztkörnyezet – célvédelem', () => {
     ])
     assert.equal(refFromUrl(`https://${OK}.supabase.co`), OK)
   })
+  it('helyi (Docker) módban csak loopback cél engedélyezett', () => {
+    assert.equal(ok({ VK_TEST_TARGET: 'local' }, ['http://127.0.0.1:54321', 'postgresql://postgres:postgres@127.0.0.1:54322/postgres']), 'local')
+    assert.throws(() => ok({ VK_TEST_TARGET: 'local' }, ['https://swrhxhbjkrbjrhlcepjb.supabase.co']), GuardError)
+    assert.throws(() => ok({ VK_TEST_TARGET: 'local' }, ['postgresql://postgres:x@db.abcdefghijklmnopqrst.supabase.co:5432/postgres']), GuardError)
+    assert.throws(() => ok({ VK_TEST_TARGET: 'local' }, []), GuardError)
+  })
   it('a naplózott URL nem tartalmaz jelszót', () => {
     assert.doesNotMatch(maskUrl(`postgresql://postgres:TitkosJelszo123@db.${OK}.supabase.co:5432/postgres`), /TitkosJelszo123/)
   })

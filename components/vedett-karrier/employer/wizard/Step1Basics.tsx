@@ -17,7 +17,8 @@ interface Props {
   role: JobRoleRow
   workplaces: WorkplaceRow[]
   allFamilies: JobFamilyRow[]
-  onSaved?: () => void
+  /** Mentés után a frissített alapadatokkal hívódik (a varázsló helyi állapota ebből frissül). */
+  onSaved?: (basics: Partial<JobRoleRow>, andContinue: boolean) => void
 }
 
 const EMPLOYMENT_TYPES = [
@@ -32,7 +33,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
   const [workplaceId, setWorkplaceId] = useState<string>(role.workplace_id ?? '')
   const [familySlug, setFamilySlug] = useState<string>(role.job_family_slug ?? '')
   const [summary, setSummary] = useState(role.summary_hu ?? '')
-  const [tasks, setTasks] = useState<string[]>(role.main_tasks_json ?? [''])
+  const [tasks, setTasks] = useState<string[]>(role.main_tasks_json?.length ? role.main_tasks_json : [''])
   const [employmentType, setEmploymentType] = useState(role.employment_type ?? '')
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
@@ -48,19 +49,19 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
   function handleSave(andContinue = false) {
     setError(null)
     startTransition(async () => {
-      const result = await updateJobRoleBasics({
-        roleId: role.id,
+      const basics = {
         title_hu: title.trim(),
         workplace_id: workplaceId || null,
         job_family_slug: familySlug || null,
         summary_hu: summary.trim() || null,
         main_tasks_json: tasks.filter(t => t.trim()),
         employment_type: employmentType || null,
-        last_saved_step: 1,
-      })
+      }
+      const result = await updateJobRoleBasics({ roleId: role.id, ...basics, last_saved_step: 1 })
       if (!result.ok) { setError(result.error); return }
       setSaved(true)
-      if (andContinue) onSaved?.()
+      // Mindig jelezzük a varázslónak, hogy az ellenőrző lépés a mentett alapadatokat lássa.
+      onSaved?.(basics as Partial<JobRoleRow>, andContinue)
     })
   }
 

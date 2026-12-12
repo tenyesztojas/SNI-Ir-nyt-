@@ -36,6 +36,18 @@ export function refFromUrl(raw) {
 
 /** Fail-closed ellenőrzés. Visszaadja az engedélyezett ref-et, vagy GuardError-t dob. */
 export function assertKarrierTestTarget({ env = process.env, urls = [] } = {}) {
+  // Helyi, hivatalos Docker-alapú Supabase (supabase start): csak loopback cím engedélyezett.
+  if ((env.VK_TEST_TARGET ?? '').trim() === 'local') {
+    if (urls.length === 0) throw new GuardError('Nincs ellenőrizhető cél-URL.')
+    for (const raw of urls) {
+      let host = ''
+      try { host = new URL(raw).hostname } catch { /* érvénytelen */ }
+      if (!['127.0.0.1', 'localhost', '[::1]', '::1'].includes(host)) {
+        throw new GuardError(`Helyi módban csak loopback cél engedélyezett: ${maskUrl(raw)}`)
+      }
+    }
+    return 'local'
+  }
   const allowed = (env.VK_TEST_PROJECT_REF ?? '').trim().toLowerCase()
   if (!REF_RE.test(allowed)) {
     throw new GuardError('VK_TEST_PROJECT_REF nincs megadva vagy érvénytelen – a futás alapértelmezésben tiltott.')
