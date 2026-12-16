@@ -27,7 +27,7 @@ export const PLAIN = [
   ['20261215000000', 'vedett_karrier_legal_consent'],
 ]
 const sha = s => createHash('sha256').update(s).digest('hex')
-const read = p => readFileSync(join(ROOT, p), 'utf8')
+const read = p => readFileSync(join(ROOT, p), 'utf8').replace(/\r\n/g, '\n')   // Windows autocrlf-tűrő (a tartalom változatlan)
 
 /** A legfelső szintű tranzakcióvezérlő sorok (pontosan egy BEGIN; és egy COMMIT;) és a \set sorok eltávolítása. */
 export function unwrap(text, name) {

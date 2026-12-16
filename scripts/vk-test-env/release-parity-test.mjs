@@ -40,7 +40,8 @@ if (import.meta.url === `file://${process.argv[1]}`) await main(async () => {
     const pre = evaluate(await collectFacts(db), { env: 'local', phase: 'pre', parity: true, dbUrl })
     for (const c of pre.checks.filter(c => c.status === 'FAIL')) console.log(`  preflight FAIL ${c.id}: ${c.detail}`)
     ok(pre.result !== 'FAIL', 'paritásos preflight (PG 17.6, Vault 0.3.1, nem superuser, hotfix a naplóban, állapot: none)')
-    const tx = readFileSync(TX, 'utf8'), fx = readFileSync(FIXTURE, 'utf8')
+    const lf = p => readFileSync(p, 'utf8').replace(/\r\n/g, '\n')   // Windows autocrlf-tűrő
+    const tx = lf(TX), fx = lf(FIXTURE)
     try { await db.query(dryRunSql(tx, fx)); ok(true, 'tényleges release-fájl szintetikus F1-adatokkal: lefutott, beépített utóellenőrzés PASS (ROLLBACK)') }
     catch (e) { await db.query('ROLLBACK').catch(() => {}); ok(false, 'release-fájl próbafuttatás', `${e.code ?? ''} ${e.message}`) }
     ok(releaseState(await collectFacts(db)) === 'none', 'próbafuttatás után az adatbázis érintetlen (állapot: none)')

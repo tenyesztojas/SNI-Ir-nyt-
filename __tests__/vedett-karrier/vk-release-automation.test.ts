@@ -87,3 +87,12 @@ test('mentés: az eredeti szkriptek bájtazonosak; a Karrier-másolat csak az el
   for (const keep of ['verify-full', "'--network', 'host'", "'--network', 'none'", 'Read-Host -AsSecureString', 'SELFTEST_EVIDENCE.txt']) assert.ok(k.includes(keep), keep)
   assert.ok(v.includes('(vk-karrier-\\d{8}-\\d{6})') && v.includes('nem Karrier release előtti mentés') && v.includes("'önteszt-bizonyíték'"))
 })
+test('Windows paritásos futtató: csak saját projekt, nincs globális leállítás/törlés, WSL, build vagy hosztolt cél', () => {
+  const s = readFileSync('scripts/vk-test-env/run-parity-windows.ps1', 'utf8').replace(/^\uFEFF/, '')
+  for (const bad of [/docker\s+(rm|stop|kill|volume\s+rm|network\s+rm|system\s+prune|container\s+prune)/i, /\bpkill\b|Stop-Process|taskkill/i,
+                     /\bwsl(\.exe)?\b(?!\s*nélkül)/i, /next\s+(build|dev)\b(?![^\n]*nem indít)/i, /csyjctsgmmxubibwrapv|swrhxhbjkrbjrhlcepjb/, /\bpsql\b(?![^\n]*NÉLKÜL)/])
+    assert.ok(!bad.test(s.replace(/^<#[\s\S]*?#>/m, '')), String(bad))
+  assert.ok(s.includes("$ProjectId = 'vk-karrier-parity'") && s.includes('--workdir `"$Stack`"') && s.includes("$ParityPg = '17.6.1.127'"))
+  assert.ok(/stop --no-backup --workdir/.test(s) && s.includes('Port-Free') && s.includes('ALT-DOCKER-PARITY') && s.includes('Cél: helyi Docker (nem hosztolt'))
+  assert.ok(s.includes('release-parity-test.mjs') && s.includes('preflight-readonly.mjs --phase=pre --parity'))
+})
