@@ -1,0 +1,36 @@
+# Védett Karrier – izolált, eldobható CI-tesztfutás (GitHub Actions, nyilvános repó: 0 Ft).
+# A meglévő run-local-docker.sh-t futtatja egy friss Ubuntu-futtatón, hivatalos Docker-alapú Supabase-szel.
+# Csak szintetikus adat; nincs titok, nincs production- vagy Védett Család-kapcsolat, a v0.5 csomag TILOS
+# (a naplók nyilvánosak). A jelentés „Cél” sora változatlan: ez NEM hosztolt Supabase-teszt, a
+# release-check karrier-preflight kapuját nem teljesíti, csak kiegészítő, nem helyi bizonyíték.
+name: vk-karrier-ci-test
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: { group: vk-karrier-ci-test, cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      VK_REFERENCE_DIR: /nonexistent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npx --yes playwright install --with-deps chromium
+      - name: Tesztfutás (eldobható stack)
+        run: bash scripts/vk-test-env/run-local-docker.sh --fresh
+      - name: Futtató megjelölése
+        if: always()
+        run: |
+          [ -f .vk-test-env/report.md ] && printf '\nFuttató: GitHub Actions %s (run %s) – eldobható CI, nem hosztolt Supabase\n' "$RUNNER_OS" "$GITHUB_RUN_ID" >> .vk-test-env/report.md || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vk-karrier-ci-report
+          retention-days: 7
+          path: |
+            .vk-test-env/report.md
+            .vk-test-env/logs/
