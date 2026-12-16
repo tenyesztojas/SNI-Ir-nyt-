@@ -28,3 +28,4 @@ e2e-results/
 
 # Védett Karrier release – helyi jelentések
 .vk-release-preflight-*.json
+supabase/.temp/

@@ -110,3 +110,13 @@ test('migrációs napló: nem hivatkozik rá a FACTS_SQL (42P01 elemzéskor); hi
   const ad = readFileSync('scripts/vk-test-env/apply-db.mjs', 'utf8')
   assert.match(ad, /\(\\d\{14\}\)_/); assert.match(ad, /await logInsert\(s, sql\)\s*\n\s*await client\.query\('COMMIT'\)/)
 })
+test('Windows futtató: automatikus portkészlet, korlátozott újrapróba, CLI cwd = saját mappa', () => {
+  const s = readFileSync('scripts/vk-test-env/run-parity-windows.ps1', 'utf8').replace(/^\uFEFF/, '')
+  assert.match(s, /\$SB = "cd \/d `"\$Stack`" && npx --yes supabase@\$CliVersion"/)
+  assert.match(s, /\$MaxStartAttempts = [1-5]\b/)
+  for (const k of ['IPAddress]::Any', 'IPv6Any', 'ExclusiveAddressUse', 'excludedportrange', 'Docker-Ports', 'Is-PortConflict', '$DbPort/', ':$ApiPort('])
+    assert.ok(s.includes(k), k)
+  assert.ok(!/5532[12]/.test(s), 'nincs beégetett port')
+  assert.ok(!/docker (rm|stop|kill)\b|prune|Stop-Process|taskkill/.test(s.slice(s.indexOf("#>"))))
+  assert.match(readFileSync('.gitignore', 'utf8'), /^supabase\/\.temp\/$/m)
+})
