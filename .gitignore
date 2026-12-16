@@ -25,3 +25,6 @@ e2e-results/
 
 # Karrier tesztkörnyezet helyi hitelesítő adatai (soha ne commitold)
 .vk-test-env/
+
+# Védett Karrier release – helyi jelentések
+.vk-release-preflight-*.json

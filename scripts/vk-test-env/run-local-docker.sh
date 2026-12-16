@@ -4,6 +4,7 @@
 #   bash scripts/vk-test-env/run-local-docker.sh            # minden lépés, a végén leállítja a stacket
 #   bash scripts/vk-test-env/run-local-docker.sh --keep     # a helyi Supabase fut tovább
 #   bash scripts/vk-test-env/run-local-docker.sh --fresh    # a helyi Supabase-t nulláról építi újra
+#   bash scripts/vk-test-env/run-local-docker.sh --fresh --parity   # production-paritás: PG 17.6.1.127 image + release-próbafuttatás
 #
 # Lépések: célvédelem → manifest/hash → alap+VK+hotfix → tesztfiókok → önálló hotfix API-teszt (F1 nélkül)
 # → szintetikus legacy + F1 atomi + F2 lezárás → PostgREST/RLS → SQL-jogosultsági tesztek (eldobható
@@ -14,8 +15,9 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 ROOT=$PWD; STACK=.vk-test-env/supabase-local; LOGS=.vk-test-env/logs
-KEEP=0; FRESH=0
-for a in "$@"; do case $a in --keep) KEEP=1;; --fresh) FRESH=1;; esac; done
+KEEP=0; FRESH=0; PARITY=0
+PARITY_PG=17.6.1.127   # a production Postgres image-verziója (read-only preflight, 2026-12-16)
+for a in "$@"; do case $a in --keep) KEEP=1;; --fresh) FRESH=1;; --parity) PARITY=1;; esac; done
 mkdir -p "$STACK" "$LOGS"; rm -f "$LOGS"/*.log
 SB="npx --yes supabase@3"; SQLC=vk-sql-tests-pg
 declare -a NAMES=() STATUS=()
@@ -29,7 +31,7 @@ step() {  # step <név> <parancs...>  – a kimenet a naplóba, a konzolra csak 
 }
 need_pass() { [ "${STATUS[-1]}" = PASS ] || { echo "Megszakítva: a(z) '${NAMES[-1]}' lépés hibája után a függő lépések nem futnak."; report; exit 1; }; }
 report() {
-  { echo "# Védett Karrier – összesített tesztjelentés"; echo; echo "Futás: $(date -Iseconds)  ·  commit: $(git rev-parse --short HEAD)"; echo; echo "Cél: helyi Docker (nem hosztolt; élesítési bizonyítékként nem fogadható el)"; echo
+  { echo "# Védett Karrier – összesített tesztjelentés"; echo; echo "Futás: $(date -Iseconds)  ·  commit: $(git rev-parse --short HEAD)"; echo; echo "Cél: helyi Docker (nem hosztolt; élesítési bizonyítékként nem fogadható el)"; [ "$PARITY" = 1 ] && echo "Paritás: Supabase Postgres $PARITY_PG kérve (bizonyítékkategória: ALT-DOCKER-PARITY – nem hosztolt tesztkapu)"; echo
     echo "| Lépés | Eredmény | Részlet |"; echo "|---|---|---|"
     for i in "${!NAMES[@]}"; do
       local log="$LOGS/$(echo "${NAMES[$i]}" | tr ' /' '__').log"
@@ -56,6 +58,8 @@ start_stack() (   # alhéj: a cd nem hat a futtatóra
   cd "$STACK" || exit 1
   [ "$FRESH" = 1 ] && $SB stop --no-backup >/dev/null 2>&1
   [ -d supabase ] || $SB init --yes >/dev/null || exit 1
+  # paritás: a CLI a supabase/.temp/postgres-version alapján választ image-et; a tényleges verziót a preflight ellenőrzi
+  if [ "$PARITY" = 1 ]; then mkdir -p supabase/.temp && echo "$PARITY_PG" > supabase/.temp/postgres-version; else rm -f supabase/.temp/postgres-version; fi
   set -o pipefail   # a CLI kiírja a helyi kulcsokat: a naplóba csak maszkolva kerülnek
   $SB status >/dev/null 2>&1 || $SB start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta,mailpit 2>&1 \
     | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/\1***/g; s/(JWT_SECRET[^,]*:)"[^"]*"/\1"***"/' || exit 1
@@ -78,6 +82,9 @@ if psql "$VK_TEST_DB_URL" -qAtc "select to_regclass('public.vk_employers') is nu
 else
   NAMES+=("hotfix önállóan: Auth+PostgREST"); STATUS+=("SKIP (F1 már telepítve; --fresh)"); echo "hotfix önállóan: SKIP (az F1 már telepítve – teljes ellenőrzéshez: --fresh)"
 fi
+if [ "$PARITY" = 1 ]; then
+  step "release-paritás (PG 17.6, nem superuser, valódi release-fájl)" node scripts/vk-test-env/release-parity-test.mjs; need_pass
+fi
 export VK_TEST_LEGACY_USER_ID=$(node -p 'require("./.vk-test-env/credentials.local.json").E2E_LEGACY_ID')
 step "legacy fixture + F1 atomi + F2" node scripts/vk-test-env/apply-db.mjs --apply --with-fixture; need_pass
 step "B munkáltató" node scripts/vk-test-env/create-test-users.mjs --confirm-emails --register-b
@@ -98,7 +105,7 @@ sql_tests() {
   for r in supabase/tests/security/run_all_hotfix_tests.sh supabase/tests/security/run_env_note_privacy_test.sh \
            supabase/tests/security/run_legacy_lockdown_test.sh supabase/tests/vedett-karrier/run_vk_employers_test.sh \
            supabase/tests/vedett-karrier/run_vk_cutover_test.sh supabase/tests/vedett-karrier/run_vk_atomic_deploy_test.sh \
-           supabase/tests/vedett-karrier/run_vk_legal_consent_test.sh; do
+           supabase/tests/vedett-karrier/run_vk_legal_consent_test.sh supabase/tests/vedett-karrier/run_vk_single_tx_release_test.sh; do
     if out=$(bash "$r" 2>&1) && ! grep -qE "^FAIL|: FAIL|ERROR:" <<<"$out"; then echo "OK   $r ($(grep -c PASS <<<"$out") PASS)"; else echo "FAIL $r"; tail -5 <<<"$out"; rc=1; fi
   done
   echo "exit=$rc"; return $rc

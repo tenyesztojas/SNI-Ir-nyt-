@@ -26,6 +26,12 @@ if [ -n "$SMOKE" ]; then $CHECK --mode=smoke --url="$SMOKE" || abort "smoke"; ex
 
 echo "== Mód: $MODE · $( [ $EXECUTE = 1 ] && echo VÉGREHAJTÁS || echo DRY-RUN )"
 $CHECK --mode=preflight || abort "preflight"
+if [ "$MODE" = karrier ]; then   # automatizált read-only preflight (ALT-RO-PREFLIGHT jelentés); FAIL = STOP
+  RO_ENV=$( [ "$VK_RELEASE_ENV" = production ] && echo production || echo local )
+  VK_RELEASE_ENV=$RO_ENV node scripts/vk-release/preflight-readonly.mjs --phase=pre --out=".vk-release-preflight-pre.json" \
+    ${VK_VERCEL_ENV_NAMES:+--vercel-env-names="$VK_VERCEL_ENV_NAMES"}; rc=$?
+  [ $rc = 0 ] || { [ $rc = 3 ] && [ "${VK_RELEASE_MANUAL_CONFIRMED:-}" = yes ]; } || abort "read-only preflight (kód: $rc; kézi tételek: VK_RELEASE_MANUAL_CONFIRMED=yes csak igazolt kézi ellenőrzés után)"
+fi
 
 M=supabase/migrations
 if [ "$MODE" = hotfix ]; then
@@ -35,7 +41,9 @@ if [ "$MODE" = hotfix ]; then
 else
   PLAN=("$M/20261213000000_vedettmunka_legacy_access_lockdown.sql" "$M/20261214000000_vedett_karrier_reference_provenance.sql"
         "$M/20261215000000_vedett_karrier_legal_consent.sql")
-  echo "Terv: (1) F1 atomi  (2) F2+F4+F5 egy tranzakcióban  (3) HMAC-kulcs  (4) postflight  (5) kód deploy  (6) smoke"
+  PLAN=(supabase/deploy/vk_karrier_release_single_tx.sql)
+  echo "Terv: (1) F1+F2+F4+F5+napló+HMAC-kulcs+utóellenőrzés EGY tranzakcióban  (2) postflight  (3) kód deploy  (4) smoke"
+  echo "Állapotgép: none → DB_APPLIED (egy tranzakció) → POSTFLIGHT_OK → [kód deploy] → SMOKE_OK; partial = STOP, kapuk zárva"
 fi
 for f in "${PLAN[@]}"; do echo "  - $f ($(sha256sum "$f" | cut -c1-12))"; done
 [ $EXECUTE = 1 ] || { echo "DRY-RUN: semmi nem módosult."; exit 0; }
@@ -45,9 +53,18 @@ if [ "$MODE" = hotfix ]; then
   psql_tx "${PLAN[@]}" supabase/deploy/vk_record_versions_hotfix.sql || abort "hotfix-migráció (visszagörgetve)"
 else
   node scripts/vk/build-f1-atomic-deploy.mjs --check || abort "F1 atomi fájl nem naprakész"
-  PGCONNECT_TIMEOUT=15 psql "$VK_RELEASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f supabase/deploy/vedett_karrier_f1_atomic.sql || abort "F1 (visszagörgetve)"
-  psql_tx "${PLAN[@]}" supabase/deploy/vk_record_versions_karrier.sql || abort "F2–F5 (visszagörgetve)"
-  PGCONNECT_TIMEOUT=15 psql "$VK_RELEASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f supabase/deploy/vk_hmac_key_provision.sql || abort "HMAC-kulcs"
+  node scripts/vk-release/build-karrier-single-tx.mjs --check || abort "egy tranzakciós release-fájl nem naprakész"
+  ST=$(VK_RELEASE_ENV=$RO_ENV node scripts/vk-release/release-state.mjs) || abort "állapot lekérdezése"
+  case "$ST" in
+    none) PGCONNECT_TIMEOUT=15 psql "$VK_RELEASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f supabase/deploy/vk_karrier_release_single_tx.sql \
+            || abort "release-tranzakció hibája – TELJESEN visszagörgetve (állapot: none); javítás után újraindítható" ;;
+    complete) echo "Állapot: complete – a DB-lépés már megtörtént, kimarad (újraindítás)" ;;
+    *) abort "RÉSZLEGES állapot ($ST) – kézi vizsgálat; funkciókapu nem nyitható, a kód nem deployolható" ;;
+  esac
 fi
 $CHECK --mode=postflight || abort "postflight – forgalmat NEM szabad engedni; visszaállítás a runbook szerint"
+if [ "$MODE" = karrier ]; then
+  VK_RELEASE_ENV=$RO_ENV node scripts/vk-release/preflight-readonly.mjs --phase=post --out=".vk-release-preflight-post.json"; rc=$?
+  [ $rc = 0 ] || [ $rc = 3 ] || abort "read-only postflight – a kód NEM deployolható, a kapuk zárva maradnak"
+fi
 echo "Kész. Következő: $( [ "$MODE" = hotfix ] && echo 'smoke' || echo 'Karrier-kód deploy, majd smoke' ) (release.sh --mode $MODE --smoke <url>)."

@@ -1,0 +1,89 @@
+// Védett Karrier – release-automatizálás célzott tesztjei (adatbázis nélkül): preflight-kiértékelés, célazonosítás,
+// egy tranzakciós generátor, paritásos próbafuttatás átalakítása, Karrier-mentés másolatai.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { evaluate, releaseState, KARRIER_VERSIONS, HOTFIX_VERSIONS, PROD_REF } from '../../scripts/vk-release/preflight-lib.mjs'
+import { resolveTarget } from '../../scripts/vk-release/preflight-readonly.mjs'
+import { build, unwrap, plainBody } from '../../scripts/vk-release/build-karrier-single-tx.mjs'
+import { dryRunSql } from '../../scripts/vk-test-env/release-parity-test.mjs'
+
+const log = (vs: string[]) => vs.map(v => ({ v, named: true }))
+const base = () => ({
+  pg: '17.6', ext: { pgcrypto: '1.3', supabase_vault: '0.3.1' }, role: { name: 'postgres', super: false, createrole: true },
+  pub_create: true, vault_create: true, vault_dec_select: true, gen_random_bytes: 1, hmac_keys: 0,
+  objs: { employers: true, vk_job_roles: true, vk_employers: false, vk_settings: false }, log: log(HOTFIX_VERSIONS),
+  hotfix: { trigger: true, note_private: true, owner_rpc: true }, conn: { used: 16, max: 60 },
+  f1: { employers: 2, invalid_status: 0, legacy_job_roles: 1, nonapproved_owned: 0 }, explain_cost: 14.91,
+} as any)
+const prodUrl = `postgresql://postgres@db.${PROD_REF}.supabase.co:5432/postgres`
+const pre = (f: any, o: any = {}) => evaluate(f, { env: 'production', phase: 'pre', dbUrl: prodUrl, vercelEnvNames: [], ...o })
+const st = (r: any, id: string) => r.checks.find((c: any) => c.id === id)?.status
+
+test('production preflight: a mért production-tények PASS-t adnak (kézi tételek: Auth)', () => {
+  const r = pre(base()); assert.equal(st(r, 'auth.config'), 'MANUAL'); assert.equal(r.result, 'PASS_WITH_MANUAL'); assert.equal(r.state, 'none')
+})
+test('negatív: superuser, verzióeltérés, Vault-jog, tranzakciós pooler, nyitó Vercel-változó → FAIL', () => {
+  const cases: [string, (f: any) => void, any?][] = [
+    ['role.non_superuser', f => { f.role.super = true }], ['version.postgres', f => { f.pg = '17.4' }],
+    ['version.vault', f => { f.ext.supabase_vault = '0.2.8' }], ['vault.create_secret', f => { f.vault_create = false }],
+    ['hotfix.objects', f => { f.hotfix.trigger = false }], ['log.hotfix', f => { f.log = log(HOTFIX_VERSIONS.slice(1)) }],
+    ['f1.legacy_status_values', f => { f.f1.invalid_status = 1 }], ['rls.explain_anon', f => { f.explain_cost = 50000 }],
+    ['conn.headroom', f => { f.conn.used = 55 }],
+    ['conn.session_mode', () => {}, { dbUrl: `postgresql://postgres.${PROD_REF}@aws-0-eu-west-3.pooler.supabase.com:6543/postgres` }],
+    ['vercel.env_gates', () => {}, { vercelEnvNames: ['VK_PERSONAL_FEATURES_OPEN'] }],
+  ]
+  for (const [id, mut, o] of cases) { const f = base(); mut(f); const r = pre(f, o); assert.equal(st(r, id), 'FAIL', id); assert.equal(r.result, 'FAIL', id) }
+})
+test('Vercel-változónevek nélkül a kapu MANUAL, nem PASS', () => assert.equal(st(pre(base(), { vercelEnvNames: null }), 'vercel.env_gates'), 'MANUAL'))
+test('állapotgép: none / complete / partial; partial = STOP', () => {
+  const f = base(); assert.equal(releaseState(f), 'none')
+  Object.assign(f, { log: log([...HOTFIX_VERSIONS, ...KARRIER_VERSIONS]), hmac_keys: 1, flags_open: 0 }); f.objs.vk_employers = f.objs.vk_settings = true
+  assert.equal(releaseState(f), 'complete'); assert.equal(st(pre(f), 'release.state'), 'INFO')
+  assert.equal(evaluate(f, { env: 'production', phase: 'post', vercelEnvNames: [] }).checks.filter((c: any) => c.status === 'FAIL').length, 0)
+  const p = base(); p.log = log([...HOTFIX_VERSIONS, KARRIER_VERSIONS[3]]); assert.equal(releaseState(p), 'partial'); assert.equal(pre(p).result, 'FAIL')
+  const k = base(); k.hmac_keys = 1; assert.equal(releaseState(k), 'partial')
+})
+test('postflight: nyitott kapu, hiányzó kulcs, név nélküli napló → FAIL', () => {
+  const ok = () => { const f = base(); Object.assign(f, { log: log([...HOTFIX_VERSIONS, ...KARRIER_VERSIONS]), hmac_keys: 1, flags_open: 0 }); f.objs.vk_employers = f.objs.vk_settings = true; return f }
+  const post = (f: any) => evaluate(f, { env: 'production', phase: 'post', vercelEnvNames: [] })
+  let f = ok(); f.flags_open = 1; assert.equal(st(post(f), 'gates.closed'), 'FAIL')
+  f = ok(); f.log = f.log.map((r: any) => ({ ...r, named: r.v !== KARRIER_VERSIONS[4] })); assert.equal(st(post(f), 'log.karrier_named'), 'FAIL')
+  f = ok(); f.hmac_keys = 0; assert.equal(post(f).result, 'FAIL')
+})
+test('célazonosítás: production csak a SNI projekt; local csak loopback; idegen/tiltólistás cél → hiba', () => {
+  assert.equal(resolveTarget({ VK_RELEASE_ENV: 'production', VK_RELEASE_PROJECT_REF: PROD_REF, VK_RELEASE_DB_URL: prodUrl }).env, 'production')
+  assert.throws(() => resolveTarget({ VK_RELEASE_ENV: 'production', VK_RELEASE_PROJECT_REF: 'csyjctsgmmxubibwrapv', VK_RELEASE_DB_URL: 'postgresql://postgres@db.csyjctsgmmxubibwrapv.supabase.co:5432/postgres' }))
+  assert.throws(() => resolveTarget({ VK_RELEASE_ENV: 'production', VK_RELEASE_PROJECT_REF: PROD_REF, VK_RELEASE_DB_URL: 'postgresql://postgres@db.aaaaaaaaaaaaaaaaaaaa.supabase.co:5432/postgres' }))
+  assert.throws(() => resolveTarget({ VK_RELEASE_ENV: 'local', VK_RELEASE_PROJECT_REF: 'local', VK_RELEASE_DB_URL: prodUrl }))
+  assert.throws(() => resolveTarget({ VK_RELEASE_ENV: 'production', VK_RELEASE_PROJECT_REF: PROD_REF, VK_RELEASE_DB_URL: prodUrl }, true))
+  assert.equal(resolveTarget({ VK_RELEASE_ENV: 'local', VK_RELEASE_PROJECT_REF: 'local', VK_RELEASE_DB_URL: 'postgresql://postgres@127.0.0.1:54322/postgres' }).env, 'local')
+})
+test('egy tranzakciós release-fájl: naprakész, egy BEGIN/COMMIT, minden forrás, napló névvel, utóellenőrzés a COMMIT előtt', () => {
+  const s = build(); assert.equal(s, readFileSync('supabase/deploy/vk_karrier_release_single_tx.sql', 'utf8'))
+  const l = s.split('\n'); assert.equal(l.filter(x => x === 'BEGIN;').length, 1); assert.equal(l.filter(x => x === 'COMMIT;').length, 1)
+  for (const v of ['20261213000000', '20261214000000', '20261215000000', 'vk_hmac_key_provision', 'vedett_karrier_f1_atomic']) assert.ok(s.includes(v), v)
+  assert.ok(s.indexOf('beépített utóellenőrzés') < s.lastIndexOf('COMMIT;')); assert.ok(!/20261211000000_vedettmunka_employers_status_guard\.sql\n/.test(s))
+})
+test('generátor negatív: több tranzakcióvezérlő vagy tranzakción kívüli utasítás → hiba', () => {
+  assert.throws(() => unwrap('BEGIN;\nselect 1;\nCOMMIT;\nCOMMIT;', 'x')); assert.throws(() => unwrap('BEGIN;\nCREATE INDEX CONCURRENTLY i ON t(a);\nCOMMIT;', 'x'))
+  assert.throws(() => plainBody('select 1;\nCOMMIT;', 'x')); assert.throws(() => plainBody("ALTER TYPE t ADD VALUE 'a';", 'x'))
+})
+test('paritásos próbafuttatás: a valódi fájl, ROLLBACK a COMMIT helyett, szintetikus adat a BEGIN után', () => {
+  const tx = readFileSync('supabase/deploy/vk_karrier_release_single_tx.sql', 'utf8')
+  const d = dryRunSql(tx, "insert into x values (:'legacy_user_id');").split('\n')
+  assert.equal(d.filter(x => x === 'COMMIT;').length, 0); assert.equal(d.at(-2), 'ROLLBACK;'); assert.ok(!d.some(x => x.startsWith('\\')))
+  assert.ok(d.join('\n').includes("e2e00000-0000-4000-8000-00000000f1a0'")); assert.equal(d.indexOf('BEGIN;') + 1, d.findIndex(x => x.startsWith('INSERT INTO auth.users')))
+  assert.throws(() => dryRunSql('select 1;', ''))
+})
+test('mentés: az eredeti szkriptek bájtazonosak; a Karrier-másolat csak az előtagban és a release-sorban tér el', () => {
+  const h = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex').toUpperCase()
+  assert.equal(h('scripts/vk-backup/backup-core.sh'), '8B5EA48E29E4A646EE8948DDACE6143647A5466BCDAD5549D897A97A5FC8CCD5')
+  assert.equal(h('scripts/vk-backup/backup-and-restore-test.ps1'), '5CFCB7D973E9C39D74085EADCE1E5CA4EE92F49B49147E177F7FC936BEC203BB')
+  assert.equal(h('scripts/vk-backup/verify-backup-evidence.ps1'), 'C3C8BA5547B7133F17880DDE0CCB2832FA74F0A02F72AF2ECB31A9351EAF6780')
+  const k = readFileSync('scripts/vk-backup/backup-and-restore-test-karrier.ps1', 'utf8'), v = readFileSync('scripts/vk-backup/verify-backup-evidence-karrier.ps1', 'utf8')
+  assert.ok(k.includes('$F = "vk-karrier-$Stamp"') && !k.includes('$F = "vk-hotfix-$Stamp"')); assert.ok(k.includes("-v', \"${Core}:/core.sh:ro\""))
+  for (const keep of ['verify-full', "'--network', 'host'", "'--network', 'none'", 'Read-Host -AsSecureString', 'SELFTEST_EVIDENCE.txt']) assert.ok(k.includes(keep), keep)
+  assert.ok(v.includes('(vk-karrier-\\d{8}-\\d{6})') && v.includes('nem Karrier release előtti mentés') && v.includes("'önteszt-bizonyíték'"))
+})
