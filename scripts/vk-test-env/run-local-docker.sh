@@ -105,7 +105,8 @@ sql_tests() {
   for r in supabase/tests/security/run_all_hotfix_tests.sh supabase/tests/security/run_env_note_privacy_test.sh \
            supabase/tests/security/run_legacy_lockdown_test.sh supabase/tests/vedett-karrier/run_vk_employers_test.sh \
            supabase/tests/vedett-karrier/run_vk_cutover_test.sh supabase/tests/vedett-karrier/run_vk_atomic_deploy_test.sh \
-           supabase/tests/vedett-karrier/run_vk_legal_consent_test.sh supabase/tests/vedett-karrier/run_vk_single_tx_release_test.sh; do
+           supabase/tests/vedett-karrier/run_vk_legal_consent_test.sh supabase/tests/vedett-karrier/run_vk_single_tx_release_test.sh \
+           supabase/tests/vedett-karrier/run_vk_test_env_migration_log_test.sh; do
     if out=$(bash "$r" 2>&1) && ! grep -qE "^FAIL|: FAIL|ERROR:" <<<"$out"; then echo "OK   $r ($(grep -c PASS <<<"$out") PASS)"; else echo "FAIL $r"; tail -5 <<<"$out"; rc=1; fi
   done
   echo "exit=$rc"; return $rc

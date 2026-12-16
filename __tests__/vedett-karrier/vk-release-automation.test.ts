@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { evaluate, releaseState, KARRIER_VERSIONS, HOTFIX_VERSIONS, PROD_REF } from '../../scripts/vk-release/preflight-lib.mjs'
+import { evaluate, releaseState, KARRIER_VERSIONS, HOTFIX_VERSIONS, PROD_REF, FACTS_SQL, LOG_SQL } from '../../scripts/vk-release/preflight-lib.mjs'
 import { resolveTarget } from '../../scripts/vk-release/preflight-readonly.mjs'
 import { build, unwrap, plainBody } from '../../scripts/vk-release/build-karrier-single-tx.mjs'
 import { dryRunSql } from '../../scripts/vk-test-env/release-parity-test.mjs'
@@ -100,4 +100,13 @@ test('Windows paritásos futtató: csak saját projekt, nincs globális leállí
   assert.ok(s.includes('config.jsonc') && s.includes('docker inspect --format') && s.includes('supabase\\.temp\\postgres-version') && s.includes('SUPABASE_TELEMETRY_DISABLED'))
   assert.ok(s.includes('Port-Free') && s.includes('ALT-DOCKER-PARITY') && s.includes('Cél: helyi Docker (nem hosztolt'))
   assert.ok(s.includes('release-parity-test.mjs') && s.includes('preflight-readonly.mjs --phase=pre --parity'))
+})
+test('migrációs napló: nem hivatkozik rá a FACTS_SQL (42P01 elemzéskor); hiányzó napló → log.table/log.hotfix FAIL', () => {
+  assert.ok(!/supabase_migrations\.schema_migrations\b(?!')/.test(FACTS_SQL.replace(/to_regclass\('[^']+'\)/g, '')))
+  assert.ok(!/from vault\.secrets/.test(FACTS_SQL))
+  assert.match(LOG_SQL, /from supabase_migrations\.schema_migrations/)
+  const r = pre({ ...base(), log: null })
+  assert.equal(st(r, 'log.table'), 'FAIL'); assert.equal(st(r, 'log.hotfix'), 'FAIL'); assert.equal(r.result, 'FAIL')
+  const ad = readFileSync('scripts/vk-test-env/apply-db.mjs', 'utf8')
+  assert.match(ad, /\(\\d\{14\}\)_/); assert.match(ad, /await logInsert\(s, sql\)\s*\n\s*await client\.query\('COMMIT'\)/)
 })

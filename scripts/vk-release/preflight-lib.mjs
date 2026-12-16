@@ -13,6 +13,8 @@ export const FORBIDDEN_PROD_ENV = ['VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL
 export const EXPLAIN_COST_LIMIT = 10000
 
 const lit = a => a.map(v => `'${v}'`).join(',')
+export const LOG_SQL = `select coalesce(json_agg(json_build_object('v', version, 'named', coalesce(name, '') <> '') order by version), '[]') as log
+  from supabase_migrations.schema_migrations where version in (${lit([...HOTFIX_VERSIONS, ...KARRIER_VERSIONS])})`
 export const FACTS_SQL = `select json_build_object(
  'pg', current_setting('server_version'),
  'ext', (select coalesce(json_object_agg(extname, extversion), '{}') from pg_extension where extname in ('pgcrypto','supabase_vault')),
@@ -22,12 +24,10 @@ export const FACTS_SQL = `select json_build_object(
                   where n.nspname = 'vault' and p.proname = 'create_secret'), false),
  'vault_dec_select', to_regclass('vault.decrypted_secrets') is not null and has_table_privilege(current_user, 'vault.decrypted_secrets', 'SELECT'),
  'gen_random_bytes', (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'extensions' and p.proname = 'gen_random_bytes')::int,
- 'hmac_keys', case when to_regclass('vault.secrets') is null then 0 else (select count(*) from vault.secrets where name ~ '^vk_legal_hmac_v[0-9]+$') end::int,
+ 'has_vault_secrets', to_regclass('vault.secrets') is not null,
  'objs', json_build_object('employers', to_regclass('public.employers') is not null, 'vk_job_roles', to_regclass('public.vk_job_roles') is not null,
           'vk_employers', to_regclass('public.vk_employers') is not null, 'vk_settings', to_regclass('public.vk_settings') is not null),
- 'log', case when to_regclass('supabase_migrations.schema_migrations') is null then null else
-          (select coalesce(json_agg(json_build_object('v', version, 'named', coalesce(name, '') <> '') order by version), '[]')
-             from supabase_migrations.schema_migrations where version in (${lit([...HOTFIX_VERSIONS, ...KARRIER_VERSIONS])})) end,
+ 'has_log', to_regclass('supabase_migrations.schema_migrations') is not null,
  'hotfix', json_build_object(
     'trigger', (select count(*) from pg_trigger where tgname = 'trg_vm_employers_status_guard')::int = 1,
     'note_private', to_regclass('public.job_role_env_values') is not null
@@ -41,6 +41,11 @@ export async function collectFacts(client, { inTransaction = false } = {}) {
   if (!inTransaction) await client.query('BEGIN TRANSACTION READ ONLY')
   try {
     const f = (await client.query(FACTS_SQL)).rows[0].facts
+    // A migrációs napló külön lekérdezés: hiányzó táblánál a hivatkozás már elemzéskor 42P01-et adna (CASE nem véd).
+    // Hiányzó napló → f.log = null → log.table és log.hotfix FAIL (nincs enyhítés).
+    f.hmac_keys = f.has_vault_secrets   // ugyanaz az elemzési idejű ok: külön lekérdezés; csak darabszám, titok nem
+      ? (await client.query(`select count(*)::int n from vault.secrets where name ~ '^vk_legal_hmac_v[0-9]+$'`)).rows[0].n : 0
+    f.log = f.has_log ? (await client.query(LOG_SQL)).rows[0].log : null
     if (f.objs.employers) {
       const ph = LEGACY_EMPLOYER_STATUSES.map((_, i) => `$${i + 1}`).join(',')
       f.f1 = (await client.query(`select (select count(*) from public.employers)::int employers,
@@ -93,6 +98,7 @@ export function evaluate(f, opts) {
   add('schema.base', f.objs.employers && f.objs.vk_job_roles ? 'PASS' : 'FAIL', 'employers, vk_job_roles')
   add('hotfix.objects', f.hotfix.trigger && f.hotfix.note_private && f.hotfix.owner_rpc ? 'PASS' : 'FAIL', JSON.stringify(f.hotfix))
   const logged = new Map((f.log ?? []).map(r => [r.v, r.named]))
+  add('log.table', f.log ? 'PASS' : 'FAIL', 'supabase_migrations.schema_migrations megléte')
   add('log.hotfix', f.log && HOTFIX_VERSIONS.every(v => logged.has(v)) ? 'PASS' : 'FAIL', 'a hotfix NEM fut újra; a naplóban kell lennie')
   const state = releaseState(f)
   if (opts.phase === 'pre') {

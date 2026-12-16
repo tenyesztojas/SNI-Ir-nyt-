@@ -74,12 +74,25 @@ await main(async () => {
     await client.query(`create schema if not exists vk_test_env;
       create table if not exists vk_test_env.applied(step_id text primary key, path text not null, sha256 text not null, applied_at timestamptz not null default now());
       revoke all on schema vk_test_env from public, anon, authenticated;`)
+    // Supabase migrációs napló – a hosztolt/éles projekttel azonos szerkezet (a CLI saját DDL-je).
+    // Csak 14 jegyű verziójú supabase/migrations fájl kerül bele, és csak SIKERES alkalmazás után,
+    // ugyanabban a tranzakcióban, mint maga a migráció. Fiktív bejegyzés nincs.
+    await client.query(`create schema if not exists supabase_migrations;
+      create table if not exists supabase_migrations.schema_migrations(version text not null primary key, statements text[], name text);`)
     const { rows: done } = await client.query('select step_id, sha256 from vk_test_env.applied')
     const doneBy = new Map(done.map(r => [r.step_id, r.sha256]))
+    const logInsert = async (s, sql) => {
+      const m = /^supabase\/migrations\/(\d{14})_([a-z0-9_]+)\.sql$/.exec(s.path)
+      if (!m) return
+      await client.query(`insert into supabase_migrations.schema_migrations(version, statements, name) values ($1, $2, $3)
+        on conflict (version) do nothing`, [m[1], [sql], m[2]])
+    }
 
     for (const s of steps) {
       if (doneBy.has(s.id)) {
         if (doneBy.get(s.id) !== s.sha256) throw new GuardError(`${s.id}: korábban más tartalommal alkalmazva – kézi vizsgálat szükséges.`)
+        // Pótlás: csak a vk_test_env.applied szerint igazoltan, azonos hash-sel alkalmazott lépés
+        await logInsert(s, readFileSync(join(root, s.path), 'utf8'))
         console.log(`  KIHAGYVA ${s.id} (már alkalmazva)`)
         continue
       }
@@ -96,8 +109,10 @@ await main(async () => {
         } else {
           await client.query('BEGIN'); await client.query(sql)
         }
-        if (selfTransactional) await client.query('insert into vk_test_env.applied(step_id, path, sha256) values ($1,$2,$3)', [s.id, s.path, s.sha256])
-        else { await client.query('insert into vk_test_env.applied(step_id, path, sha256) values ($1,$2,$3)', [s.id, s.path, s.sha256]); await client.query('COMMIT') }
+        if (selfTransactional) await client.query('BEGIN')   // a saját COMMIT után: nyilvántartás külön tranzakcióban
+        await client.query('insert into vk_test_env.applied(step_id, path, sha256) values ($1,$2,$3)', [s.id, s.path, s.sha256])
+        await logInsert(s, sql)
+        await client.query('COMMIT')
         console.log(`  OK      ${s.id}`)
       } catch (e) {
         await client.query('ROLLBACK').catch(() => {})
