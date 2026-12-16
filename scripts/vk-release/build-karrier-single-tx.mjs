@@ -15,7 +15,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const OUT = 'supabase/deploy/vk_karrier_release_single_tx.sql'
@@ -82,7 +82,7 @@ COMMIT;
 `
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const s = build()
   if (process.argv.includes('--check')) {
     let cur = ''; try { cur = read(OUT) } catch {}

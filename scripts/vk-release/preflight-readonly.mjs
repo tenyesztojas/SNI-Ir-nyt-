@@ -10,6 +10,7 @@
  * Bizonyítékkategória: „ALT-RO-PREFLIGHT” (production) / „ALT-DOCKER-PARITY” (local --parity) – egyik sem hosztolt tesztkapu.
  * Kilépési kód: 0 = PASS, 3 = PASS_WITH_MANUAL (kézi tételek nyitva), 1 = FAIL, 2 = hibás paraméter / tiltott cél.
  */
+import { pathToFileURL } from 'node:url'   // Windows-biztos főmodul-ellenőrzés
 import { writeFileSync, readFileSync } from 'node:fs'
 import { refFromUrl, maskUrl, DENYLIST } from '../vk-test-env/_guard.mjs'
 import { PROD_REF, collectFacts, evaluate } from './preflight-lib.mjs'
@@ -58,4 +59,4 @@ async function cli() {
   console.log(`EREDMÉNY: ${r.result} · állapot: ${r.state} · cél: ${t.env}/${t.ref} · ${report.evidence_class} (hosztolt kapu: NOT_SATISFIED)`)
   process.exit(r.result === 'PASS' ? 0 : r.result === 'PASS_WITH_MANUAL' ? 3 : 1)
 }
-if (import.meta.url === `file://${process.argv[1]}`) cli().catch(e => { console.error(`HIBA: ${e.code ?? ''} ${e.message.replace(/postgres(ql)?:\/\/\S+/g, '***')}`); process.exit(1) })
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) cli().catch(e => { console.error(`HIBA: ${e.code ?? ''} ${e.message.replace(/postgres(ql)?:\/\/\S+/g, '***')}`); process.exit(1) })

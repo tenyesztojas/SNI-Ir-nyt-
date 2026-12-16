@@ -14,6 +14,7 @@
  * Cél: csak a helyi Docker-Supabase vagy az engedélyezett Karrier tesztprojekt (_guard.mjs). Production tiltott.
  * Környezet: VK_TEST_DB_URL (+ VK_TEST_TARGET=local vagy VK_TEST_PROJECT_REF/VK_TEST_SUPABASE_URL).
  */
+import { pathToFileURL } from 'node:url'   // Windows-biztos főmodul-ellenőrzés
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { assertKarrierTestTarget, need, main, GuardError } from './_guard.mjs'
@@ -168,7 +169,7 @@ export async function runSkillDescriptionImport({ file, apply, client }) {
   return { ok: true, dryRun: false, counts: { skill_descriptions: data.length } }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   await main(async () => {
     const file = process.argv.slice(2).find(a => !a.startsWith('--'))
     if (!file) throw new GuardError('Használat: import-reference-data.mjs [--skill-descriptions] <fájl.json> [--apply]')

@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const OUT = join(ROOT, 'supabase/test-env/karrier/MANIFEST.json')
@@ -87,7 +87,7 @@ export function loadManifest() {
   return { manifest: m, root: ROOT }
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('manifest.mjs')) {
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href || process.argv[1]?.endsWith('manifest.mjs')) {
   if (process.argv.includes('--check')) check()
   else { writeFileSync(OUT, JSON.stringify(build(), null, 2) + '\n'); console.log(`Kész: ${OUT}`) }
 }
