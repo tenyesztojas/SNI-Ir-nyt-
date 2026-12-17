@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process'
 import { decide, backupEvidence, preflightEvidence, evidenceValidity, secretScan } from '../../scripts/vk-release/readiness.mjs'
 import { checkAltEvidence } from '../../scripts/vk-release/alt-evidence.mjs'
 import { evaluateDeps } from '../../scripts/vk-release/dep-gate.mjs'
-import { classifyTestRun } from '../../scripts/vk-release/readiness.mjs'
+import { classifyTestRun, e2eEvidence } from '../../scripts/vk-release/readiness.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'vkrd-')), now = Date.parse('2026-12-17T12:00:00Z'), HEAD = 'a'.repeat(40)
 const REQ = ['deps.audit_production', 'tests.karrier_unit', 'build.production', 'prod.backup_restore', 'prod.ro_preflight', 'repo.secret_scan']
@@ -135,4 +135,16 @@ test('release-check: a függőségi kapu minden szakaszra (A/B/C) fut, nem csak 
 test('readiness: a production-függőségi ellenőrzés az A szakaszt is blokkolja', () => {
   const s = readFileSync('scripts/vk-release/readiness.mjs', 'utf8')
   assert.match(s, /add\('deps\.audit_production', d\.status, [^\n]*\['A', 'B', 'C'\]/)
+})
+
+test('böngészős E2E bizonyíték: azonos commit, friss, minden lépés PASS; SKIP/FAIL/más commit nem PASS', () => {
+  const rep = (o: { commit?: string, at?: string, rows?: string[], sum?: string } = {}) => w(`e2e${Math.random()}.md`, ['\uFEFF# E2E', '', `Futás: ${o.at ?? '2026-12-17T10:00:00'}Z  ·  commit: ${o.commit ?? HEAD}`, '', '| Lépés | Eredmény |', '|---|---|',
+    ...(o.rows ?? ['| a | PASS |', '| b | PASS |']), '', `Összesítés: ${o.sum ?? 'PASS'}`].join('\n'))
+  assert.equal(e2eEvidence(rep(), HEAD, now).status, 'PASS')
+  assert.equal(e2eEvidence(undefined, HEAD, now).status, 'NOT_RUN')
+  assert.equal(e2eEvidence(rep({ commit: 'c'.repeat(40) }), HEAD, now).status, 'NOT_RUN')
+  assert.equal(e2eEvidence(rep({ at: '2026-12-10T10:00:00' }), HEAD, now).status, 'NOT_RUN')
+  assert.equal(e2eEvidence(rep({ rows: ['| a | PASS |', '| b | SKIP (korábbi hiba) |'], sum: 'FAIL' }), HEAD, now).status, 'FAIL')
+  assert.equal(e2eEvidence(rep({ rows: [] }), HEAD, now).status, 'FAIL')
+  assert.equal(e2eEvidence(rep({ sum: 'FAIL' }), HEAD, now).status, 'FAIL')
 })

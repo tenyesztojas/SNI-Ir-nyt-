@@ -101,6 +101,19 @@ function runKarrierTests() {
   return classifyTestRun({ files: list.length, status: r.status, signal: r.signal, error: r.error, stdout: r.stdout ?? '', timedOut: r.error?.code === 'ETIMEDOUT' })
 }
 
+/** Böngészős E2E bizonyíték (run-e2e-windows.ps1 jelentése): azonos commit, 72 órán belül, minden lépés PASS. */
+export function e2eEvidence(path, head, now = Date.now()) {
+  if (!path || !existsSync(path)) return { status: 'NOT_RUN', detail: 'nincs e2e-report.md' }
+  const t = readFileSync(path, 'utf8').replace(/^\uFEFF/, '')
+  const commit = (t.match(/commit: ([0-9a-f]{40})/) ?? [])[1], at = Date.parse((t.match(/Futás: (\S+)/) ?? [])[1] ?? '')
+  const rows = [...t.matchAll(/^\| (.+?) \| (.+?) \|$/gm)].slice(2).map(m => [m[1], m[2]])
+  if (commit !== head) return { status: 'NOT_RUN', detail: `más commitra készült (${String(commit).slice(0, 7)})` }
+  if (!(now - at < 72 * 3600e3)) return { status: 'NOT_RUN', detail: '72 óránál régebbi' }
+  const bad = rows.filter(r => r[1] !== 'PASS')
+  if (!rows.length || bad.length || !/^Összesítés: PASS$/m.test(t)) return { status: 'FAIL', detail: `${rows.length} lépés, nem PASS: ${bad.map(r => r[0]).join('; ') || 'összesítés'}` }
+  return { status: 'PASS', detail: `${rows.length}/${rows.length} lépés PASS (LOCAL-DOCKER-E2E, nem hosztolt)` }
+}
+
 export function decide(checks) {
   const out = {}
   for (const st of ['A', 'B', 'C']) {
@@ -152,6 +165,9 @@ async function main() {
     const t = runKarrierTests()
     add('tests.karrier_unit', t.status, `node --test --test-reporter=tap (${t.files} fájl)`, 'HEAD', ['A', 'B', 'C'], t.next, t.detail)
   }
+  const e2e = e2eEvidence(arg('e2e-report') ?? '.vk-test-env/e2e-report.md', head, now.getTime())
+  add('tests.browser_e2e', e2e.status, 'run-e2e-windows.ps1 (helyi Docker, asztali + mobil)', 'azonos commit, 72 óra', ['A', 'B', 'C'],
+    'futtasd: powershell -File scripts\\vk-release\\readiness.ps1 -E2E (vagy scripts\\vk-test-env\\run-e2e-windows.ps1)', e2e.detail)
   if (!flag('build')) add('build.production', 'NOT_RUN', 'tsc --noEmit + next build', 'HEAD', ['A', 'B', 'C'], 'futtasd: readiness.mjs --build (vagy a PowerShell belépési pont)')
   else {
     const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', UPSTASH_REDIS_REST_URL: 'https://build-check.invalid', UPSTASH_REDIS_REST_TOKEN: 'build-check-dummy',
@@ -168,7 +184,7 @@ async function main() {
     add(`approval.${k}`, appr.has(k) ? 'PASS' : 'BLOCKED', 'tulajdonosi/külső jóváhagyás (VK_RELEASE_APPROVALS)', 'írásos jóváhagyás', ['B', 'C'], `${name}: írásos jóváhagyás szükséges`)
   const refDir = process.env.VK_REFERENCE_DIR ?? '.vk-test-env/reference'
   const refOk = ['vk-reference-data-v1.json', 'vk-skills-description-hu.json'].every(f => existsSync(join(refDir, f)))
-  add('reference.package', refOk ? 'PASS' : 'BLOCKED', `${refDir} (gitignore-olt)`, 'a v0.5 csomag', ['B', 'C'], 'másold be: vk-reference-data-v1.json, vk-skills-description-hu.json')
+  add('reference.package', refOk ? 'PASS' : 'BLOCKED', `${refDir} (gitignore-olt)`, 'a v0.5 csomag', ['B', 'C'], 'futtasd: scripts\\vk-test-env\\import-reference-zip.ps1 -Zip <az eredeti v0.5 referencia-ZIP> (kell: vk-reference-data-v1.json, vk-skills-description-hu.json)')
   add('pilot.evaluation', 'BLOCKED', 'pilot értékelése', 'B szakasz után', ['C'], 'pilot lefuttatása és értékelése')
   const raPath = '.vk-release/alt-risk-acceptance.json'
   let ra = null; try { ra = readJson(raPath) } catch { /* nincs */ }

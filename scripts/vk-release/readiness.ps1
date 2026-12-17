@@ -1,6 +1,6 @@
 ﻿<#
 Védett Karrier – helyi release readiness (Windows PowerShell 5.1+, WSL nélkül). CSAK OLVAS; production jelszót nem kér.
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\vk-release\readiness.ps1 [-BackupEvidence <BACKUP_EVIDENCE.txt>] [-PreflightJson <json>] [-NoBuild]
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\vk-release\readiness.ps1 [-BackupEvidence <BACKUP_EVIDENCE.txt>] [-PreflightJson <json>] [-NoBuild] [-E2E]
 Lépések:
   1. gyors előjelentés (tesztek/audit nélkül) → mely helyi bizonyítékok elavultak;
   2. CSAK az elavultak újrafuttatása: run-parity-windows.ps1 és/vagy backup-and-restore-test-karrier.ps1 -SelfTest;
@@ -9,7 +9,7 @@ Lépések:
 Kilépési kód: 0 = jelentés kész, nincs FAIL; 1 = FAIL vagy futtatási hiba.
 #>
 [CmdletBinding()]
-param([string]$BackupEvidence, [string]$PreflightJson, [switch]$NoBuild)
+param([string]$BackupEvidence, [string]$PreflightJson, [switch]$NoBuild, [switch]$E2E)
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 # UTF-8 konzol: különben a PS 5.1 a node kimenetét OEM-kódlappal (852) dekódolja → hibás ékezetek.
@@ -43,6 +43,10 @@ try {
     Write-Host '== mentési önteszt (a bizonyíték elavult)' -ForegroundColor Cyan
     if ((Run-Native 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'scripts\vk-backup\backup-and-restore-test-karrier.ps1'), '-SelfTest')) -ne 0) { $fail = $true; Write-Host 'FAIL: mentési önteszt' -ForegroundColor Red }
   } else { Write-Host 'KIHAGYVA: mentési önteszt – a 8f3a4ed bizonyíték érvényes (hatókör változatlan)' }
+  if ($E2E) {
+    Write-Host '== böngészős E2E (helyi Docker, asztali + mobil)' -ForegroundColor Cyan
+    if ((Run-Native 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'scripts\vk-test-env\run-e2e-windows.ps1'))) -ne 0) { $fail = $true; Write-Host 'FAIL: böngészős E2E' -ForegroundColor Red }
+  }
   Remove-Item Env:VK_BACKUP_VERIFIED_ID -ErrorAction SilentlyContinue
   if ($BackupEvidence) {
     $v = Run-Native 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'scripts\vk-backup\verify-backup-evidence-karrier.ps1'), '-Evidence', $BackupEvidence)
