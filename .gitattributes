@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Konténerben futó shell-szkriptek: mindig LF (Windows autocrlf mellett is)
+*.sh text eol=lf

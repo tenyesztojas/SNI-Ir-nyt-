@@ -127,3 +127,11 @@ test('Karrier-mentés: oszlopjog-invariáns (employer_note) + negatív próba; b
   const gi = readFileSync('.gitignore', 'utf8')
   for (const x of ['scripts/vk-backup/backup-out/', 'scripts/vk-backup/selftest-out/', '*.enc']) assert.ok(gi.split('\n').includes(x), x)
 })
+test('Karrier-mentés Windows: LF-normalizált, hash-rögzített mag; *.sh eol=lf; az eredeti mag bájtazonos', () => {
+  const k = readFileSync('scripts/vk-backup/backup-and-restore-test-karrier.ps1', 'utf8')
+  assert.ok(k.includes("$CoreSha = '8b5ea48e29e4a646ee8948ddace6143647a5466bcdad5549d897a97a5fc8ccd5'") && k.includes('-replace "`r`n", "`n"') && k.includes('if ($h0 -ne $CoreSha)'))
+  assert.ok(k.indexOf('if ($h0 -ne $CoreSha)') < k.indexOf("Invoke-Core 'dump'"))
+  assert.equal(createHash('sha256').update(readFileSync('scripts/vk-backup/backup-core.sh')).digest('hex'), '8b5ea48e29e4a646ee8948ddace6143647a5466bcdad5549d897a97a5fc8ccd5')
+  assert.match(readFileSync('.gitattributes', 'utf8'), /^\*\.sh text eol=lf$/m)
+  assert.ok(!/docker (rm|volume rm|network rm)[^\n]*vkbk/.test(k))
+})

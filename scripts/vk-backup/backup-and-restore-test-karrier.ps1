@@ -25,7 +25,8 @@ param(
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 $Ref = 'swrhxhbjkrbjrhlcepjb'
-$Core = Join-Path $PSScriptRoot 'backup-core.sh'
+$CoreSrc = Join-Path $PSScriptRoot 'backup-core.sh'
+$CoreSha = '8b5ea48e29e4a646ee8948ddace6143647a5466bcdad5549d897a97a5fc8ccd5'   # az eredeti backup-core.sh (LF) – LOCAL_FIXES_SHA256
 $Tag = 'vkbk' + [guid]::NewGuid().ToString('N').Substring(0, 8)
 $Vol = "$Tag-work"; $Net = "$Tag-net"; $Src = "$Tag-src"; $Rst = "$Tag-rst"
 # Az öntesztnek külön előtagja, mappája és bizonyítékfájlja van: release-bizonyítékként nem használható.
@@ -34,6 +35,8 @@ if ($SelfTest) { $F = "vk-selftest-$Stamp"; $EvName = 'SELFTEST_EVIDENCE.txt'; i
 elseif ($LegacyBackupId) { if ($LegacyBackupId -notmatch '^vk-karrier-\d{8}-\d{6}$') { throw 'STOP: érvénytelen -LegacyBackupId' }; $F = $LegacyBackupId; $EvName = 'BACKUP_EVIDENCE.txt'; if (-not $OutDir) { $OutDir = Join-Path $PSScriptRoot 'backup-out' } }
 else { $F = "vk-karrier-$Stamp"; $EvName = 'BACKUP_EVIDENCE.txt'; if (-not $OutDir) { $OutDir = Join-Path $PSScriptRoot 'backup-out' } }
 $bstr = [IntPtr]::Zero
+$Core = Join-Path ([IO.Path]::GetTempPath()) "$Tag-core.sh"   # futásonkénti LF-másolat (Windows autocrlf: CRLF → bash 'pipefail\r' hiba)
+$OutputEncoding = New-Object System.Text.UTF8Encoding $false   # PS 5.1: natív stdin alapból ASCII
 
 function Stop-Run([string]$m) { throw "STOP: $m" }
 function Invoke-Docker {
@@ -65,7 +68,20 @@ function Invoke-Core([string]$step, [string[]]$dockerArgs, [string]$image) {
 }
 
 try {
-  if (-not (Test-Path $Core)) { Stop-Run 'backup-core.sh hiányzik a szkript mappájából' }
+  if (-not (Test-Path $CoreSrc)) { Stop-Run 'backup-core.sh hiányzik a szkript mappájából' }
+  # LF-normalizálás + integritás: csak a bájtazonos eredeti mag futhat (CRLF/BOM eltávolítva, utána SHA256 = rögzített)
+  $cb = [IO.File]::ReadAllBytes($CoreSrc)
+  $ct = (New-Object System.Text.UTF8Encoding $false).GetString($cb).TrimStart([char]0xFEFF) -replace "`r`n", "`n"
+  $cb = (New-Object System.Text.UTF8Encoding $false).GetBytes($ct)
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  try { $h0 = -join ($sha.ComputeHash($cb) | ForEach-Object { $_.ToString('x2') }) } finally { $sha.Dispose() }
+  if ($h0 -ne $CoreSha) { Stop-Run "backup-core.sh tartalma eltér az eredetitől (SHA256 $h0)" }
+  [IO.File]::WriteAllBytes($Core, $cb)
+  # korábbi, megszakított futás saját maradványai: csak jelzés (párhuzamos futást nem szakítunk meg), idegen erőforrás nem érintett
+  $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # PS 5.1: natív stderr + Stop = hamis kivétel
+  try { $old = @(& docker ps -a --format '{{.Names}}' 2>$null) + @(& docker volume ls --format '{{.Name}}' 2>$null) + @(& docker network ls --format '{{.Name}}' 2>$null) |
+    Where-Object { $_ -match '^vkbk[0-9a-f]{8}-(src|rst|work|net)$' } } finally { $ErrorActionPreference = $prev }
+  if ($old) { Write-Host "figyelem: korábbi futás maradványa ($($old -join ', ')) – kézzel törölhető, ha nem fut más mentés" -ForegroundColor Yellow }
   New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
   $OutDir = (Resolve-Path $OutDir).Path
   if ($SelfTest -and (Test-Path (Join-Path $OutDir 'BACKUP_EVIDENCE.txt'))) { Stop-Run 'az önteszt nem futhat production bizonyítékot tartalmazó mappába' }
@@ -205,4 +221,5 @@ alter role supabase_admin set search_path = public, extensions;
   & docker rm -f $Rst $Src *> $null
   & docker volume rm -f $Vol *> $null
   & docker network rm $Net *> $null
+  Remove-Item -Force -ErrorAction SilentlyContinue $Core
 }
