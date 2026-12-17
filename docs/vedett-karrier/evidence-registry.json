@@ -1,0 +1,30 @@
+{
+  "schema": "vk-evidence-registry/1",
+  "note": "Felhasználó által igazolt bizonyítékok. Nyilvános: csak commit, eredmény, ellenőrző összeg; titok és személyes adat nincs. A bizonyíték csak addig érvényes, amíg a 'scope' fájljai nem változnak a commit óta.",
+  "evidence": [
+    {
+      "id": "win-parity", "class": "ALT-DOCKER-PARITY", "hosted": false,
+      "commit": "ba6bd01d0b88fb2a2f61e112ddfa334e0087e657", "date": "2026-12-17", "result": "PASS 10/10, 0 FAIL, 0 SKIP",
+      "attested_by": "tulajdonos – natív Windows (PS 5.1, Supabase CLI 3.6.0, PG 17.6.1.127)",
+      "scope": ["supabase/migrations", "supabase/deploy", "supabase/test-env", "scripts/vk-release/preflight-lib.mjs", "scripts/vk-release/preflight-readonly.mjs",
+                "scripts/vk-release/release-state.mjs", "scripts/vk-release/build-karrier-single-tx.mjs", "scripts/vk-test-env/run-parity-windows.ps1",
+                "scripts/vk-test-env/release-parity-test.mjs", "scripts/vk-test-env/apply-db.mjs", "scripts/vk-test-env/create-test-users.mjs",
+                "scripts/vk-test-env/_guard.mjs", "scripts/vk-test-env/manifest.mjs"]
+    },
+    {
+      "id": "backup-selftest", "class": "SELFTEST", "hosted": false, "production_evidence": false,
+      "commit": "8f3a4ed188d734876a4469e2e65a367be4cf706f", "date": "2026-12-17T12:20:14Z", "result": "PASS 12/12",
+      "backup_id": "vk-selftest-20261217-131929", "manifest_sha256": "b6a2b48c8aef790fba49a5848defcc78724d46257acfccfb1663e103af5cc342",
+      "attested_by": "tulajdonos – natív Windows (PS 5.1)",
+      "scope": ["scripts/vk-backup"]
+    },
+    {
+      "id": "hotfix-production", "class": "PRODUCTION", "hosted": true,
+      "commit": "65ab770e340fe57aa4c45a26e270d4ec423a952f", "date": "2026-12-16", "result": "PASS – 3 migráció egy tranzakcióban, utóellenőrzés PASS",
+      "attested_by": "élesítési jegyzőkönyv (Vercel dpl_2oArkCQvhz9fXoE8sY5dEJGr8LUB READY)",
+      "scope": ["supabase/migrations/20261211000000_vedettmunka_employers_status_guard.sql",
+                "supabase/migrations/20261211000050_vedett_karrier_env_note_column_privacy.sql",
+                "supabase/migrations/20261211000060_vedett_karrier_legacy_owner_write_requires_approval.sql"]
+    }
+  ]
+}

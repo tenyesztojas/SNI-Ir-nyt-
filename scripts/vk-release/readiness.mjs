@@ -1,0 +1,163 @@
+#!/usr/bin/env node
+/**
+ * Védett Karrier – egységes release readiness jelentés (CSAK OLVAS; adatbázishoz nem csatlakozik, semmit nem ír élesbe).
+ *
+ *   node scripts/vk-release/readiness.mjs [--out=.vk-release/readiness.json] [--preflight-json=<prod pre JSON>]
+ *        [--backup-evidence=<BACKUP_EVIDENCE.txt>] [--build] [--skip-audit] [--skip-tests]
+ *
+ * Állapotok: PASS | FAIL | BLOCKED (külső döntés/feltétel hiányzik) | NOT_RUN (nem futott vagy elavult) | NOT_APPLICABLE.
+ * Szakaszok: A = zárt funkciókapus technikai telepítés, B = korlátozott pilot, C = nyilvános indulás.
+ * A régi bizonyíték csak akkor érvényes, ha a hatókörébe tartozó fájlok a bizonyíték commitja óta nem változtak
+ * (docs/vedett-karrier/evidence-registry.json). Szintetikus mentés soha nem production-bizonyíték.
+ * A hosztolt tesztkapu itt mindig NOT_SATISFIED; az A szakasz alternatív útja csak tulajdonosi kockázatelfogadással GO.
+ * Kilépési kód: 0 = jelentés kész, nincs FAIL; 1 = van FAIL; 2 = hibás paraméter.
+ */
+import { execSync, spawnSync } from 'node:child_process'
+import { existsSync, readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const DAY = 24 * 3600e3
+const sh = (c) => execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+
+/** Bizonyíték érvényessége: a hatókör fájljai nem változtak a commit óta (és a commit őse a HEAD-nek). */
+export function evidenceValidity(ev, git = sh) {
+  try { git(`git merge-base --is-ancestor ${ev.commit} HEAD`) } catch { return { valid: false, why: `a ${ev.commit.slice(0, 7)} nem őse a HEAD-nek` } }
+  const changed = git(`git diff --name-only ${ev.commit} HEAD -- ${ev.scope.map(s => `"${s}"`).join(' ')}`)
+  return changed ? { valid: false, why: `változott a commit óta: ${changed.split('\n').slice(0, 3).join(', ')}` } : { valid: true, why: 'a hatókör változatlan' }
+}
+
+/** Nyilvános repó: titokminták és tiltott fájlok a követett fájlokban (a találat értéke nem jelenik meg). */
+export function secretScan(git = sh) {
+  const hits = []
+  const pats = ['eyJhbGciOiJ[A-Za-z0-9_-]{20,}', 'sb_secret_[A-Za-z0-9]{10,}', '-----BEGIN [A-Z ]*PRIVATE KEY-----',
+    'postgres(ql)?://[^:@/ ]+:[^@ ]{8,}@[a-z0-9.-]+\\.(supabase\\.(co|com)|pooler)', 'sk_live_[A-Za-z0-9]{10,}', 'AKIA[0-9A-Z]{16}']
+  for (const p of pats) {
+    let out = ''; try { out = git(`git grep -lE -e "${p}" HEAD -- . ":(exclude)__tests__" ":(exclude)*.test.ts"`) } catch { /* nincs találat */ }
+    if (out) hits.push(`${p.slice(0, 14)}… → ${out.split('\n').length} fájl`)
+  }
+  const files = git('git ls-files')
+  const bad = files.split('\n').filter(f => /(^|\/)(backup-out|selftest-out)\/|\.enc(\.hmac)?$|(^|\/)\.env(\.|$)(?!example)|credentials\.local\.json$|BACKUP_EVIDENCE\.txt$/.test(f))
+  if (bad.length) hits.push(`tiltott fájl követve: ${bad.slice(0, 3).join(', ')}`)
+  return hits
+}
+
+/** Production mentési bizonyíték (a hash-ellenőrzést a verify-backup-evidence-karrier.ps1 végzi; itt mód, frissesség, azonosító). */
+export function backupEvidence(path, verifiedId, now = Date.now()) {
+  if (!path) return { status: 'NOT_RUN', detail: 'nincs megadva (--backup-evidence)' }
+  if (!existsSync(path)) return { status: 'NOT_RUN', detail: 'a fájl nem létezik' }
+  const t = readFileSync(path, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)
+  if (t.some(l => /SELFTEST|szintetikus/.test(l))) return { status: 'FAIL', detail: 'szintetikus (önteszt) bizonyíték – production release-hez tilos' }
+  if (t[0] !== 'Mód: PRODUCTION swrhxhbjkrbjrhlcepjb') return { status: 'FAIL', detail: 'nem production mód / nem a várt projekt' }
+  const id = (t.find(l => /^Mentésazonosító: vk-karrier-\d{8}-\d{6}$/.test(l)) ?? '').split(': ')[1]
+  if (!id) return { status: 'FAIL', detail: 'hiányzó vk-karrier- azonosító' }
+  const ts = Date.parse(((t.find(l => l.startsWith('Időpont (UTC): ')) ?? '').slice(15)))
+  if (!(now - ts < DAY)) return { status: 'NOT_RUN', detail: `${id}: 24 óránál régebbi vagy hiányzó időpont – friss mentés kell` }
+  if (!t.some(l => l.startsWith('Oszlopjog-ellenőrzés: OK '))) return { status: 'FAIL', detail: 'hiányzó oszlopjog-ellenőrzés' }
+  if (verifiedId !== id) return { status: 'NOT_RUN', detail: `${id}: a verify-backup-evidence-karrier.ps1 PASS nincs rögzítve erre az azonosítóra` }
+  return { status: 'PASS', detail: `${id} (verify PASS, ${new Date(ts).toISOString()})`, id }
+}
+
+/** Friss production read-only preflight JSON (--phase=pre): a HEAD commit után, 24 órán belül, állapot none. */
+export function preflightEvidence(path, headTime, now = Date.now()) {
+  if (!path) return { status: 'NOT_RUN', detail: 'nincs megadva (--preflight-json)' }
+  if (!existsSync(path)) return { status: 'NOT_RUN', detail: 'a fájl nem létezik' }
+  let r; try { r = JSON.parse(readFileSync(path, 'utf8')) } catch { return { status: 'FAIL', detail: 'nem olvasható JSON' } }
+  if (r.schema !== 'vk-preflight/1' || r.target?.env !== 'production' || r.phase !== 'pre') return { status: 'FAIL', detail: 'nem production --phase=pre jelentés' }
+  const g = Date.parse(r.generated_at)
+  if (!(now - g < DAY) || !(g >= headTime)) return { status: 'NOT_RUN', detail: 'elavult: a HEAD commit előtt vagy 24 óránál régebben készült' }
+  if (r.result === 'FAIL') return { status: 'FAIL', detail: (r.checks ?? []).filter(c => c.status === 'FAIL').map(c => c.id).join(', ') }
+  if (r.state !== 'none') return { status: 'FAIL', detail: `release-állapot: ${r.state}` }
+  if (r.result === 'PASS_WITH_MANUAL') return { status: 'BLOCKED', detail: `kézi tételek: ${(r.checks ?? []).filter(c => c.status === 'MANUAL').map(c => c.id).join(', ')}` }
+  return { status: r.result === 'PASS' ? 'PASS' : 'FAIL', detail: `${r.result} · ${r.generated_at}` }
+}
+
+/** Szakaszdöntés: GO, ha minden, az adott szakaszt blokkoló ellenőrzés PASS. */
+export function decide(checks) {
+  const out = {}
+  for (const st of ['A', 'B', 'C']) {
+    const blockers = checks.filter(c => c.blocks.includes(st) && c.status !== 'PASS').map(c => `${c.id}:${c.status}`)
+    out[st] = { decision: blockers.length ? 'NO-GO' : 'GO', blockers }
+  }
+  return out
+}
+
+async function main() {
+  const arg = k => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3)
+  const flag = k => process.argv.includes(`--${k}`)
+  const now = new Date(), head = sh('git rev-parse HEAD'), headTime = Date.parse(sh('git log -1 --format=%cI HEAD'))
+  const checks = []
+  const add = (id, status, source, validity, blocks, next, detail = '') =>
+    checks.push({ id, status, detail, source, commit: head, checked_at: now.toISOString(), validity, blocks, next_action: status === 'PASS' ? '' : next })
+
+  const dirty = sh('git status --porcelain --untracked-files=normal')
+  add('repo.clean', dirty ? 'FAIL' : 'PASS', 'git status', 'a jelentés pillanatában', ['A', 'B', 'C'], 'commitold vagy állítsd vissza a módosításokat', dirty ? dirty.split('\n').slice(0, 3).join('; ') : '')
+  const hits = secretScan()
+  add('repo.secret_scan', hits.length ? 'FAIL' : 'PASS', 'git grep (követett fájlok, HEAD)', 'HEAD', ['A', 'B', 'C'], 'távolítsd el és forgasd a titkot; a történetet külön vizsgáld', hits.join('; '))
+
+  const reg = JSON.parse(readFileSync('docs/vedett-karrier/evidence-registry.json', 'utf8'))
+  for (const ev of reg.evidence.filter(e => e.id !== 'hotfix-production')) {
+    const v = evidenceValidity(ev)
+    add(`evidence.${ev.id}`, v.valid ? 'PASS' : 'NOT_RUN', `${ev.class} · ${ev.commit.slice(0, 7)} · ${ev.attested_by}`, `érvényes, amíg ${ev.scope.length} hatóköri útvonal változatlan`, ['A'],
+      ev.id === 'win-parity' ? 'futtasd: scripts\\vk-test-env\\run-parity-windows.ps1' : 'futtasd: scripts\\vk-backup\\backup-and-restore-test-karrier.ps1 -SelfTest', `${ev.result} · ${v.why}`)
+  }
+  add('hosted_test', 'BLOCKED', 'release-check.mjs (VK_RELEASE_HOSTED_TEST_REPORT)', 'hosztolt Supabase tesztprojekt kellene', ['B', 'C'],
+    'tulajdonosi döntés: 0 Ft mellett nincs hosztolt projekt; B/C előtt megoldandó', 'hosted_gate: NOT_SATISFIED')
+
+  const bk = backupEvidence(arg('backup-evidence'), process.env.VK_BACKUP_VERIFIED_ID)
+  add('prod.backup_restore', bk.status, 'backup-and-restore-test-karrier.ps1 + verify-backup-evidence-karrier.ps1', '24 óra; production mód', ['A', 'B', 'C'],
+    'a tulajdonos gépén: backup-and-restore-test-karrier.ps1 -CaCert … (production jelszót csak ott kér), majd verify', bk.detail)
+  const pf = preflightEvidence(arg('preflight-json'), headTime)
+  add('prod.ro_preflight', pf.status, 'preflight-readonly.mjs --phase=pre (production, READ ONLY)', 'a HEAD commit után, 24 órán belül', ['A', 'B', 'C'],
+    'futtasd read-only: node scripts/vk-release/preflight-readonly.mjs --phase=pre --out=.vk-release/preflight-pre.json', pf.detail)
+
+  if (flag('skip-audit')) add('deps.audit_production', 'NOT_RUN', 'npm audit --omit=dev', 'a lockfile változásáig', ['B', 'C'], 'futtasd kihagyás nélkül')
+  else {
+    const r = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['audit', '--omit=dev', '--json'], { encoding: 'utf8', shell: process.platform === 'win32' })
+    let m = null; try { m = JSON.parse(r.stdout).metadata.vulnerabilities } catch { /* hálózat */ }
+    const st = !m ? 'NOT_RUN' : m.critical + m.high === 0 ? 'PASS' : 'FAIL'
+    add('deps.audit_production', st, 'npm audit --omit=dev', 'a lockfile és az advisory-adatbázis változásáig', ['B', 'C'],
+      'Next 15.5.x migráció (chore/security-upgrade-next-15), maplibre/adm-zip/zod javítás – lásd DEPENDENCY_AUDIT_BACKLOG.md',
+      m ? `critical ${m.critical}, high ${m.high}, moderate ${m.moderate}, low ${m.low} (A-t nem blokkolja: nem rosszabb a jelenlegi élesnél; tulajdonosi kockázatelfogadás része)` : 'az audit nem futott (hálózat?)')
+  }
+  if (flag('skip-tests')) add('tests.karrier_unit', 'NOT_RUN', 'node --test __tests__/vedett-karrier', 'HEAD', ['A', 'B', 'C'], 'futtasd kihagyás nélkül')
+  else {
+    const r = spawnSync(process.execPath, ['--test', '--experimental-strip-types', '__tests__/vedett-karrier/'], { encoding: 'utf8' })
+    const pass = (r.stdout.match(/^# pass (\d+)/m) ?? [])[1], fail = (r.stdout.match(/^# fail (\d+)/m) ?? [])[1]
+    add('tests.karrier_unit', r.status === 0 && fail === '0' ? 'PASS' : 'FAIL', 'node --test __tests__/vedett-karrier', 'HEAD', ['A', 'B', 'C'], 'javítsd a hibás teszteket', `pass ${pass ?? '?'} / fail ${fail ?? '?'}`)
+  }
+  if (!flag('build')) add('build.production', 'NOT_RUN', 'tsc --noEmit + next build', 'HEAD', ['A', 'B', 'C'], 'futtasd: readiness.mjs --build (vagy a PowerShell belépési pont)')
+  else {
+    const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', UPSTASH_REDIS_REST_URL: 'https://build-check.invalid', UPSTASH_REDIS_REST_TOKEN: 'build-check-dummy',
+      NEXT_PUBLIC_SUPABASE_URL: 'https://build-check.invalid', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'build-check-dummy', SUPABASE_SERVICE_ROLE_KEY: 'build-check-dummy' }
+    const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx', o = { encoding: 'utf8', env, shell: process.platform === 'win32' }
+    const t = spawnSync(npx, ['tsc', '--noEmit', '-p', '.'], o)
+    const b = t.status === 0 ? spawnSync(npx, ['next', 'build'], o) : { status: -1 }
+    try { execSync('git checkout -q -- tsconfig.tsbuildinfo next-env.d.ts', { stdio: 'ignore' }) } catch { /* nincs változás */ }
+    add('build.production', t.status === 0 && b.status === 0 ? 'PASS' : 'FAIL', 'tsc --noEmit + next build (nem titkos .invalid build-változók)', 'HEAD', ['A', 'B', 'C'],
+      'javítsd a fordítási hibát', `tsc ${t.status === 0 ? 'OK' : 'HIBA'} · build ${b.status === 0 ? 'OK' : b.status === -1 ? 'kihagyva' : 'HIBA'}`)
+  }
+  const appr = new Set((process.env.VK_RELEASE_APPROVALS ?? '').split(',').filter(Boolean))
+  for (const [k, name] of [['legal', 'jogi dokumentumok'], ['dpia', 'DPIA'], ['reference', 'szakmai referenciaadat-validáció'], ['placement', 'munkaközvetítési jogi minősítés']])
+    add(`approval.${k}`, appr.has(k) ? 'PASS' : 'BLOCKED', 'tulajdonosi/külső jóváhagyás (VK_RELEASE_APPROVALS)', 'írásos jóváhagyás', ['B', 'C'], `${name}: írásos jóváhagyás szükséges`)
+  const refDir = process.env.VK_REFERENCE_DIR ?? '.vk-test-env/reference'
+  const refOk = ['vk-reference-data-v1.json', 'vk-skills-description-hu.json'].every(f => existsSync(join(refDir, f)))
+  add('reference.package', refOk ? 'PASS' : 'BLOCKED', `${refDir} (gitignore-olt)`, 'a v0.5 csomag', ['B', 'C'], 'másold be: vk-reference-data-v1.json, vk-skills-description-hu.json')
+  add('pilot.evaluation', 'BLOCKED', 'pilot értékelése', 'B szakasz után', ['C'], 'pilot lefuttatása és értékelése')
+  const raPath = '.vk-release/alt-risk-acceptance.json'
+  let ra = null; try { ra = JSON.parse(readFileSync(raPath, 'utf8')) } catch { /* nincs */ }
+  const raOk = !!ra && !!ra.accepted_by && ra.scope === 'A-technical' && ra.commit === head
+  add('owner.risk_acceptance', raOk ? 'PASS' : 'BLOCKED', `${raPath} (helyi, gitignore-olt)`, 'erre a commitra', ['A'],
+    'tulajdonosi döntés: {"accepted_by","accepted_at","scope":"A-technical","commit":"<HEAD>"} – lásd döntési csomag', raOk ? `${ra.accepted_by} · ${ra.accepted_at ?? ''}` : '')
+
+  const report = { schema: 'vk-readiness/1', generated_at: now.toISOString(), commit: head, hosted_gate: 'NOT_SATISFIED',
+    feature_gates: 'zárva marad (a readiness nem nyit kaput)', checks, stages: decide(checks), risk_acceptance: raOk ? ra : null }
+  const out = arg('out') ?? '.vk-release/readiness.json'
+  mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, JSON.stringify(report, null, 2))
+  for (const c of checks) console.log(`${c.status.padEnd(14)} ${c.id.padEnd(26)} ${c.detail}`.trimEnd())
+  for (const [s, d] of Object.entries(report.stages)) console.log(`SZAKASZ ${s}: ${d.decision}${d.blockers.length ? ' – ' + d.blockers.join(', ') : ''}`)
+  console.log(`Jelentés: ${out} · commit ${head.slice(0, 7)} · hosted_gate: NOT_SATISFIED`)
+  process.exit(checks.some(c => c.status === 'FAIL') ? 1 : 0)
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main()
