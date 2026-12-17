@@ -35,3 +35,6 @@ scripts/vk-backup/selftest-out/
 *.enc
 *.enc.hmac
 .vk-release/
+# Release-csomagok: teljes forráskódot tartalmaznak, soha nem kerülhetnek a nyilvános repóba
+*.bundle
+*.bundle.sha256
