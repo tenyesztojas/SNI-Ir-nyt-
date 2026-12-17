@@ -34,3 +34,4 @@ scripts/vk-backup/backup-out/
 scripts/vk-backup/selftest-out/
 *.enc
 *.enc.hmac
+.vk-release/

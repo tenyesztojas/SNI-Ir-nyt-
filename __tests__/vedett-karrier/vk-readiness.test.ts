@@ -64,3 +64,8 @@ test('release-check: az alapértelmezett cél változatlanul a szigorú (B-pilot
   const r = spawnSync(process.execPath, ['scripts/vk-release/release-check.mjs', '--mode=preflight', '--stage=karrier'], { encoding: 'utf8', env: { ...process.env, VK_RELEASE_ENV: 'local', VK_RELEASE_PROJECT_REF: 'local', VK_RELEASE_STAGE_TARGET: 'X' } })
   assert.equal(r.status, 2)
 })
+test('titokkeresés: .example sablon nem találat, valódi .env igen', () => {
+  const scan = (f: string) => secretScan((c: string) => c.startsWith('git ls-files') ? f : '')
+  assert.equal(scan('.env.local.example').length, 0)
+  assert.equal(scan('.env.local').length, 1); assert.equal(scan('.env').length, 1)
+})

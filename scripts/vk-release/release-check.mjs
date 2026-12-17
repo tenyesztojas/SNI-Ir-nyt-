@@ -11,9 +11,17 @@
  *   VK_RELEASE_DB_URL       adatbázis-kapcsolat (TITOK; a kimenetben csak maszkolva) – preflight/postflight
  *   Preflight production/staging esetén: VK_RELEASE_BACKUP_ID és VK_RELEASE_RESTORE_TESTED=yes (mentés és visszaállíthatóság)
  *   Karrier preflight: VK_RELEASE_HOSTED_TEST_REPORT = hosztolt (nem helyi, nem production) tesztfutás report.md-je
+ *   VK_RELEASE_STAGE_TARGET  B-pilot (ALAPÉRTELMEZÉS: hosztolt jelentés + jogi/DPIA/referencia/munkaközvetítési jóváhagyás)
+ *                            | C-public (ugyanez) | A-technical (zárt funkciókapus technikai telepítés, lásd lent)
+ *   A-technical: a hosztolt jelentés helyett VK_RELEASE_ALT_EVIDENCE = a readiness.mjs JSON-jelentése, amely
+ *     ugyanerre a commitra, 24 órán belül készült, A=GO, és tartalmazza a tulajdonos kifejezett kockázatelfogadását.
+ *     Jóváhagyás nem feltétel, mert funkciókapu nem nyílik (a postflight ellenőrzi, hogy zárva maradtak).
+ *     A hosztolt kapu ettől NEM teljesül (hosted_gate: NOT_SATISFIED).
  * Kilépési kód: 0 = minden feltétel teljesül; 1 = STOP (megszakítás); 2 = hibás paraméter / tiltott cél.
  */
 import { existsSync, readFileSync } from 'node:fs'
+import { execSync } from 'node:child_process'
+import { checkAltEvidence } from './alt-evidence.mjs'
 import { refFromUrl, maskUrl, DENYLIST } from '../vk-test-env/_guard.mjs'
 
 const arg = k => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3)
@@ -21,6 +29,9 @@ const die = (m) => { console.error(`HIBÁS PARAMÉTER: ${m}`); process.exit(2) }
 const mode = arg('mode'), stage = arg('stage'), env = process.env
 if (!['preflight', 'postflight', 'smoke'].includes(mode)) die('--mode=preflight|postflight|smoke kötelező')
 if (!['hotfix', 'karrier'].includes(stage)) die('--stage=hotfix|karrier kötelező')
+const target = env.VK_RELEASE_STAGE_TARGET ?? 'B-pilot'   // alapértelmezés: a legszigorúbb (hosztolt + jóváhagyások)
+if (!['A-technical', 'B-pilot', 'C-public'].includes(target)) die('VK_RELEASE_STAGE_TARGET=A-technical|B-pilot|C-public')
+
 const relEnv = env.VK_RELEASE_ENV
 if (!['production', 'staging', 'local'].includes(relEnv)) die('VK_RELEASE_ENV=production|staging|local kötelező')
 const ref = (env.VK_RELEASE_PROJECT_REF ?? '').trim()
@@ -53,7 +64,13 @@ async function dbChecks() {
     ok(!!env.VK_RELEASE_BACKUP_ID && env.VK_RELEASE_RESTORE_TESTED === 'yes',
       'friss mentés azonosítója és igazolt visszaállíthatóság (VK_RELEASE_BACKUP_ID, VK_RELEASE_RESTORE_TESTED=yes)', 'nem igazolt')
   }
-  if (mode === 'preflight' && stage === 'karrier') {
+  if (mode === 'preflight' && stage === 'karrier' && target === 'A-technical') {
+    const head = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim()
+    const why = checkAltEvidence(env.VK_RELEASE_ALT_EVIDENCE, head)
+    ok(!why, 'A-technical: alternatív bizonyíték (paritás + mentés + read-only preflight + audit + tulajdonosi kockázatelfogadás; hosztolt kapu: NOT_SATISFIED)', why ?? '')
+    console.log('INFO: A-technical – jóváhagyás nem feltétel, mert funkciókapu nem nyílik; B/C szakaszhoz a teljes kapu kell.')
+  }
+  if (mode === 'preflight' && stage === 'karrier' && target !== 'A-technical') {
     const p = env.VK_RELEASE_HOSTED_TEST_REPORT
     const t = p && existsSync(p) ? readFileSync(p, 'utf8') : ''
     const m = t.match(/^Cél: hosztolt ([a-z0-9]{20})/m)

@@ -13,7 +13,7 @@
  * Kilépési kód: 0 = jelentés kész, nincs FAIL; 1 = van FAIL; 2 = hibás paraméter.
  */
 import { execSync, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -37,7 +37,7 @@ export function secretScan(git = sh) {
     if (out) hits.push(`${p.slice(0, 14)}… → ${out.split('\n').length} fájl`)
   }
   const files = git('git ls-files')
-  const bad = files.split('\n').filter(f => /(^|\/)(backup-out|selftest-out)\/|\.enc(\.hmac)?$|(^|\/)\.env(\.|$)(?!example)|credentials\.local\.json$|BACKUP_EVIDENCE\.txt$/.test(f))
+  const bad = files.split('\n').filter(f => !/\.example$/.test(f)).filter(f => /(^|\/)(backup-out|selftest-out)\/|\.enc(\.hmac)?$|(^|\/)\.env(\.[\w.-]+)?$|credentials\.local\.json$|BACKUP_EVIDENCE\.txt$/.test(f))
   if (bad.length) hits.push(`tiltott fájl követve: ${bad.slice(0, 3).join(', ')}`)
   return hits
 }
@@ -122,7 +122,7 @@ async function main() {
   }
   if (flag('skip-tests')) add('tests.karrier_unit', 'NOT_RUN', 'node --test __tests__/vedett-karrier', 'HEAD', ['A', 'B', 'C'], 'futtasd kihagyás nélkül')
   else {
-    const r = spawnSync(process.execPath, ['--test', '--experimental-strip-types', '__tests__/vedett-karrier/'], { encoding: 'utf8' })
+    const r = spawnSync(process.execPath, ['--test', '--experimental-strip-types', ...readdirSync('__tests__/vedett-karrier').filter(f => f.endsWith('.test.ts')).map(f => `__tests__/vedett-karrier/${f}`)], { encoding: 'utf8' })
     const pass = (r.stdout.match(/^# pass (\d+)/m) ?? [])[1], fail = (r.stdout.match(/^# fail (\d+)/m) ?? [])[1]
     add('tests.karrier_unit', r.status === 0 && fail === '0' ? 'PASS' : 'FAIL', 'node --test __tests__/vedett-karrier', 'HEAD', ['A', 'B', 'C'], 'javítsd a hibás teszteket', `pass ${pass ?? '?'} / fail ${fail ?? '?'}`)
   }
