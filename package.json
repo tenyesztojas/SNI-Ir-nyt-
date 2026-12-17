@@ -24,7 +24,7 @@
     "@supabase/ssr": "0.4.0",
     "@supabase/supabase-js": "2.45.4",
     "@types/web-push": "^3.6.4",
-    "adm-zip": "^0.5.16",
+    "adm-zip": "^0.6.1",
     "gtfs-realtime-bindings": "^2.2.0",
     "html2canvas": "^1.4.1",
     "html2pdf.js": "^0.14.0",
@@ -52,8 +52,13 @@
     "eslint": "8.57.0",
     "eslint-config-next": "15.5.31",
     "js-yaml": "^5.4.1",
-    "postcss": "8.4.39",
+    "postcss": "8.5.35",
     "tailwindcss": "3.4.6",
     "typescript": "5.5.4"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "8.5.35"
+    }
   }
 }
