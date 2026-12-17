@@ -7,15 +7,17 @@ import CsvExportButton from "./CsvExportButton";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: { termek: string } }) {
+export async function generateMetadata(props: { params: Promise<{ termek: string }> }) {
+  const params = await props.params;
   return { title: `Admin – VJ ${params.termek}` };
 }
 
-export default async function AdminVjTermekPage({
-  params,
-}: {
-  params: { termek: string };
-}) {
+export default async function AdminVjTermekPage(
+  props: {
+    params: Promise<{ termek: string }>;
+  }
+) {
+  const params = await props.params;
   if (!(PRODUCT_SLUGS as readonly string[]).includes(params.termek)) notFound();
 
   const [product, entries] = await Promise.all([

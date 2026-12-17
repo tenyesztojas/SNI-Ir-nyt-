@@ -17,10 +17,11 @@ import type { JobRoleEnvValueRow } from '../../../../../lib/vedett-karrier/types
 import type { VkmmSubDimension } from '../../../../../lib/vedett-karrier/types'
 
 interface Props {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
-export async function generateMetadata({ params }: Props) {
+export async function generateMetadata(props: Props) {
+  const params = await props.params;
   const supabase = createClient()
   const role = await getJobRoleById(params.id).catch(() => null)
   return {
@@ -45,7 +46,8 @@ function getValueLabel(sub: VkmmSubDimension, row: JobRoleEnvValueRow): string |
   return null
 }
 
-export default async function JobRoleMapPage({ params }: Props) {
+export default async function JobRoleMapPage(props: Props) {
+  const params = await props.params;
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
 

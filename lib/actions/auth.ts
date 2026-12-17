@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { cookies, headers } from "next/headers";
+import { cookies, headers } from "@/lib/next-compat/sync-request";
 import { isPreviewDeployment, previewSiteUrl } from "@/lib/preview-isolation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";

@@ -16,10 +16,11 @@ import { loadCareerInterests } from '@/lib/vedett-karrier/interests/data'
 export const dynamic = 'force-dynamic'
 
 interface Props {
-  params: { slug: string }
+  params: Promise<{ slug: string }>
 }
 
-export default async function FamilyDetailPage({ params }: Props) {
+export default async function FamilyDetailPage(props: Props) {
+  const params = await props.params;
   const family = await getJobFamilyBySlug(params.slug)
   if (!family) notFound()
 

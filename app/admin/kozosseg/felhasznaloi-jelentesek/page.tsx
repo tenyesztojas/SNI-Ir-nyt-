@@ -40,11 +40,12 @@ const SEVERITY_COLORS: Record<string, string> = {
   normal:   "bg-gray-100 text-gray-600",
 };
 
-export default async function FelhasznaloiJelentesekPage({
-  searchParams,
-}: {
-  searchParams: { severity?: string; status?: string };
-}) {
+export default async function FelhasznaloiJelentesekPage(
+  props: {
+    searchParams: Promise<{ severity?: string; status?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const isAdmin = await isCurrentUserAdmin();
   if (!isAdmin) redirect("/");
 

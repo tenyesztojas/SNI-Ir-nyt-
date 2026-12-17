@@ -10,11 +10,12 @@ function normalize(s: string) {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
-export default async function HelyekPage({
-  searchParams,
-}: {
-  searchParams: { q?: string; kategoria?: string; telepules?: string; orszag?: string };
-}) {
+export default async function HelyekPage(
+  props: {
+    searchParams: Promise<{ q?: string; kategoria?: string; telepules?: string; orszag?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const q = searchParams.q?.trim() ?? "";
   const kategoria = searchParams.kategoria ?? "";
   const telepules = searchParams.telepules ?? "";

@@ -13,11 +13,12 @@ const STATUS_COLOR: Record<string, string> = {
   suspended: "bg-gray-100 text-gray-600",
 };
 
-export default async function AdminMunkaltatokPage({
-  searchParams,
-}: {
-  searchParams: Record<string, string | undefined>;
-}) {
+export default async function AdminMunkaltatokPage(
+  props: {
+    searchParams: Promise<Record<string, string | undefined>>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const status = searchParams.status;
   const employers = await adminGetEmployers(status);
 

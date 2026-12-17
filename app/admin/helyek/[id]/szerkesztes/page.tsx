@@ -3,7 +3,8 @@ import { getPlaceByIdWithSubmitter, getCategories, isCurrentUserAdmin } from "@/
 import { redirect, notFound } from "next/navigation";
 import AdminPlaceEditForm from "@/components/AdminPlaceEditForm";
 
-export default async function AdminPlaceEditPage({ params }: { params: { id: string } }) {
+export default async function AdminPlaceEditPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const isAdmin = await isCurrentUserAdmin();
   if (!isAdmin) redirect("/");
 

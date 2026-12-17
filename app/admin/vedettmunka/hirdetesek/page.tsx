@@ -18,11 +18,12 @@ const STATUS_COLOR: Record<string, string> = {
   archived: "bg-gray-100 text-gray-400",
 };
 
-export default async function AdminHirdetesekPage({
-  searchParams,
-}: {
-  searchParams: Record<string, string | undefined>;
-}) {
+export default async function AdminHirdetesekPage(
+  props: {
+    searchParams: Promise<Record<string, string | undefined>>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const status = searchParams.status;
   const posts = await adminGetJobPosts(status);
 

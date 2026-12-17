@@ -25,10 +25,11 @@ export const metadata = {
 }
 
 interface Props {
-  searchParams: { jobRoleId?: string }
+  searchParams: Promise<{ jobRoleId?: string }>
 }
 
-export default async function NewOpportunityPage({ searchParams }: Props) {
+export default async function NewOpportunityPage(props: Props) {
+  const searchParams = await props.searchParams;
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
