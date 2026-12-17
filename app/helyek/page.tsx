@@ -75,9 +75,11 @@ export default async function HelyekPage(
             {isFiltered && " a szűrési feltételeknek megfelelően"}
           </p>
           {isFiltered && (
-            <a href="/helyek" className="text-sm font-semibold text-sni-brand-blue hover:text-sni-brand-teal">
-              Szűrők törlése ×
-            </a>
+            <form action="/helyek" method="get" className="contents">
+              <button type="submit" className="text-sm font-semibold text-sni-brand-blue hover:text-sni-brand-teal">
+                Szűrők törlése ×
+              </button>
+            </form>
           )}
         </div>
 
@@ -96,9 +98,11 @@ export default async function HelyekPage(
                 <p className="text-4xl">🔍</p>
                 <p className="mt-3 font-semibold text-gray-700">Nincs a szűrésnek megfelelő hely</p>
                 <p className="mt-1 text-sm text-gray-500">Próbálj más keresőszót vagy kategóriát</p>
-                <a href="/helyek" className="mt-4 inline-flex items-center rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-bold text-white hover:bg-sni-brand-blue">
-                  Összes hely
-                </a>
+                <form action="/helyek" method="get" className="contents">
+                  <button type="submit" className="mt-4 inline-flex items-center rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-bold text-white hover:bg-sni-brand-blue">
+                    Összes hely
+                  </button>
+                </form>
               </div>
             )
           }

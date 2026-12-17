@@ -60,9 +60,11 @@ export default async function AllasokPage(
             <div className="rounded-2xl border border-dashed border-gray-200 bg-white p-12 text-center">
               <Briefcase className="mx-auto mb-3 text-gray-300" size={40} />
               <p className="font-semibold text-gray-500">Nincs találat a megadott szűrőkkel.</p>
-              <a href="/vedettmunka/allasok" className="mt-2 block text-sm text-sni-brand-teal hover:underline">
-                Szűrők törlése
-              </a>
+              <form action="/vedettmunka/allasok" method="get" className="contents">
+                <button type="submit" className="mt-2 block text-sm text-sni-brand-teal hover:underline">
+                  Szűrők törlése
+                </button>
+              </form>
             </div>
           ) : (
             <div className="flex flex-col gap-4">
