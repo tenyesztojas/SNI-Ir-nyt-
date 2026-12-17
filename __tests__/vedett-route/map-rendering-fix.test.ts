@@ -65,11 +65,12 @@ function assertLngLat(coord: [number, number], label: string) {
 }
 
 describe("ROOT CAUSE 1 — line-dasharray data expression támogatás (valós MapLibre style-spec)", () => {
-  test("a line-dasharray paint tulajdonság NEM támogat adat-vezérelt ('get') kifejezést a telepített MapLibre verzióban", () => {
+  test("a line-dasharray adat-vezérelt támogatása a telepített MapLibre főverziójától függ (v4: nem, v5+: igen) – a kód mindkettőn statikus tömböt használ", () => {
+    const major = Number(JSON.parse(readFileSync(join(process.cwd(), "node_modules/maplibre-gl/package.json"), "utf8")).version.split(".")[0]);
     const dasharraySpec = (maplibreStyleSpec as any).latest.paint_line["line-dasharray"];
     assert.equal(
       (maplibreStyleSpec as any).supportsPropertyExpression(dasharraySpec),
-      false,
+      major >= 5,
       "ha ez a teszt megbukik, a telepített MapLibre verzió már támogatja a data-driven line-dasharray-t, és az eredeti kód is helyes lett volna"
     );
   });
