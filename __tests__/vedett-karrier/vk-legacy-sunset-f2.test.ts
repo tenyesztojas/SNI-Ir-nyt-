@@ -61,3 +61,13 @@ describe('F2 – régi VédettMunka lezárása', () => {
     assert.equal(hits, '')
   })
 })
+
+describe('régi értesítő-leiratkozás (lezárás után is működő opt-out)', () => {
+  const s = read('app/api/vedettmunka/ertesito/leiratkozas/route.ts')
+  it('időállandó tokenösszehasonlítás, szigorú uid/token formátum', () => {
+    assert.match(s, /timingSafeEqual\(Buffer\.from\(token\.toLowerCase\(\), "hex"\), Buffer\.from\(expected, "hex"\)\)/)
+    assert.doesNotMatch(s, /token !== expected/)
+    assert.match(s, /\[0-9a-f\]\{64\}/)
+    assert.ok(s.indexOf('/^[0-9a-f]{8}-') < s.indexOf('createAdminClient()'))
+  })
+})

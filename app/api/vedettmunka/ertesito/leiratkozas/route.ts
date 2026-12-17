@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createHmac } from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -16,7 +16,8 @@ export async function GET(request: Request) {
   const uid = searchParams.get("uid");
   const token = searchParams.get("token");
 
-  if (!uid || !token) {
+  // A leiratkozás a régi VédettMunka lezárása után is működik (adatvédelmi opt-out); szigorú bemenet-ellenőrzés.
+  if (!uid || !token || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uid) || !/^[0-9a-f]{64}$/i.test(token)) {
     return new NextResponse("Érvénytelen leiratkozási link.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
 
@@ -27,7 +28,8 @@ export async function GET(request: Request) {
 
   // Token ellenőrzés
   const expected = createHmac("sha256", secret).update(`unsub:${uid}`).digest("hex");
-  if (token !== expected) {
+  // Időállandó összehasonlítás (azonos hossz a fenti formátum-ellenőrzés miatt garantált)
+  if (!timingSafeEqual(Buffer.from(token.toLowerCase(), "hex"), Buffer.from(expected, "hex"))) {
     return new NextResponse("Érvénytelen vagy lejárt leiratkozási link.", {
       status: 403,
       headers: { "Content-Type": "text/plain; charset=utf-8" },
