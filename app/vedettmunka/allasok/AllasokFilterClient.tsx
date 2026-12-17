@@ -186,12 +186,11 @@ export default function AllasokFilterClient({ defaults, locations }: Props) {
         >
           Szűrés
         </button>
-        <a
-          href="/vedettmunka/allasok"
+        <button type="button" onClick={() => window.location.assign("/vedettmunka/allasok")}
           className="flex-1 rounded-full border border-gray-200 py-2 text-center text-sm font-semibold text-gray-500 transition hover:border-gray-400"
         >
           Törlés
-        </a>
+        </button>
       </div>
     </form>
   );
