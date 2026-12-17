@@ -165,7 +165,7 @@ export default function SkillMapClient({ allSkills, initialUserSkills }: Props) 
 
       {/* Skill list */}
       {filteredSkills.length === 0 ? (
-        <p className="text-sm text-gray-400 py-4">Nincs ilyen készség.</p>
+        <p className="text-sm text-gray-500 py-4">Nincs ilyen készség.</p>
       ) : (
         <div className="space-y-2">
           {filteredSkills.map(skill => {
@@ -213,7 +213,7 @@ export default function SkillMapClient({ allSkills, initialUserSkills }: Props) 
                         type="button"
                         onClick={() => handleRemove(skill.code)}
                         disabled={isPending}
-                        className="rounded-full px-2 py-1 text-xs text-gray-400 hover:text-red-500 hover:bg-red-50"
+                        className="rounded-full px-2 py-1 text-xs text-gray-500 hover:text-red-500 hover:bg-red-50"
                         aria-label="Eltávolítás"
                       >
                         ×

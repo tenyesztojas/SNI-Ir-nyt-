@@ -45,7 +45,7 @@ export default function JobRoleCard({ role, workplace }: Props) {
       {/* Completion bar */}
       <div>
         <div className="flex items-center justify-between mb-1">
-          <p className="text-xs text-gray-400">VKMM profil kitöltve</p>
+          <p className="text-xs text-gray-500">VKMM profil kitöltve</p>
           <p className="text-xs text-gray-600 font-medium">{role.profile_completion_pct}%</p>
         </div>
         <div className="bg-gray-100 rounded-full h-1.5">

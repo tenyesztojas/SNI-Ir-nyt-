@@ -162,11 +162,11 @@ export default async function PreferencialapPage() {
                                 disabled={!isAnswered}
                                 className="w-4 h-4 text-teal-600"
                               />
-                              <span className={isAnswered ? 'text-gray-800' : 'text-gray-400'}>
+                              <span className={isAnswered ? 'text-gray-800' : 'text-gray-500'}>
                                 {sub.name_user_hu}
                               </span>
                               {!isAnswered && (
-                                <span className="text-xs text-gray-400">(nem kitöltött)</span>
+                                <span className="text-xs text-gray-500">(nem kitöltött)</span>
                               )}
                             </label>
                           )

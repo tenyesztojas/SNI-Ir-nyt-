@@ -143,7 +143,7 @@ export default async function KompatibilitasPage({ params, searchParams }: Props
     return (
       <main className="min-h-screen bg-gray-50">
         <div className="max-w-2xl mx-auto px-4 py-16 text-center">
-          <p className="text-xs text-gray-400 uppercase tracking-wide mb-2">Védett Karrier</p>
+          <p className="text-xs text-gray-500 uppercase tracking-wide mb-2">Védett Karrier</p>
           <h1 className="text-xl font-bold text-gray-900 mb-4">Kompatibilitási Térkép</h1>
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 mb-6">
             <p className="text-sm text-amber-800 mb-4">
@@ -218,14 +218,14 @@ export default async function KompatibilitasPage({ params, searchParams }: Props
 
         {/* Header */}
         <div className="mb-6">
-          <p className="text-xs text-gray-400 uppercase tracking-wide mb-1">Védett Karrier</p>
+          <p className="text-xs text-gray-500 uppercase tracking-wide mb-1">Védett Karrier</p>
           <h1 className="text-2xl font-bold text-gray-900 mb-1">{role.title_hu}</h1>
           {role.job_family_slug && (
             <p className="text-sm text-teal-700">{role.job_family_slug}</p>
           )}
           <Link
             href={`/vedett-karrier/munkaltato/munkakorok/${role.id}`}
-            className="text-xs text-gray-400 hover:text-gray-600 mt-1 inline-block"
+            className="text-xs text-gray-500 hover:text-gray-600 mt-1 inline-block"
           >
             ← A munka körülményei
           </Link>
@@ -350,7 +350,7 @@ export default async function KompatibilitasPage({ params, searchParams }: Props
                         </span>
                       )}
                     </div>
-                    <span className="text-xs text-gray-400">{dimResults.length} szempont</span>
+                    <span className="text-xs text-gray-500">{dimResults.length} szempont</span>
                   </summary>
 
                   <div className="divide-y divide-gray-100">
@@ -406,7 +406,7 @@ export default async function KompatibilitasPage({ params, searchParams }: Props
         )}
 
         {/* Összehasonlított szempontok száma (nem score, nem rank) */}
-        <p className="text-xs text-gray-300 text-center mt-6">
+        <p className="text-xs text-gray-500 text-center mt-6">
           {results.length} munkakörülmény összehasonlítva
         </p>
 

@@ -49,7 +49,7 @@ export default function InsufficientDataBanner({ allFamilies }: Props) {
             className="block rounded-xl border border-gray-200 bg-white p-4 hover:border-sni-brand-teal transition-colors"
           >
             <p className="text-sm font-semibold text-gray-800">{family.name_hu}</p>
-            <p className="text-xs text-gray-400 mt-0.5 line-clamp-2">{family.task_pattern_summary}</p>
+            <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{family.task_pattern_summary}</p>
           </Link>
         ))}
       </div>

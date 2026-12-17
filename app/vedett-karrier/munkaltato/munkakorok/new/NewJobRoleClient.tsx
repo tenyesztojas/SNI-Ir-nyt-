@@ -30,7 +30,7 @@ export default function NewJobRoleClient() {
   return (
     <main className="min-h-screen bg-gray-50">
       <div className="max-w-xl mx-auto px-4 py-16">
-        <p className="text-xs text-gray-400 uppercase tracking-wide mb-2">Védett Karrier</p>
+        <p className="text-xs text-gray-500 uppercase tracking-wide mb-2">Védett Karrier</p>
         <h1 className="text-xl font-bold text-gray-900 mb-2">Új munkakör feltérképezése</h1>
         <p className="text-sm text-gray-500 mb-8">
           A Védett Karrier rendszerében elsőként a munkakört térképezed fel – nem hirdetést adsz fel.
@@ -53,7 +53,7 @@ export default function NewJobRoleClient() {
               className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sni-brand-teal"
               placeholder="pl. Raktári munkatárs – Budaörsi logisztikai központ"
             />
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-gray-500 mt-1">
               Ezzel egyedi azonosítót kap a munkakör. Később módosítható.
             </p>
           </div>
@@ -70,7 +70,7 @@ export default function NewJobRoleClient() {
           </button>
         </div>
 
-        <p className="text-xs text-gray-400 text-center mt-4">
+        <p className="text-xs text-gray-500 text-center mt-4">
           A munkakör piszkozat állapotban jön létre, és csak akkor válik publikusan elérhetővé,
           ha az összes aktiválási feltétel teljesül.
         </p>

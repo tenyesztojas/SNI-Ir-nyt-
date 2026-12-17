@@ -146,7 +146,7 @@ export default async function EmployerOpportunityDetailPage({ params }: Props) {
       </div>
 
       {opp.status === 'closed' && (
-        <p className="mt-4 text-sm text-gray-400">Ez a lehetőség lezárt – nyilvánosan nem látható.</p>
+        <p className="mt-4 text-sm text-gray-500">Ez a lehetőség lezárt – nyilvánosan nem látható.</p>
       )}
     </main>
   )

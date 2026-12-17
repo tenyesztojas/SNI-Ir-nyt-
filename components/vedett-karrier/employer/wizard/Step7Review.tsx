@@ -78,33 +78,33 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
         <h2 className="text-base font-bold text-gray-800 mb-3">Alapadatok</h2>
         <dl className="space-y-2 text-sm">
           <div className="flex gap-3">
-            <dt className="text-gray-400 w-36 flex-shrink-0">Megnevezés</dt>
+            <dt className="text-gray-500 w-36 flex-shrink-0">Megnevezés</dt>
             <dd className="text-gray-800 font-medium">{role.title_hu}</dd>
           </div>
           <div className="flex gap-3">
-            <dt className="text-gray-400 w-36 flex-shrink-0">Telephely</dt>
+            <dt className="text-gray-500 w-36 flex-shrink-0">Telephely</dt>
             <dd className="text-gray-700">{workplace ? `${workplace.name_hu}${workplace.city ? `, ${workplace.city}` : ''}` : '–'}</dd>
           </div>
           <div className="flex gap-3">
-            <dt className="text-gray-400 w-36 flex-shrink-0">Munkakörcsalád</dt>
+            <dt className="text-gray-500 w-36 flex-shrink-0">Munkakörcsalád</dt>
             <dd className="text-gray-700">{role.job_family_slug ?? '–'}</dd>
           </div>
           <div className="flex gap-3">
-            <dt className="text-gray-400 w-36 flex-shrink-0">Foglalkoztatás</dt>
+            <dt className="text-gray-500 w-36 flex-shrink-0">Foglalkoztatás</dt>
             <dd className="text-gray-700">{role.employment_type ?? '–'}</dd>
           </div>
         </dl>
 
         {role.summary_hu && (
           <div className="mt-4 pt-4 border-t border-gray-100">
-            <p className="text-xs font-semibold text-gray-400 mb-1">Összefoglaló</p>
+            <p className="text-xs font-semibold text-gray-500 mb-1">Összefoglaló</p>
             <p className="text-sm text-gray-700">{role.summary_hu}</p>
           </div>
         )}
 
         {role.main_tasks_json?.length > 0 && (
           <div className="mt-4 pt-4 border-t border-gray-100">
-            <p className="text-xs font-semibold text-gray-400 mb-2">Fő feladatok</p>
+            <p className="text-xs font-semibold text-gray-500 mb-2">Fő feladatok</p>
             <ul className="space-y-1">
               {role.main_tasks_json.map((task, i) => (
                 <li key={i} className="flex gap-2 text-sm text-gray-700">
@@ -120,7 +120,7 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
       {/* ─── VKMM Munkakör-Térkép ─── */}
       <section>
         <h2 className="text-base font-bold text-gray-800 mb-3">VKMM Munkakör-Térkép</h2>
-        <p className="text-xs text-gray-400 mb-4">
+        <p className="text-xs text-gray-500 mb-4">
           Az alábbi adatok a munkakör tényleges működési körülményeit írják le.
           Nem minősítés – tényszerű leírás.
         </p>
@@ -144,14 +144,14 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
                       <div className="flex-1">
                         <p className="text-xs text-gray-500">{sub.name_employer_hu}</p>
                         {row?.public_context_note && (
-                          <p className="text-xs text-gray-400 italic mt-0.5">{row.public_context_note}</p>
+                          <p className="text-xs text-gray-500 italic mt-0.5">{row.public_context_note}</p>
                         )}
                       </div>
                       <div className="text-right flex-shrink-0">
                         {valueLabel ? (
                           <span className="text-xs text-gray-800 font-medium">{valueLabel}</span>
                         ) : (
-                          <span className="text-xs text-gray-300">Nincs adat</span>
+                          <span className="text-xs text-gray-500">Nincs adat</span>
                         )}
                       </div>
                     </div>
@@ -218,7 +218,7 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
           </div>
 
           {!gate.canActivate && (
-            <p className="text-xs text-gray-400 mt-3">
+            <p className="text-xs text-gray-500 mt-3">
               A munkakör piszkozatként mentve marad, amíg az összes feltétel nem teljesül.
             </p>
           )}

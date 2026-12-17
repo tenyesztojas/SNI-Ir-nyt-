@@ -119,7 +119,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
         <label className="block text-sm font-semibold text-gray-700 mb-1" htmlFor="family">
           Munkakörcsalád <span className="text-red-500">*</span>
         </label>
-        <p className="text-xs text-gray-400 mb-2">
+        <p className="text-xs text-gray-500 mb-2">
           Melyik feladatminta-csoporthoz áll a legközelebb ez a munkakör?
         </p>
         <select
@@ -147,7 +147,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
         <label className="block text-sm font-semibold text-gray-700 mb-1" htmlFor="summary">
           Rövid, tényszerű összefoglaló <span className="text-red-500">*</span>
         </label>
-        <p className="text-xs text-gray-400 mb-2">
+        <p className="text-xs text-gray-500 mb-2">
           Mit csinál ténylegesen az, aki ebben a munkakörben dolgozik? (Ne marketingszöveg.)
         </p>
         <textarea
@@ -159,7 +159,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
           className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sni-brand-teal resize-y"
           placeholder="pl. A munkatárs csomagokat fogad be, szortíroz és rendel el a raktárban. Munkája döntően önállóan, kézi szkennerrel zajlik..."
         />
-        <p className="text-xs text-gray-400 text-right">{summary.length}/1000</p>
+        <p className="text-xs text-gray-500 text-right">{summary.length}/1000</p>
       </div>
 
       {/* Fő feladatok */}
@@ -167,7 +167,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
         <p className="text-sm font-semibold text-gray-700 mb-2">
           Fő feladatok <span className="text-red-500">*</span>
         </p>
-        <p className="text-xs text-gray-400 mb-3">
+        <p className="text-xs text-gray-500 mb-3">
           Add meg a legfontosabb napi/rendszeres feladatokat (max. 10). Röviden, tényszerűen.
         </p>
         <div className="space-y-2">
@@ -186,7 +186,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
                 <button
                   type="button"
                   onClick={() => removeTask(i)}
-                  className="text-gray-400 hover:text-red-500 text-xs px-2"
+                  className="text-gray-500 hover:text-red-500 text-xs px-2"
                   aria-label="Feladat törlése"
                 >
                   ✕

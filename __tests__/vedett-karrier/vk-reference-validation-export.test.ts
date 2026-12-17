@@ -20,3 +20,11 @@ test('export: forrás, érték, bizonytalanság és jóváhagyás külön; ismer
   const c = toCsv(rows); assert.ok(c.startsWith('\uFEFF')); assert.match(c, /"Teszt forrás; ""idézet"""/)
   assert.doesNotMatch(c, /pontsz|rangsor|alkalmass/i)
 })
+
+test('akadálymentesség: a Karrier UI-ban nincs 4,5:1 alatti szürke szövegszín (text-gray-300/400 fehér háttéren)', async () => {
+  const { readdirSync, readFileSync, statSync } = await import('node:fs')
+  const walk = (d: string): string[] => readdirSync(d).flatMap(n => { const p = `${d}/${n}`; return statSync(p).isDirectory() ? walk(p) : p.endsWith('.tsx') ? [p] : [] })
+  const bad = ['app/vedett-karrier', 'app/admin/vedett-karrier', 'components/vedett-karrier'].flatMap(walk)
+    .filter(f => /(?<![:\w-])text-gray-(300|400)\b/.test(readFileSync(f, 'utf8')))
+  assert.deepEqual(bad, [])
+})

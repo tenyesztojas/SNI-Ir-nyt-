@@ -125,7 +125,7 @@ export default function PreferenceDocumentViewer({ doc }: Props) {
           >
             {doc.title_hu}
           </button>
-          <div className="text-xs text-gray-400 mt-0.5">
+          <div className="text-xs text-gray-500 mt-0.5">
             Frissítve: {new Date(doc.updated_at).toLocaleDateString('hu-HU')} &nbsp;·&nbsp;
             {doc.selected_dimension_codes.length} munkakörülmény
             {isShared && <span className="ml-2 text-teal-600">● Megosztva</span>}

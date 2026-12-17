@@ -45,7 +45,7 @@ function EmployerCard({ employer, adminUserId }: { employer: EmployerRow; adminU
       {employer.status_reason && (
         <p className="text-sm text-gray-600">Indoklás: {employer.status_reason}</p>
       )}
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-gray-500">
         Regisztrált: {formatDate(employer.created_at)} · Utolsó döntés: {formatDate(employer.status_changed_at)}
       </p>
       <VkEmployerDecisionButtons

@@ -80,7 +80,7 @@ export default function VkEmployerRegistrationForm({ mode, initial }: Props) {
           aria-describedby="vk-contact-email-hint"
           className={inputClass}
         />
-        <p id="vk-contact-email-hint" className="text-xs text-gray-400 mt-1">
+        <p id="vk-contact-email-hint" className="text-xs text-gray-500 mt-1">
           Ezen a címen kereshetünk az elbírálással kapcsolatban. Munkavállalók nem látják.
         </p>
       </div>
@@ -100,7 +100,7 @@ export default function VkEmployerRegistrationForm({ mode, initial }: Props) {
           aria-describedby="vk-website-hint"
           className={inputClass}
         />
-        <p id="vk-website-hint" className="text-xs text-gray-400 mt-1">Az ellenőrzést segíti. Csak https:// kezdetű cím adható meg.</p>
+        <p id="vk-website-hint" className="text-xs text-gray-500 mt-1">Az ellenőrzést segíti. Csak https:// kezdetű cím adható meg.</p>
       </div>
 
       {mode === 'register' && (
@@ -124,7 +124,7 @@ export default function VkEmployerRegistrationForm({ mode, initial }: Props) {
           : mode === 'register' ? 'Regisztráció beküldése jóváhagyásra' : 'Javított adatok újrabeküldése'}
       </button>
 
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-gray-500">
         A munkáltatói fiókot egy adminisztrátor hagyja jóvá. Jóváhagyás előtt munkakört,
         telephelyet vagy lehetőséget nem lehet létrehozni.
       </p>

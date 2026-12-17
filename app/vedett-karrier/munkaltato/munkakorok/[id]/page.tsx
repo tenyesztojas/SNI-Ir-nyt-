@@ -76,7 +76,7 @@ export default async function JobRoleMapPage({ params }: Props) {
 
         {/* Header */}
         <div className="mb-2">
-          <p className="text-xs text-gray-400 uppercase tracking-wide mb-1">Védett Karrier</p>
+          <p className="text-xs text-gray-500 uppercase tracking-wide mb-1">Védett Karrier</p>
           <div className="flex items-start justify-between gap-4">
             <h1 className="text-2xl font-bold text-gray-900">{role.title_hu}</h1>
             {role.status === 'draft' && (
@@ -165,7 +165,7 @@ export default async function JobRoleMapPage({ params }: Props) {
         {/* VKMM Dimensions */}
         <section>
           <h2 className="text-base font-bold text-gray-800 mb-1">VKMM Munkakör-Térkép</h2>
-          <p className="text-xs text-gray-400 mb-4">
+          <p className="text-xs text-gray-500 mb-4">
             A 10 dimenzió a munkakör tényleges körülményeit írja le. Nem értékelés – tényszerű leírás.
           </p>
 
@@ -182,7 +182,7 @@ export default async function JobRoleMapPage({ params }: Props) {
               <div key={dim.code} className="mb-4 rounded-xl border border-gray-200 bg-white overflow-hidden">
                 <div className="bg-gray-50 px-4 py-2.5 border-b border-gray-200 flex items-center justify-between">
                   <p className="text-xs font-bold text-gray-600 uppercase tracking-wide"><VkmmIcon code={dim.code} /> {dim.name_hu}</p>
-                  <p className="text-xs text-gray-400">{filledCount}/{subs.length}</p>
+                  <p className="text-xs text-gray-500">{filledCount}/{subs.length}</p>
                 </div>
                 <div className="divide-y divide-gray-100">
                   {subs.map(sub => {
@@ -194,14 +194,14 @@ export default async function JobRoleMapPage({ params }: Props) {
                         <div className="flex-1 min-w-0">
                           <p className="text-xs text-gray-500">{sub.name_employer_hu}</p>
                           {row?.public_context_note && (
-                            <p className="text-xs text-gray-400 italic mt-0.5">{row.public_context_note}</p>
+                            <p className="text-xs text-gray-500 italic mt-0.5">{row.public_context_note}</p>
                           )}
                         </div>
                         <div className="text-right flex-shrink-0 ml-4">
                           {valueLabel !== null ? (
                             <span className="text-xs text-gray-800 font-medium">{valueLabel}</span>
                           ) : (
-                            <span className="text-xs text-gray-300">–</span>
+                            <span className="text-xs text-gray-500">–</span>
                           )}
                         </div>
                       </div>
@@ -215,13 +215,13 @@ export default async function JobRoleMapPage({ params }: Props) {
 
         {/* Version hash (owner only) */}
         {isOwner && role.profile_version_hash && (
-          <p className="text-xs text-gray-300 text-center mt-6">
+          <p className="text-xs text-gray-500 text-center mt-6">
             Verzió: {role.profile_version_hash.slice(0, 16)}…
           </p>
         )}
 
         {/* Footer disclaimer */}
-        <p className="text-xs text-gray-400 text-center mt-8 pb-8">
+        <p className="text-xs text-gray-500 text-center mt-8 pb-8">
           Ez az oldal a munkáltató által megadott adatokat tükrözi. Az SNI nem ellenőrzi az adatok pontosságát.
         </p>
       </div>

@@ -139,8 +139,8 @@ function SubDimCard({
 
       {/* Optional user note – private */}
       <div className="mt-3">
-        <label className="block text-xs text-gray-400 mb-1" htmlFor={`note-${sub.code}`}>
-          Saját megjegyzés <span className="text-gray-300">(opcionális, privát)</span>
+        <label className="block text-xs text-gray-500 mb-1" htmlFor={`note-${sub.code}`}>
+          Saját megjegyzés <span className="text-gray-500">(opcionális, privát)</span>
         </label>
         <textarea
           id={`note-${sub.code}`}
@@ -168,7 +168,7 @@ export default function DimensionStep({ dimension, subDimensions, states, onStat
       <h2 id={`dim-heading-${dimension.code}`} className="text-lg font-bold text-gray-800 mb-1">
         {dimension.name_hu}
       </h2>
-      <p className="text-xs text-gray-400 mb-4">{subDimensions.length} kérdés</p>
+      <p className="text-xs text-gray-500 mb-4">{subDimensions.length} kérdés</p>
 
       {subDimensions.map(sub => {
         const state = states[sub.code] ?? {

@@ -48,7 +48,7 @@ export default function FamilyDiscoveryCard({ result }: Props) {
 
       {/* Miért mutatjuk? */}
       <div className="mb-4">
-        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Miért mutatjuk ezt?</p>
+        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Miért mutatjuk ezt?</p>
         <div className="flex flex-wrap gap-1.5">
           {reason_codes.map(code => (
             <span
@@ -82,7 +82,7 @@ export default function FamilyDiscoveryCard({ result }: Props) {
           {result.envComparison.unvalidated.length > 0 && (
             <p className="text-amber-700">Ez előzetes, még nem ellenőrzött általános adat.</p>
           )}
-          <p className="text-gray-400">Egy konkrét munkahelyen mások lehetnek a körülmények. Ott a munkáltató adatai számítanak.</p>
+          <p className="text-gray-500">Egy konkrét munkahelyen mások lehetnek a körülmények. Ott a munkáltató adatai számítanak.</p>
         </div>
       )}
 

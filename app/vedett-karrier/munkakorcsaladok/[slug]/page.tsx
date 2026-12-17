@@ -50,7 +50,7 @@ export default async function FamilyDetailPage({ params }: Props) {
     <div className="max-w-3xl mx-auto px-4 py-8">
       {/* Header */}
       <div className="mb-6">
-        <p className="text-xs text-gray-400 mb-1">
+        <p className="text-xs text-gray-500 mb-1">
           <a href="/vedett-karrier/munkakorcsaladok" className="hover:underline">← Munkakörtípusok</a>
         </p>
         <h1 className="text-2xl font-bold text-gray-900">{family.name_hu}</h1>
@@ -123,7 +123,7 @@ export default async function FamilyDetailPage({ params }: Props) {
       {skillBridge ? (
         <LightSkillBridgeSection bridge={skillBridge} />
       ) : (
-        <div className="rounded-xl border border-dashed border-gray-200 p-5 text-sm text-gray-400 text-center">
+        <div className="rounded-xl border border-dashed border-gray-200 p-5 text-sm text-gray-500 text-center">
           <p className="font-semibold text-gray-500">Készségeim ehhez a munkához</p>
           <p className="mt-1">
             Szeretnéd megnézni, milyen készségeid vannak ehhez a munkához?{' '}
@@ -135,7 +135,7 @@ export default async function FamilyDetailPage({ params }: Props) {
         </div>
       )}
 
-      <div className="mt-8 text-xs text-gray-400">
+      <div className="mt-8 text-xs text-gray-500">
         Fontos: Ez az oldal ötleteket ad. Nem dönti el, hogy milyen munkát tudsz vagy nem tudsz elvégezni.
       </div>
     </div>

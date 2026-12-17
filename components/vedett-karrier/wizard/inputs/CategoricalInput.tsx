@@ -94,7 +94,7 @@ export default function CategoricalInput({ options, labels, value, onChange, dis
           )
         })}
       </div>
-      <p className="mt-2 text-xs text-gray-400">
+      <p className="mt-2 text-xs text-gray-500">
         Amit megjelölsz, hogy szeretnéd, az automatikusan megfelelő is lesz.
       </p>
     </div>

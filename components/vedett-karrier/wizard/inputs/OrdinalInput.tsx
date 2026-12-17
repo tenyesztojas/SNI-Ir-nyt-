@@ -48,10 +48,10 @@ function LabeledSlider({
     <div className="mb-5">
       <label className="block text-sm font-medium text-gray-700 mb-1">
         {label}
-        <span className="ml-1 text-xs font-normal text-gray-400">({hint})</span>
+        <span className="ml-1 text-xs font-normal text-gray-500">({hint})</span>
       </label>
       <div className="flex items-center gap-3">
-        <span className="text-xs text-gray-400 w-4 text-center">{min}</span>
+        <span className="text-xs text-gray-500 w-4 text-center">{min}</span>
         <input
           type="range"
           min={min}
@@ -66,13 +66,13 @@ function LabeledSlider({
           aria-valuenow={value ?? Math.round((min + max) / 2)}
           aria-valuetext={value == null ? 'Még nincs kiválasztva' : (currentLabel ?? undefined)}
         />
-        <span className="text-xs text-gray-400 w-4 text-center">{max}</span>
+        <span className="text-xs text-gray-500 w-4 text-center">{max}</span>
       </div>
       {currentLabel && (
         <p className="mt-1 text-xs text-gray-600 italic">{currentLabel}</p>
       )}
       {value == null && (
-        <p className="mt-1 text-xs text-gray-400">Még nem választottál. Mozgasd meg a csúszkát.</p>
+        <p className="mt-1 text-xs text-gray-500">Még nem választottál. Mozgasd meg a csúszkát.</p>
       )}
     </div>
   )

@@ -67,7 +67,7 @@ export default async function EmployerDashboardPage() {
 
         {/* Header */}
         <div className="mb-8">
-          <p className="text-xs text-gray-400 uppercase tracking-wide mb-1">Védett Karrier – Munkáltatói felület</p>
+          <p className="text-xs text-gray-500 uppercase tracking-wide mb-1">Védett Karrier – Munkáltatói felület</p>
           <h1 className="text-2xl font-bold text-gray-900">{employer.organization_name}</h1>
           <p className="text-sm text-gray-500 mt-2 flex items-center gap-2">
             Státusz: <VkEmployerStatusBadge status={employer.status} />
@@ -145,7 +145,7 @@ export default async function EmployerDashboardPage() {
             {roles.length === 0 ? (
               <div className="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center">
                 <p className="text-sm font-semibold text-gray-600 mb-2">Még nincs feltérképezett munkakör.</p>
-                <p className="text-xs text-gray-400 mb-6">
+                <p className="text-xs text-gray-500 mb-6">
                   A Védett Karrier rendszerében a munkáltató elsőként a munkakört térképezi fel –
                   nem hirdetést ad fel.
                 </p>

@@ -63,7 +63,7 @@ export default async function LehetosegekPage() {
                   <div className="mt-1 flex flex-wrap gap-3 items-center">
                     <ApplicationMethodLabel method={opp.application_method} />
                     {opp.valid_until && (
-                      <span className="text-xs text-gray-400">
+                      <span className="text-xs text-gray-500">
                         Határidő: {opp.valid_until}
                       </span>
                     )}

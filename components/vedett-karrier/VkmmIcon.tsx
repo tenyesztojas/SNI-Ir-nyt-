@@ -18,7 +18,7 @@ const BY_SUB: Record<string, LucideIcon> = {
 const BY_KEY: Record<string, LucideIcon> = { skills: Wrench, interest: Heart }
 
 /** code: VKMM aldimenzió- vagy dimenziókód, illetve 'skills' / 'interest'. Ismeretlen kódnál nem jelenít meg semmit. */
-export default function VkmmIcon({ code, size = 16, className = 'inline-block align-text-bottom text-gray-400' }: { code: string; size?: number; className?: string }) {
+export default function VkmmIcon({ code, size = 16, className = 'inline-block align-text-bottom text-gray-500' }: { code: string; size?: number; className?: string }) {
   const Icon = BY_SUB[code] ?? BY_KEY[code] ?? BY_DIMENSION[code] ?? BY_DIMENSION[code.split('_')[0]] ?? (code.startsWith('task_') ? BY_DIMENSION[code.split('_').slice(0, 2).join('_')] : undefined)
   if (!Icon) return null
   return <Icon size={size} className={className} aria-hidden="true" focusable="false" />

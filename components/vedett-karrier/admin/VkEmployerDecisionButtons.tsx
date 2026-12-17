@@ -40,7 +40,7 @@ export default function VkEmployerDecisionButtons({
   const targets = allowedAdminTransitions(currentStatus)
 
   if (disabled) {
-    return <p className="text-xs text-gray-400">Saját munkáltatói fiókról nem dönthetsz.</p>
+    return <p className="text-xs text-gray-500">Saját munkáltatói fiókról nem dönthetsz.</p>
   }
   if (targets.length === 0) return null
 

@@ -62,7 +62,7 @@ export default function CareerInterestButton({ familySlug, familyName, currentIn
               {interest.has_experience && ' · Van tapasztalatom'}
             </p>
           ) : (
-            <p className="text-sm text-gray-400">Nincs megjelölve</p>
+            <p className="text-sm text-gray-500">Nincs megjelölve</p>
           )}
         </div>
         <button

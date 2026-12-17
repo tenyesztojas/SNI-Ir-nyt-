@@ -43,7 +43,7 @@ export default async function SharedPreferenceDocPage({ params }: Props) {
       </div>
 
       <h1 className="text-2xl font-semibold text-gray-900 mb-1">{doc.title_hu}</h1>
-      <p className="text-xs text-gray-400 mb-6">
+      <p className="text-xs text-gray-500 mb-6">
         Utoljára frissítve: {new Date(doc.updated_at).toLocaleDateString('hu-HU')}
       </p>
 
@@ -53,7 +53,7 @@ export default async function SharedPreferenceDocPage({ params }: Props) {
         </pre>
       </div>
 
-      <div className="mt-8 text-xs text-gray-400">
+      <div className="mt-8 text-xs text-gray-500">
         Készült a <Link href="/vedett-karrier" className="underline">Védett Karrier</Link> rendszerben.
       </div>
     </main>

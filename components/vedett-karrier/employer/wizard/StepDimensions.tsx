@@ -71,7 +71,7 @@ export default function StepDimensions({
         {STEP_CONTEXT[stepNumber]}
       </p>
 
-      <p className="text-xs text-gray-400 mb-6">
+      <p className="text-xs text-gray-500 mb-6">
         Kitöltve: {filledCount} / {subsForStep.length} kérdés ezen a lépésen.
         Minden kérdés önállóan mentődik.
       </p>
@@ -87,7 +87,7 @@ export default function StepDimensions({
         return (
           <div key={dimCode} className="mb-6">
             {dimensionCodes.length > 1 && (
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3 px-1">
+              <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3 px-1">
                 {dimCode.replace('_', ' ')}
               </p>
             )}

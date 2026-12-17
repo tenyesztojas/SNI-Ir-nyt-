@@ -33,7 +33,7 @@ export default function LightSkillBridgeSection({ bridge }: Props) {
       )}
 
       {bridge.alreadyHave.length === 0 && (
-        <div className="mb-4 rounded-xl border border-gray-100 bg-gray-50 p-4 text-sm text-gray-400">
+        <div className="mb-4 rounded-xl border border-gray-100 bg-gray-50 p-4 text-sm text-gray-500">
           Még nem jelöltél meg készséget, ami ehhez a munkakörtípushoz kapcsolódik.
         </div>
       )}
@@ -58,7 +58,7 @@ export default function LightSkillBridgeSection({ bridge }: Props) {
         <p className="text-sm text-gray-700">{bridge.nextStepText}</p>
       </div>
 
-      <p className="mt-3 text-xs text-gray-400">
+      <p className="mt-3 text-xs text-gray-500">
         Ez nem vizsga. Csak ötletet ad, mit érdemes még megtanulnod.
       </p>
     </section>
