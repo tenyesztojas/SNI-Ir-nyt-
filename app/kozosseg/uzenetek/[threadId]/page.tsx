@@ -8,11 +8,12 @@ import AutoRefresh from "./AutoRefresh";
 
 export const dynamic = "force-dynamic";
 
-export default async function ChatThreadPage({
-  params,
-}: {
-  params: { threadId: string };
-}) {
+export default async function ChatThreadPage(
+  props: {
+    params: Promise<{ threadId: string }>;
+  }
+) {
+  const params = await props.params;
   const { user } = await getCurrentUserAndProfile();
   if (!user) redirect("/belepes");
 

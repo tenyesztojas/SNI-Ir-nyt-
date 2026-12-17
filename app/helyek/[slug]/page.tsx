@@ -1,5 +1,5 @@
 import Link from "next/link";
-import dynamic from "next/dynamic";
+import PlaceDetailMap from "@/components/PlaceDetailMap";
 import { notFound } from "next/navigation";
 import { Phone, Globe, Mail, MapPin, Star, CheckCircle2, ArrowLeft } from "lucide-react";
 import {
@@ -27,14 +27,7 @@ import PlaceResponseSection from "@/components/PlaceResponseSection";
 import BookingWidget from "@/components/BookingWidget";
 import NavigateButton from "@/components/NavigateButton";
 
-const PlaceDetailMap = dynamic(() => import("@/components/PlaceDetailMapInner"), {
-  ssr: false,
-  loading: () => (
-    <div className="mt-6 flex h-56 items-center justify-center rounded-2xl bg-gray-100 text-sm text-gray-400 sm:h-64">
-      Térkép betöltése...
-    </div>
-  ),
-});
+
 
 function websiteHref(value: string): string {
   if (value.includes("@")) return `mailto:${value}`;
@@ -93,7 +86,8 @@ function pickGradient(str: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-export default async function PlaceDetailPage({ params }: { params: { slug: string } }) {
+export default async function PlaceDetailPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const place = await getPlaceBySlug(params.slug);
   if (!place) notFound();
 

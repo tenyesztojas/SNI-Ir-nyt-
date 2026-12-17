@@ -4,11 +4,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 interface Props {
-  params: { id: string };
-  searchParams: { v?: string };
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ v?: string }>;
 }
 
-export default async function DocxImportPage({ params, searchParams }: Props) {
+export default async function DocxImportPage(props: Props) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const admin = createAdminClient();
 
   // Get course

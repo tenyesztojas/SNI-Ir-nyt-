@@ -14,11 +14,12 @@ const LOC_LABEL: Record<string, string> = {
   hibrid:      "Vegyes (helyszín + otthon)",
 };
 
-export default async function AllasokPage({
-  searchParams,
-}: {
-  searchParams: Record<string, string | undefined>;
-}) {
+export default async function AllasokPage(
+  props: {
+    searchParams: Promise<Record<string, string | undefined>>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const filters = {
     work_type:          searchParams.work_type || undefined,
     category:           searchParams.category  || undefined,

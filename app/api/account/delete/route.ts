@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { cookies } from "@/lib/next-compat/sync-request";
 import { createClient } from "@/lib/supabase/server";
 import { interpretDeleteOwnAccountRpc, interpretDeletionStateRpc } from "@/lib/account/deletionState";
 

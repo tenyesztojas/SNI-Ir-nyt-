@@ -1,5 +1,5 @@
 import { assertSupabaseEnvSafe } from "@/lib/preview-isolation";
-import { cookies } from "next/headers";
+import { cookies } from "@/lib/next-compat/sync-request";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";

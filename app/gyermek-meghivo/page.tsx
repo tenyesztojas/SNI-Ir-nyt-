@@ -43,11 +43,12 @@ function InvalidInvitationNotice() {
   );
 }
 
-export default async function GyermekMeghivoPage({
-  searchParams,
-}: {
-  searchParams: { token?: string };
-}) {
+export default async function GyermekMeghivoPage(
+  props: {
+    searchParams: Promise<{ token?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const token = typeof searchParams.token === "string" ? searchParams.token.trim() : "";
 
   if (!token) {

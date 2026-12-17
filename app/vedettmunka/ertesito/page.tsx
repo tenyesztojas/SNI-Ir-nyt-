@@ -6,11 +6,12 @@ import ErtesitoClient from "./ErtesitoClient";
 export const metadata = { title: "Lehetőségfigyelő – Védett Karrier" };
 export const dynamic = "force-dynamic";
 
-export default async function ErtesitoPage({
-  searchParams,
-}: {
-  searchParams: Record<string, string | undefined>;
-}) {
+export default async function ErtesitoPage(
+  props: {
+    searchParams: Promise<Record<string, string | undefined>>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/belepes?next=/vedettmunka/ertesito");

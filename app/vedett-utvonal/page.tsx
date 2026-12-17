@@ -123,11 +123,12 @@ const PREVIEW_FEATURES: { icon: typeof Bus; title: string; desc: string }[] = [
   { icon: HeartPulse, title: "Pihenőpontok", desc: "Útközbeni pihenőpontokat is javasolunk, ahol szükség van egy kis szünetre." },
 ];
 
-export default async function VedettUtvonalPage({
-  searchParams,
-}: {
-  searchParams: Record<string, string | string[] | undefined>;
-}) {
+export default async function VedettUtvonalPage(
+  props: {
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const { user, profile } = await getCurrentUserAndProfile();
   const enabled = isVedettRouteFeatureEnabled();
 

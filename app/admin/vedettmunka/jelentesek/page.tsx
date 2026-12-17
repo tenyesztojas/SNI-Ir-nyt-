@@ -19,11 +19,12 @@ const STATUS_LABELS: Record<string, string> = {
   dismissed: "Elutasítva",
 };
 
-export default async function AdminJelentesekPage({
-  searchParams,
-}: {
-  searchParams: Record<string, string | undefined>;
-}) {
+export default async function AdminJelentesekPage(
+  props: {
+    searchParams: Promise<Record<string, string | undefined>>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const status = searchParams.status;
   const reports = await adminGetJobReports(status);
 

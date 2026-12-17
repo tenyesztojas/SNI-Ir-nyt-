@@ -13,7 +13,7 @@
 //   vu_native süti jelölő, mint app/layout.tsx isNativeApp) nem jelenik meg.
 //   Csak megjelenítési döntés, semmilyen jogosultság nem függ tőle.
 
-import { cookies, headers } from "next/headers";
+import { cookies, headers } from "@/lib/next-compat/sync-request";
 import { getVedettAppStoreLinks, type StoreLink } from "@/lib/vedett-route/appStoreLinks";
 
 function isNativeAppRequest(): boolean {

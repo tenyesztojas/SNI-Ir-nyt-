@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, use } from "react";
 import { isIosNativeApp } from "@/lib/vedett-route/native/iosAccount";
 import { useFormState, useFormStatus } from "react-dom";
 import { LogIn, Mail, ChevronDown, Users } from "lucide-react";
@@ -19,11 +19,12 @@ function SubmitButton({ label }: { label: string }) {
   );
 }
 
-export default function LoginPage({
-  searchParams,
-}: {
-  searchParams?: { next?: string; error?: string };
-}) {
+export default function LoginPage(
+  props: {
+    searchParams: Promise<{ next?: string; error?: string }>;
+  }
+) {
+  const searchParams = use(props.searchParams);
   // VÉDETT ÚTVONAL NAVIGATION-ONLY PWA sprint (2026-09-21) — ha a Védett
   // Útvonal PWA shell (vagy bármely más hívó) egy "next" visszatérési
   // URL-lel irányított ide, sikeres belépés/regisztráció után oda térünk

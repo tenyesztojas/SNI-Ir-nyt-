@@ -13,7 +13,8 @@ import { TermsForm, PersonalizationForm, WithdrawForm } from './ConsentForms'
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Hozzájárulás – Védett Karrier', robots: { index: false, follow: false } }
 
-export default async function HozzajarulasPage({ searchParams }: { searchParams: { next?: string; visszavonva?: string } }) {
+export default async function HozzajarulasPage(props: { searchParams: Promise<{ next?: string; visszavonva?: string }> }) {
+  const searchParams = await props.searchParams;
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   const next = sanitizeReturnTo(searchParams.next ?? '')
