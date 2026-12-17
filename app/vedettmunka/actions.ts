@@ -189,7 +189,6 @@ export async function submitJobPostWizard(
   data: Record<string, string | string[] | boolean>,
   attributeSlugs: string[]
 ): Promise<{ ok: boolean; error?: string }> {
-  "use server";
   assertLegacyVedettmunkaOpen(); // F2: a régi VédettMunka megszűnt (fail-closed)
   try {
     const supabase = createClient();
@@ -288,7 +287,6 @@ export async function submitJobPostWizard(
 
 export async function saveWorkProfile(slugs: string[], notes: string): Promise<{ ok: boolean; error?: string }> {
   assertLegacyVedettmunkaOpen(); // F2: a régi VédettMunka megszűnt (fail-closed)
-  "use server";
   try {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
