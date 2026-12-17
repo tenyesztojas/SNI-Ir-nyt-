@@ -76,8 +76,8 @@ async function dbChecks() {
   if (mode === 'preflight' && stage === 'karrier' && target === 'A-technical') {
     const head = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim()
     const why = checkAltEvidence(env.VK_RELEASE_ALT_EVIDENCE, head)
-    ok(!why, 'A-technical: alternatív bizonyíték (paritás + mentés + read-only preflight + audit + tulajdonosi kockázatelfogadás; hosztolt kapu: NOT_SATISFIED)', why ?? '')
-    console.log('INFO: A-technical – jóváhagyás nem feltétel, mert funkciókapu nem nyílik; B/C szakaszhoz a teljes kapu kell.')
+    ok(!why, 'A-technical: alternatív bizonyíték (paritás + mentés + read-only preflight + függőségi kapu + E2E + deploy-data jóváhagyás + tulajdonosi kockázatelfogadás; hosztolt kapu: NOT_SATISFIED)', why ?? '')
+    console.log('INFO: A-technical – a pilot-jóváhagyások (legal/dpia/reference/placement) nem feltételek, mert funkciókapu nem nyílik; a telepítés saját adatkezelési jóváhagyása (deploy-data), a függőségi kapu és a böngészős E2E igen. B/C-hez a teljes kapu kell.')
   }
   if (mode === 'preflight' && stage === 'karrier' && target !== 'A-technical') {
     const p = env.VK_RELEASE_HOSTED_TEST_REPORT

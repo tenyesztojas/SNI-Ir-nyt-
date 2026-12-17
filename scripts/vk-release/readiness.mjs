@@ -180,6 +180,8 @@ async function main() {
       'javítsd a fordítási hibát', `tsc ${t.status === 0 ? 'OK' : 'HIBA'} · build ${b.status === 0 ? 'OK' : b.status === -1 ? 'kihagyva' : 'HIBA'}`)
   }
   const appr = new Set((process.env.VK_RELEASE_APPROVALS ?? '').split(',').filter(Boolean))
+  add('approval.deploy_data', appr.has('deploy-data') ? 'PASS' : 'BLOCKED', 'tulajdonosi/jogi jóváhagyás (VK_RELEASE_APPROVALS=…,deploy-data)', 'írásos jóváhagyás', ['A', 'B', 'C'],
+    'a telepítés saját adatkezelési hatása: F1 a meglévő munkáltatói rekordokat új táblába viszi, F2 lezárja/megőrzi a régieket – jogalap és megőrzés írásos jóváhagyása (OWNER_DECISION_PACKAGE.md L0)')
   for (const [k, name] of [['legal', 'jogi dokumentumok'], ['dpia', 'DPIA'], ['reference', 'szakmai referenciaadat-validáció'], ['placement', 'munkaközvetítési jogi minősítés']])
     add(`approval.${k}`, appr.has(k) ? 'PASS' : 'BLOCKED', 'tulajdonosi/külső jóváhagyás (VK_RELEASE_APPROVALS)', 'írásos jóváhagyás', ['B', 'C'], `${name}: írásos jóváhagyás szükséges`)
   const refDir = process.env.VK_REFERENCE_DIR ?? '.vk-test-env/reference'

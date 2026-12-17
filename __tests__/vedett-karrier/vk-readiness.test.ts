@@ -11,7 +11,7 @@ import { evaluateDeps } from '../../scripts/vk-release/dep-gate.mjs'
 import { classifyTestRun, e2eEvidence } from '../../scripts/vk-release/readiness.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'vkrd-')), now = Date.parse('2026-12-17T12:00:00Z'), HEAD = 'a'.repeat(40)
-const REQ = ['deps.audit_production', 'tests.karrier_unit', 'build.production', 'prod.backup_restore', 'prod.ro_preflight', 'repo.secret_scan']
+const REQ = ['deps.audit_production', 'tests.karrier_unit', 'build.production', 'prod.backup_restore', 'prod.ro_preflight', 'repo.secret_scan', 'tests.browser_e2e', 'approval.deploy_data']
 const w = (n: string, s: string) => { const p = join(dir, n); writeFileSync(p, s); return p }
 const ev = (o: Record<string, string> = {}) => ['Mód: PRODUCTION swrhxhbjkrbjrhlcepjb', 'Mentésazonosító: vk-karrier-20261217-110000',
   `Időpont (UTC): ${o.t ?? '2026-12-17T11:00:00'}Z`, 'Oszlopjog-ellenőrzés: OK (…)'].join('\r\n')

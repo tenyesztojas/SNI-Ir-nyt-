@@ -11,7 +11,7 @@ export function checkAltEvidence(p, head, now = Date.now()) {
   if (!(now - Date.parse(r.generated_at) < 24 * 3600e3)) return '24 óránál régebbi vagy érvénytelen időpont'
   if (r.hosted_gate !== 'NOT_SATISFIED') return 'a hosztolt kapu állapota nem NOT_SATISFIED (hamis hosztolt PASS?)'
   // Mélységi védelem: a kötelező ellenőrzéseknek magukban is PASS-nak kell lenniük (egy kézzel átírt "GO" nem elég).
-  for (const id of ['deps.audit_production', 'tests.karrier_unit', 'build.production', 'prod.backup_restore', 'prod.ro_preflight', 'repo.secret_scan']) {
+  for (const id of ['deps.audit_production', 'tests.karrier_unit', 'build.production', 'prod.backup_restore', 'prod.ro_preflight', 'repo.secret_scan', 'tests.browser_e2e', 'approval.deploy_data']) {
     const c = (r.checks ?? []).find(x => x.id === id)
     if (!c || c.status !== 'PASS' || c.commit !== head) return `kötelező ellenőrzés nem PASS erre a commitra: ${id} (${c?.status ?? 'hiányzik'})`
   }

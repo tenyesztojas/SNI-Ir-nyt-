@@ -1,49 +1,47 @@
-# Védett Karrier – release readiness (2026-12-17)
+# Védett Karrier – release readiness (2026-12-17, release candidate)
 
-Géppel olvasható, mindig friss állapot: `scripts/vk-release/readiness.mjs` (Windows: `scripts/vk-release/readiness.ps1`) → `.vk-release/readiness.json`.
-Ez a dokumentum a munkamenet végi pillanatképet és a tulajdonosi döntéseket rögzíti. **A Karrier jelenleg nem élesíthető.**
+Géppel olvasható, mindig friss állapot: `scripts/vk-release/readiness.mjs` (Windows: `scripts/vk-release/readiness.ps1 [-E2E]`) →
+`.vk-release/readiness.json`. Ez a dokumentum pillanatkép. **A Karrier jelenleg nem élesíthető: A, B és C szakasz NO-GO.**
+
+Release candidate: ág `release/karrier-rc-next15` (a `995ad22`-ből). Production: `65ab770` (hotfix, PASS). Hosztolt kapu: **NOT_SATISFIED**.
 
 ## 1. Szakaszok és döntés
 
-| Szakasz | Jelentés | Döntés | Blokkolók |
+| Szakasz | Jelentés | Döntés | Hiányzó bizonyíték / jóváhagyás |
 |---|---|---|---|
-| **A – technikai telepítés zárt funkciókapukkal** | kód + DB (F1–F5), új adatkezelés nem nyílik; `vk_settings` kapcsolók zárva | **NO-GO** | friss production mentés + izolált visszaállítás; friss read-only preflight; build a tulajdonos gépén; tulajdonosi kockázatelfogadás (D1) |
-| **B – korlátozott pilot** | allowlistes felhasználók, kapuk nyitása | **NO-GO** | A; hosztolt teszt (NOT_SATISFIED) vagy erről szóló döntés; jogi, DPIA, referencia-validáció, munkaközvetítési minősítés; v0.5 referenciacsomag; production függőségek (Next ≥ 15.5.28) |
+| **A – technikai telepítés zárt funkciókapukkal** | kód + DB (F1–F5); funkciókapuk zárva | **NO-GO** | böngészős E2E a Windows gépen (`tests.browser_e2e`); friss production mentés + izolált visszaállítás (`prod.backup_restore`); friss read-only preflight (`prod.ro_preflight`); a telepítés adatkezelési jóváhagyása (`approval.deploy_data`, L0); tulajdonosi kockázatelfogadás (D1) |
+| **B – korlátozott pilot** | allowlistes felhasználók, kapuk nyitása | **NO-GO** | A; hosztolt teszt vagy erről szóló döntés (D3); L1–L5 jogi/szakmai jóváhagyás; v0.5 referenciacsomag |
 | **C – nyilvános indulás** | mindenki | **NO-GO** | B; a pilot értékelése |
 
-A hosztolt tesztkapu állapota: **NOT_SATISFIED**. Az A szakasz alternatív útja (`VK_RELEASE_STAGE_TARGET=A-technical`) csak akkor
-enged, ha a readiness-jelentés ugyanarra a commitra, 24 órán belül A=GO, és tartalmazza a tulajdonos kifejezett kockázatelfogadását.
-Alapértelmezésben a `release-check` változatlanul a hosztolt jelentést és a négy jóváhagyást követeli.
+A függőségi kapu (`deps.audit_production`) mostantól **mindhárom** szakaszt blokkolja, és a `release-check.mjs` minden célra
+önállóan is lefuttatja (critical sosem menthető fel; ismeretlen állapot = FAIL). Az RC-n: **0 critical, 0 high → PASS**.
+Az A-technical alternatív bizonyíték csak akkor fogadható el, ha a readiness-jelentésben a kötelező ellenőrzések (függőség, unit, build,
+E2E, mentés, preflight, titokkeresés, deploy-data) mind PASS ugyanerre a commitra; egy kézzel átírt „GO” elutasításra kerül.
 
-## 2. Ellenőrzések (pillanatkép, release ág HEAD)
+## 2. Ellenőrzések az RC-n (ebben a munkamenetben, Linux konténer)
 
-| Ellenőrzés | Állapot | Forrás |
-|---|---|---|
-| Windows paritás (ALT-DOCKER-PARITY) | PASS – újrafelhasznált bizonyíték, hatókör változatlan | ba6bd01, tulajdonos |
-| Mentési önteszt (SELFTEST) | PASS – újrafelhasznált, **nem production-bizonyíték** | 8f3a4ed, tulajdonos |
-| Production read-only tényállás | változatlan: PG 17.6, Vault 0.3.1, napló max 20261211000060, Karrier-verzió 0, HMAC-kulcs 0, hotfix-trigger és employer_note-védelem ép, érvénytelen employers-státusz 0 | MCP read-only lekérdezés, 2026-12-17 |
-| Friss production preflight JSON (`--phase=pre`) | NOT_RUN – élesítés előtt 24 órán belül kell | tulajdonos gépe |
-| Friss production mentés + visszaállítás | NOT_RUN | tulajdonos gépe |
-| Karrier unit tesztek | PASS 519/519 | node --test |
-| tsc / lint / production build | PASS / 0 hiba (25 figyelmeztetés, változatlan) / PASS | nem titkos `.invalid` build-változókkal |
-| Kereszt-modul unit tesztek | Route 3145/3154 – a 9 hiba ismert baseline (forrásszintű, egyik sem importál módosított csomagot); family, security, hooks, rest-points PASS | node --test |
-| Production függőségek | FAIL: critical 2, high 3 (B/C-t blokkolja; A-nál a jelenlegi élesnél nem rosszabb) | npm audit |
-| Titokkeresés (követett fájlok + új commitok) | PASS | readiness + bundle-ellenőrzés |
-| Hosztolt teszt | BLOCKED – NOT_SATISFIED | – |
-| Jogi / DPIA / referencia / munkaközvetítés | BLOCKED – nincs írásos jóváhagyás | – |
-| v0.5 referenciacsomag | BLOCKED – `vk-reference-data-v1.json`, `vk-skills-description-hu.json` hiányzik | – |
+| Ellenőrzés | Eredmény |
+|---|---|
+| Karrier unit | **529/529** (TAP-összesítőből; 0 skipped/cancelled) |
+| Védett Útvonal | 3146/3154 – a 8 hiba **azonos** a production `65ab770` 8 hibájával (név szerint összevetve) |
+| Védett Család / security / hooks / rest-points | 32/32 · 18/18 · 5/5 · 27/27 |
+| TypeScript · lint · production build | 0 hiba · 0 hiba (26 korábbi figyelmeztetés) · PASS |
+| npm audit (production / teljes) | 0 critical, 0 high / 0 critical, 0 high |
+| Readiness negatív tesztek (megkerülés, fail-closed, tesztfuttató, E2E-bizonyíték) | 16/16 |
+| PowerShell-szkriptek (readiness, E2E, ZIP-import, paritás) | szintaxis OK (pwsh 7.5 parser) – **a Windows PS 5.1 futtatás: NOT_RUN** |
+| Böngészős E2E (asztali + mobil) | **NOT_RUN** – csak a Windows gépen futtatható (helyi Docker) |
+| Korábbi bizonyítékok | Windows-paritás `ba6bd01` 10/10 és mentési önteszt `8f3a4ed` 12/12 – **érvényes** (hatókörük nem változott) |
 
-Nem futott (NOT_RUN): böngészős E2E, PostgREST/RLS HTTP-teszt, hosztolt teszt, production mentés, PDF-export kézi ellenőrzése.
+A Windows-futtatás `tests.karrier_unit: pass ? / fail ?` hibájának oka: a Node 23+ nem-TTY kimeneten is a `spec` riportert használja,
+így nem volt TAP-összesítő. Javítás: explicit `--test-reporter=tap`, pontos számok, hibaosztályok; nulla futott teszt sosem PASS.
+A JSON UTF-8 BOM-mal készül, a PowerShell-konzol UTF-8-ra áll.
 
-## 3. E munkamenet javításai
+## 3. E munkamenet változásai
 
-- Függőségek: next 14.2.5 → 14.2.35 + semver-en belüli tranzitív javítások (production 18 → 13; critical 2 → 2, high 8 → 3).
-- F2-hiba: a rosszul elhelyezett függvényszintű `'use server'` eltávolítva (Next 15 alatt fordítási hiba lett volna; viselkedés változatlan).
-- Biztonság: a régi értesítő-leiratkozás időállandó HMAC-összehasonlítást és szigorú bemenet-ellenőrzést kapott (opt-out a lezárás után is működik).
-- Akadálymentesség: 72 halvány szürke szöveg (≈1,7–2,9:1) → `text-gray-500` (≈4,8:1) 30 Karrier-fájlban, statikus regressziós teszttel. Teljes WCAG-megfelelőséget ez nem igazol.
-- Referenciaadat: szakértői validációs CSV-export (forrás / érték / bizonytalanság / jóváhagyás külön, mindig „NEM VALIDÁLT”).
-- Release: egységes readiness-jelentés, PowerShell 5.1 belépési pont, opt-in A-technical kapu, bizonyíték-nyilvántartás.
-- Izolált Next 15.5.31 vizsgálat külön ágon (build PASS), a release ágba nem került.
+Next.js 15.5.31 (hatáselemzés: `NEXT15_MIGRATION_IMPACT.md`), maplibre-gl 5.24.2, zod 4.6.7, adm-zip 0.6.1, postcss 8.5.35,
+nem-major audit-javítások (`docs/security/DEPENDENCY_AUDIT_BACKLOG.md`); 7 lint-hiba javítva a szabály kikapcsolása nélkül; fail-closed
+függőségi kapu; Windows tesztfuttató és UTF-8; natív Windows E2E-futtató (`scripts/vk-test-env/run-e2e-windows.ps1`); v0.5
+referencia-ZIP importáló (`scripts/vk-test-env/import-reference-zip.ps1`).
 
 ## 4. Célzott biztonsági audit – eredmény
 
@@ -66,18 +64,9 @@ Karrier release része (élesben még a régi kód fut). Javított lelet: lásd 
   **után** nem kompatibilisnek tekintendő (az F2 zárja a régi táblákat); ezt nem teszteltük. Production DB-visszaállítás a mentésből
   **csak külön tulajdonosi jóváhagyással**; automatikus, adatvesztő rollback nincs.
 
-## 6. Összevont tulajdonosi döntések
+## 6. Összevont döntési csomag
 
-| # | Döntés | Javaslat | Alternatíva | Kockázat | Költség | Következmény |
-|---|---|---|---|---|---|---|
-| D1 | A szakasz alternatív bizonyítékkal (hosztolt teszt nélkül) | **Elfogadás** a friss production mentés és preflight után, `.vk-release/alt-risk-acceptance.json` aláírásával | várni hosztolt projektre (fizetős vagy szabad hely) | a DDL tényleges lefutása hosztolt platformon nem előzetesen igazolt; mérsékli: egy tranzakció, PG 17.6 paritás, read-only preflight | 0 Ft | A=GO lehet; B/C változatlanul zárt |
-| D2 | Next.js biztonsági migráció 15.5.x-re | **Elfogadás** külön ágon, a Karrier A szakasza után, minden modul kézi regressziójával | 14.2.35-ön maradni (ismert critical RCE/SSRF advisory-k) | keretrendszer-váltás minden modulban (44 fájl codemod) | 0 Ft, fejlesztési idő | B/C feltétele; a jelenlegi éles oldal kitettségét is csökkenti |
-| D3 | Hosztolt teszt B előtt | **Felülvizsgálat** a pilot előtt (pl. ideiglenesen szabaduló ingyenes hely) | a B szakaszt is alternatív bizonyítékkal | pilotnál valódi felhasználói adat | 0 Ft / fizetős opció | dönti a B kapu módját |
-| D4 | Jogi dokumentumok, DPIA, munkaközvetítési minősítés | írásos jóváhagyás szakértőtől | pilot elhalasztása | jogi | külső | B feltétele |
-| D5 | v0.5 referenciacsomag és szakmai validáció | a csomag átadása + szakértői validáció a CSV-exporton | pilot referenciaadat nélkül (ismeretlen = üres) | szakmai | külső | B feltétele |
-| D6 | maplibre-gl / adm-zip / zod major frissítés | az érintett modulok gazdáival külön | maradás + kitettségcsökkentés | XSS (térkép), zip bomb | 0 Ft | B/C audit-kapu |
-
-A kockázatelfogadás formátuma (helyi, gitignore-olt fájl, nem kerül a repóba):
-`{"accepted_by":"<név>","accepted_at":"<ISO idő>","scope":"A-technical","commit":"<HEAD teljes SHA>"}`
+Lásd `OWNER_DECISION_PACKAGE.md` – egyetlen lista a tulajdonosi, jogi, szakmai és élesítési döntésekről (L0–L5, D1–D4).
+Egyik sincs megadva; a rendszer egyiket sem tekinti automatikusan teljesültnek.
 
 Új infrastruktúraköltség: **0 Ft**.
