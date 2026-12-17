@@ -67,6 +67,19 @@ kerülheti meg a hozzájárulási kaput, és funkciókapu ehhez sem nyitható.
 | Jelentés | a felhasználó gépén: `.vk-test-env\parity-report.md` (a repóba nem kerül) |
 | Nem igazolt | hosztolt platformon a DDL tényleges lefutása; production adatméret; Auth/Vercel konfiguráció (MANUAL) |
 
+### 5b. Rögzített bizonyíték – Karrier mentés/visszaállítás önteszt (SELFTEST)
+
+| Mező | Érték |
+|---|---|
+| Kategória | SELFTEST – szintetikus adat; **nem production release-bizonyíték, nem teljes Supabase katasztrófa-helyreállítás** |
+| Commit | `8f3a4ed188d734876a4469e2e65a367be4cf706f` |
+| Eredmény | 12/12 sikeres ellenőrzés – a tulajdonos natív Windows PowerShell 5.1-en futtatta |
+| Mentésazonosító / időpont | `vk-selftest-20261217-131929` · 2026-12-17T12:20:14Z |
+| Manifest (eredeti = visszaállított) SHA256 | `b6a2b48c8aef790fba49a5848defcc78724d46257acfccfb1663e103af5cc342` |
+| Igazolt | konzisztens snapshot, dump, AES-256-CBC + HMAC-SHA256 (PBKDF2 300k), visszafejtés, izolált visszaállítás, oszlopjogok, RLS USING/WITH CHECK, FK-k, negatív hibainjektálás, bájtazonos manifest |
+
+Géppel olvasható nyilvántartás: `docs/vedett-karrier/evidence-registry.json` (a readiness.mjs ebből dönti el, érvényes-e még a bizonyíték).
+
 ## 6. Fennmaradó technikai akadályok (2026-12-17)
 
 1. **Friss Karrier-mentés** (`backup-and-restore-test-karrier.ps1`, production mód) és `verify-backup-evidence-karrier.ps1` PASS – még nincs.
