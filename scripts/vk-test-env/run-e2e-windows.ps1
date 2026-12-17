@@ -1,6 +1,11 @@
 ﻿<#
 Védett Karrier – böngészős E2E natív Windows PowerShell 5.1-en (WSL nélkül), kizárólag helyi Docker-Supabase-en.
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\vk-test-env\run-e2e-windows.ps1 [-Keep]
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\vk-test-env\run-e2e-windows.ps1 [-Keep] [-Fresh]
+Folytathatóság: a sikeres előkészítő lépéseket a .vk-test-env\e2e-state.json rögzíti (commit + a saját DB-konténer azonosítója).
+Megszakítás után azonos commiton és ugyanazon a még futó saját stacken ezeket nem futtatja újra (-Fresh: mindent elölről).
+Minden külső parancs időkorláttal, stdin nélkül (< nul) fut, 30 mp-enként látható állapotsort ír; időtúllépéskor csak a saját
+folyamatfáját állítja le. Böngésző: elsődlegesen a rendszer Microsoft Edge (channel msedge, letöltés nélkül, automatikusan frissül);
+ha nincs, a rögzített Playwright saját Chromiuma a projekt .vk-test-env\ms-playwright mappájába.
 
 Újrahasznosít, nem duplikál:
   1. run-parity-windows.ps1 -Keep  – VÁLTOZATLANUL: izolált stack (project_id vk-karrier-parity, automatikus portkészlet,
@@ -13,7 +18,7 @@ projekt konténereihez/folyamataihoz nem nyúl; a saját stacket a végén leál
 Kimenet: .vk-test-env\e2e-report.md (commit, lépésenként PASS/FAIL/SKIP). Kilépési kód: 0 = minden PASS.
 #>
 [CmdletBinding()]
-param([switch]$Keep)
+param([switch]$Keep, [switch]$Fresh)
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
@@ -26,7 +31,7 @@ $Logs = Join-Path $Base 'logs'
 $ProjectId = 'vk-karrier-parity'
 $CliVersion = '3.6.0'
 $SB = "cd /d `"$Stack`" && npx --yes supabase@$CliVersion"
-$PwVersion = '1.51.1'                               # a lockfile @playwright/test verziója
+$PwVersion = '1.66.0'                               # aktuális Playwright (az 1.51.1 csak a Next opcionális peer-tartománya volt, nem projektfüggőség)
 $FamilyRef = 'csyjctsgmmxubibwrapv'; $ProdRef = 'swrhxhbjkrbjrhlcepjb'
 $Results = New-Object System.Collections.ArrayList
 $Failed = $false; $StackUp = $false; $Dev = $null; $DevPort = 0
@@ -43,10 +48,31 @@ function Mask-File([string]$p) {
     [IO.File]::WriteAllText($p, $t)
   }
 }
-function Run-Cmd([string]$name, [string]$cmdline) {   # cmd /s /c: nincs PS 5.1 stderr-csapda; a kimenet maszkolt naplóba
+function Last-Line([string]$p) {   # a futó folyamat naplójának utolsó nem üres sora (megosztott olvasás, maszkolva)
+  try {
+    $fs = New-Object IO.FileStream($p, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+    try { if ($fs.Length -gt 4096) { [void]$fs.Seek(-4096, [IO.SeekOrigin]::End) }; $t = (New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8)).ReadToEnd() } finally { $fs.Dispose() }
+    $l = @(($t -split "[\r\n]+") | Where-Object { $_.Trim() }) | Select-Object -Last 1
+    if (-not $l) { return '' }
+    $l = [regex]::Replace([regex]::Replace("$l", '(eyJ|sb_secret_)[A-Za-z0-9._-]+', '$1***'), '(postgres(ql)?://[^:\s]+:)[^@\s]+@', '$1***@')
+    if ($l.Length -gt 110) { $l = $l.Substring(0, 110) + '…' }; return $l
+  } catch { return '' }
+}
+function Run-Cmd([string]$name, [string]$cmdline, [int]$TimeoutSec = 900) {
+  # cmd /s /c: nincs PS 5.1 stderr-csapda; stdin = nul (interaktív kérdés nem akaszthatja meg); időkorlát; csak a saját PID-fa áll le
   $log = Join-Path $Logs "e2e-$name.log"
-  & cmd.exe /d /s /c "`"($cmdline) > `"$log`" 2>&1`""
-  $rc = $LASTEXITCODE; Mask-File $log; return $rc
+  $p = Start-Process -FilePath 'cmd.exe' -ArgumentList "/d /s /c `"($cmdline) < nul > `"$log`" 2>&1`"" -PassThru -WindowStyle Hidden
+  $null = $p.Handle   # PS 5.1: a kilépési kód csak gyorsítótárazott handle mellett olvasható
+  $sw = [Diagnostics.Stopwatch]::StartNew(); $next = 30
+  while (-not $p.WaitForExit(5000)) {
+    if ($sw.Elapsed.TotalSeconds -ge $TimeoutSec) {
+      & taskkill.exe /PID $p.Id /T /F 2>$null | Out-Null; Mask-File $log
+      Add-Content -Path $log -Encoding UTF8 -Value "IDŐTÚLLÉPÉS: $TimeoutSec mp után a futtató leállította (csak a saját folyamatfát)"
+      Write-Host "    IDŐTÚLLÉPÉS ($TimeoutSec mp) – $name" -ForegroundColor Red; return 124
+    }
+    if ($sw.Elapsed.TotalSeconds -ge $next) { Write-Host ("    … {0,4} mp · {1}" -f [int]$sw.Elapsed.TotalSeconds, (Last-Line $log)); $next += 30 }
+  }
+  $p.WaitForExit(); $rc = $p.ExitCode; Mask-File $log; return $rc
 }
 function Capture([string]$cmdline) {
   $tmp = Join-Path $Base ("cap-" + [guid]::NewGuid().ToString('N') + '.tmp')
@@ -56,7 +82,7 @@ function Capture([string]$cmdline) {
 function Lf([string]$n) { ($n -replace '[^A-Za-z0-9]+', '_') }
 function Step([string]$name, [scriptblock]$body) {
   if ($script:Failed) { [void]$Results.Add(@($name, 'SKIP (korábbi hiba)')); Write-Host ("{0,-58} SKIP" -f $name); return }
-  $ok = $false; $why = ''
+  $ok = $false; $why = ''; Write-Host ("== {0}  ({1})" -f $name, (Get-Date).ToString('HH:mm:ss')) -ForegroundColor Cyan
   try { $ok = [bool](& $body) } catch { $why = $_.Exception.Message }
   $res = if ($ok) { 'PASS' } elseif ($why) { "FAIL – $why" } else { 'FAIL' }
   [void]$Results.Add(@($name, $res)); Write-Host ("{0,-58} {1}" -f $name, $res)
@@ -73,7 +99,20 @@ function Port-Free([int]$port) {
   }
   $true
 }
-function Run-Step([string]$name, [string]$cmdline) { (Run-Cmd (Lf $name) $cmdline) -eq 0 }
+function Run-Step([string]$name, [string]$cmdline, [int]$TimeoutSec = 900) { (Run-Cmd (Lf $name) $cmdline $TimeoutSec) -eq 0 }
+# ---- folytathatóság: csak azonos commit + ugyanaz a (még futó) saját DB-konténer esetén ----
+$StatePath = Join-Path $Base 'e2e-state.json'
+$Head = (& git -C $Root rev-parse HEAD 2>$null)
+$State = $null; $Resumed = New-Object System.Collections.ArrayList
+function Db-ContainerId { $r = Capture "docker inspect -f `"{{.Id}}`" supabase_db_$ProjectId"; if ($r[0] -eq 0) { $r[1].Trim() } else { '' } }
+function Save-State { $script:State | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 $StatePath }
+function Resumable([string]$name, [scriptblock]$body) {
+  if ($script:State -and @($script:State.done) -contains $name -and -not $script:Failed) {
+    [void]$Resumed.Add($name); [void]$Results.Add(@($name, 'PASS')); Write-Host ("{0,-58} PASS (folytatva: korábban PASS ugyanezen a commiton és stacken)" -f $name); return
+  }
+  Step $name $body
+  if (-not $script:Failed -and $script:State) { $script:State.done = @(@($script:State.done) + $name); Save-State }
+}
 function Load-Creds { Get-Content (Join-Path $Base 'credentials.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json }
 $SecretEnv = 'VK_TEST_DB_URL', 'VK_TEST_ANON_KEY', 'VK_TEST_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
   'E2E_EMPLOYER_EMAIL', 'E2E_EMPLOYER_PASSWORD', 'E2E_EMPLOYER2_EMAIL', 'E2E_EMPLOYER2_PASSWORD', 'E2E_ADMIN_EMAIL', 'E2E_ADMIN_PASSWORD'
@@ -83,6 +122,14 @@ try {
   foreach ($v in $SecretEnv + @('VK_TEST_PROJECT_REF', 'VK_RELEASE_DB_URL', 'SUPABASE_ACCESS_TOKEN', 'SUPABASE_DB_PASSWORD', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
   $env:MSYS_NO_PATHCONV = '1'; $env:NEXT_TELEMETRY_DISABLED = '1'; $env:DO_NOT_TRACK = '1'; $env:SUPABASE_TELEMETRY_DISABLED = '1'
 
+  if (-not $Fresh -and (Test-Path $StatePath)) {
+    try {
+      $st = Get-Content $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
+      $cid = Db-ContainerId
+      if ($st.commit -eq $Head -and $cid -and $st.db_container -eq $cid) { $State = $st; $StackUp = $true; Write-Host "FOLYTATÁS: azonos commit és saját stack ($($cid.Substring(0, 12))); kész lépések: $(@($st.done).Count)" -ForegroundColor Yellow }
+      else { Write-Host 'INFO: a korábbi állapot nem folytatható (más commit vagy nincs meg ugyanaz a saját stack) – teljes futás' }
+    } catch { Write-Host 'INFO: az állapotfájl nem olvasható – teljes futás' }
+  }
   Step 'env-fajl-or (nincs hosztolt Supabase a .env* fajlokban)' {
     # A `next dev` betölti a repó .env* fájljait; ha bármelyik hosztolt Supabase-re mutat, nem indulunk el (a fájlokat nem módosítjuk).
     $bad = @()
@@ -93,11 +140,13 @@ try {
     if ($bad.Count) { throw ("hosztolt Supabase-hivatkozás: " + ($bad -join ', ') + " – nevezd át ideiglenesen (pl. .env.local -> .env.local.off), majd futtasd újra") }
     $true
   }
-  Step 'paritasos futtato -Keep (valtozatlan, sajat stack)' {
+  Resumable 'paritasos futtato -Keep (valtozatlan, sajat stack)' {
     $p = Join-Path $Root 'scripts\vk-test-env\run-parity-windows.ps1'
     & powershell -NoProfile -ExecutionPolicy Bypass -File $p -Keep | Out-Host
     $rc = $LASTEXITCODE; $script:StackUp = $true
     if ($rc -ne 0) { throw 'a paritásos futtató nem PASS (lásd .vk-test-env\parity-report.md)' }
+    $cid = Db-ContainerId; if (-not $cid) { throw 'a saját DB-konténer nem azonosítható' }
+    $script:State = [pscustomobject]@{ commit = $Head; db_container = $cid; done = @() }; Save-State
     $true
   }
   Step 'helyi kapcsolati adatok (sajat stack)' {
@@ -111,21 +160,32 @@ try {
     if ($env:VK_TEST_LEGACY_USER_ID -notmatch '^[0-9a-f-]{36}$') { throw 'E2E_LEGACY_ID hiányzik' }
     $true
   }
-  Step 'legacy fixture + F1 atomi + F2 (apply-db)' { Run-Step 'legacy fixture + F1 atomi + F2 (apply-db)' 'node scripts/vk-test-env/apply-db.mjs --apply --with-fixture' }
-  Step 'B munkaltato (helyi GoTrue)' { Run-Step 'B munkaltato (helyi GoTrue)' 'node scripts/vk-test-env/create-test-users.mjs --confirm-emails --register-b' }
-  Step 'PostgREST/RLS (valodi API, F2)' {
+  Resumable 'legacy fixture + F1 atomi + F2 (apply-db)' { Run-Step 'legacy fixture + F1 atomi + F2 (apply-db)' 'node scripts/vk-test-env/apply-db.mjs --apply --with-fixture' }
+  Resumable 'B munkaltato (helyi GoTrue)' { Run-Step 'B munkaltato (helyi GoTrue)' 'node scripts/vk-test-env/create-test-users.mjs --confirm-emails --register-b' }
+  Resumable 'PostgREST/RLS (valodi API, F2)' {
     $env:VK_EXPECT_F2 = '1'
     try { Run-Step 'PostgREST/RLS (valodi API, F2)' 'node scripts/vk-test-env/postgrest-rls-test.mjs' } finally { Remove-Item Env:VK_EXPECT_F2 -ErrorAction SilentlyContinue }
   }
-  Step 'referencia-import (szintetikus)' { Run-Step 'referencia-import (szintetikus)' 'node scripts/vk-test-env/reference-import-test.mjs' }
+  Resumable 'referencia-import (szintetikus)' { Run-Step 'referencia-import (szintetikus)' 'node scripts/vk-test-env/reference-import-test.mjs' }
   if (Test-Path (Join-Path $Base 'reference\vk-reference-data-v1.json')) {
     Step 'v0.5 referenciacsomag (helyi DB: FK, tartomany, ismetelt import)' { Run-Step 'v0.5 referenciacsomag (helyi DB: FK, tartomany, ismetelt import)' 'node scripts/vk-test-env/reference-data-check.mjs' }
   } else { Write-Host 'INFO: nincs v0.5 referenciacsomag – ez külön kapu (reference.package); az E2E a szintetikus importtal fut' }
-  Step "pg + playwright $PwVersion + chromium (--no-save)" {
-    # egyetlen --no-save telepítés (különben az npm a korábbi --no-save csomagot eltávolíthatja); a böngésző a felhasználói profilba kerül
-    $n = Lf "pg + playwright $PwVersion + chromium (--no-save)"
-    if ((Run-Cmd "$n-npm" "npm i --no-save --no-package-lock --no-audit --no-fund pg@8 playwright@$PwVersion") -ne 0) { throw 'npm i' }
-    (Run-Cmd $n "npx --no-install playwright install chromium") -eq 0
+  Step "bongeszo (pg + playwright $PwVersion; rendszer-Edge vagy Chromium)" {
+    # egyetlen --no-save telepítés (különben az npm a korábbi --no-save csomagot eltávolíthatja)
+    $n = Lf "bongeszo (pg + playwright $PwVersion; rendszer-Edge vagy Chromium)"
+    if ((Run-Cmd "$n-npm" "npm i --no-save --no-package-lock --no-audit --no-fund pg@8 playwright@$PwVersion" 600) -ne 0) { throw 'npm i (pg, playwright) – lásd a -npm naplót' }
+    Remove-Item Env:E2E_BROWSER_CHANNEL, Env:PLAYWRIGHT_BROWSERS_PATH -ErrorAction SilentlyContinue
+    $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if ($edge) {
+      $env:E2E_BROWSER_CHANNEL = 'msedge'
+      if ((Run-Cmd "$n-edge" 'node scripts/vk-test-env/browser-check.mjs' 150) -eq 0) { Write-Host "    $(Last-Line (Join-Path $Logs "e2e-$n-edge.log"))"; return $true }
+      Write-Host '    a rendszer-Edge nem indítható – tartalék: Playwright Chromium' -ForegroundColor Yellow
+      Remove-Item Env:E2E_BROWSER_CHANNEL -ErrorAction SilentlyContinue
+    }
+    $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $Base 'ms-playwright'   # projekt-helyi, gitignore-olt; megszakadt telepítés nem szennyezi a profilt
+    if ((Run-Cmd "$n-install" 'npx --no-install playwright install chromium' 1200) -ne 0) { throw 'playwright install chromium – lásd a -install naplót (időtúllépés: 1200 mp)' }
+    if ((Run-Cmd "$n-chromium" 'node scripts/vk-test-env/browser-check.mjs' 150) -ne 0) { throw 'a letöltött Chromium nem indítható – lásd a -chromium naplót' }
+    Write-Host "    $(Last-Line (Join-Path $Logs "e2e-$n-chromium.log"))"; $true
   }
   Step 'next dev (sajat folyamat, szabad port, helyi kulcsok)' {
     foreach ($p in 3100..3199) { if (Port-Free $p) { $script:DevPort = $p; break } }
@@ -154,7 +214,7 @@ try {
       foreach ($k in 'EMPLOYER', 'EMPLOYER2', 'ADMIN') { Set-Item "Env:E2E_${k}_EMAIL" $c."E2E_${k}_EMAIL"; Set-Item "Env:E2E_${k}_PASSWORD" $c."E2E_${k}_PASSWORD" }
       $env:E2E_VIEWPORT = $vp
       Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Root "e2e-results\$vp\results.json")   # elavult eredmény ne számítson
-      if ((Run-Cmd $n 'node scripts/e2e/vedett-karrier-employer-e2e.mjs') -ne 0) { return $false }
+      if ((Run-Cmd $n 'node scripts/e2e/vedett-karrier-employer-e2e.mjs' 1500) -ne 0) { return $false }
       $res = Join-Path $Root "e2e-results\$vp\results.json"   # hamis PASS ellen: a lépések tényleges eredménye
       if (-not (Test-Path $res)) { throw 'nincs results.json' }
       $steps = @((Get-Content $res -Raw -Encoding UTF8 | ConvertFrom-Json).results)
@@ -164,19 +224,26 @@ try {
     }
   }
   Step 'F2 regi VedettMunka URL-ek (HTTP)' { Run-Step 'F2 regi VedettMunka URL-ek (HTTP)' 'node scripts/vk-test-env/legacy-sunset-http-test.mjs' }
-  Step 'E2E Karrieriranytu (asztali + mobil)' { Run-Step 'E2E Karrieriranytu (asztali + mobil)' 'node scripts/e2e/vedett-karrier-discovery-e2e.mjs' }
+  Step 'E2E Karrieriranytu (asztali + mobil)' { Run-Step 'E2E Karrieriranytu (asztali + mobil)' 'node scripts/e2e/vedett-karrier-discovery-e2e.mjs' 1200 }
 } catch {
   $Failed = $true; Write-Host "MEGSZAKÍTVA: $($_.Exception.Message)" -ForegroundColor Red
 } finally {
   if ($Dev -and -not $Dev.HasExited) { & taskkill.exe /PID $Dev.Id /T /F 2>$null | Out-Null }   # csak a saját folyamatfa
   foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'NEXT_PUBLIC_SITE_URL')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
-  if ($StackUp -and -not $Keep) {   # a CLI a project_id alapján csak a saját konténereket/volumeneket kezeli; --all SOHA
+  if ($StackUp -and -not $Keep -and -not $Failed) { Remove-Item -Force -ErrorAction SilentlyContinue $StatePath }   # leállított stackre nem lehet folytatni
+  if ($StackUp -and $Failed -and -not $Keep) {
+    # hiba után a saját stack fut tovább, hogy az újraindítás a kész lépéseket folytathassa (más projekt erőforrását nem érinti)
+    Write-Host "INFO: a saját stack ($ProjectId) fut a folytatáshoz. Újrafuttatás: ugyanez a parancs. Leállítás: cd /d `"$Stack`" && npx supabase@$CliVersion stop --project-id $ProjectId --no-backup" -ForegroundColor Yellow
+  } elseif ($StackUp -and -not $Keep) {   # a CLI a project_id alapján csak a saját konténereket/volumeneket kezeli; --all SOHA
     [void](Run-Cmd 'stop' "$SB stop --project-id $ProjectId --no-backup --workdir `"$Stack`"")
   }
   $commit = (& git -C $Root rev-parse HEAD 2>$null)
   $lines = @('# Védett Karrier – böngészős E2E (natív Windows, helyi Docker)', '', "Futás: $((Get-Date).ToUniversalTime().ToString('s'))Z  ·  commit: $commit", '',
     'Cél: helyi Docker (nem hosztolt; production-bizonyítékként nem fogadható el) · bizonyítékkategória: LOCAL-DOCKER-E2E', '',
-    '| Lépés | Eredmény |', '|---|---|') + ($Results | ForEach-Object { "| $($_[0]) | $($_[1]) |" }) + @('', "Összesítés: $(if ($Failed) { 'FAIL' } else { 'PASS' })")
+    '| Lépés | Eredmény |', '|---|---|') + ($Results | ForEach-Object { "| $($_[0]) | $($_[1]) |" }) + @('',
+    "Böngésző: $(if ($env:E2E_BROWSER_CHANNEL) { 'rendszer Microsoft Edge (msedge)' } else { "Playwright $PwVersion Chromium" })",
+    "Folytatott lépések (korábbi PASS, azonos commit és saját DB-konténer): $(if ($Resumed.Count) { $Resumed -join '; ' } else { 'nincs' })", '',
+    "Összesítés: $(if ($Failed) { 'FAIL' } else { 'PASS' })")
   $lines | Set-Content -Encoding UTF8 (Join-Path $Base 'e2e-report.md')
   Write-Host "Jelentés: $(Join-Path $Base 'e2e-report.md')"
   [Console]::OutputEncoding = $PrevConsoleEnc

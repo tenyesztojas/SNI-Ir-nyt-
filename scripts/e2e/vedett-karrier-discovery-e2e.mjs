@@ -62,7 +62,8 @@ await db.end()
 
 // ── Böngésző ──
 const { chromium, devices } = await import('playwright')
-const browser = await chromium.launch()
+// E2E_BROWSER_CHANNEL=msedge: rendszer-Edge (Windows); üres: Playwright Chromium
+const browser = await chromium.launch(env.E2E_BROWSER_CHANNEL ? { channel: env.E2E_BROWSER_CHANNEL } : {})
 let fail = 0, results_count = 0
 const ok = (c, n, why = '') => { results_count++; console.log(`${c ? 'PASS' : 'FAIL'}: ${n}${c ? '' : ' – ' + why}`); if (!c) fail++ }
 for (const vp of ['desktop', 'mobile']) {
