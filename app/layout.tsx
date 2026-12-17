@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { cookies, headers } from "@/lib/next-compat/sync-request";
+import { cookies, headers } from "next/headers";
 import "@fontsource/nunito/400.css";
 import "@fontsource/nunito/500.css";
 import "@fontsource/nunito/600.css";
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -34,7 +34,9 @@ export default function RootLayout({
   // Nonce-alapú CSP: a middleware requestenként generál nonce-t és átadja x-nonce headerben.
   // Next.js 14 App Router automatikusan alkalmazza a nonce-t a saját inline scriptjeire.
   // Az itt lévő custom inline scriptek kézzel kapják meg.
-  const nonce = headers().get("x-nonce") ?? undefined;
+  const requestHeaders = await headers();
+  const cookieStore = await cookies();
+  const nonce = requestHeaders.get("x-nonce") ?? undefined;
 
   // A Védett Útvonal PWA-verziót véglegesen elvetettük (2026-09-25
   // cleanup) — a dedikált shell (VedettUtvonalPwaShell) és a saját scope-ú
@@ -45,7 +47,7 @@ export default function RootLayout({
   // elrejtéséhez a gyakorlatban már sosem aktiválódik (a redirect előbb
   // lefut) — VÁLTOZATLANUL hagyva, hogy ne kelljen a middleware.ts
   // x-pathname header-logikáját is módosítani ehhez a célzott cleanuphoz.
-  const pathname = headers().get("x-pathname") ?? "";
+  const pathname = requestHeaders.get("x-pathname") ?? "";
   const isVedettUtvonalPwaShell = pathname.startsWith("/vedett-utvonal/app");
 
   // NATÍV VÉDETT ÚTVONAL (Capacitor Android shell, 2026-10-03): a shell a
@@ -69,8 +71,8 @@ export default function RootLayout({
   // jogosultsági/auth döntés nem függ tőle (egy böngésző "hamisíthatja", de
   // ezzel csak a saját nézetéből rejti el a Header/Footert).
   const isNativeApp =
-    (headers().get("user-agent") ?? "").includes("VedettUtvonalNative") ||
-    cookies().get("vu_native")?.value === "1";
+    (requestHeaders.get("user-agent") ?? "").includes("VedettUtvonalNative") ||
+    cookieStore.get("vu_native")?.value === "1";
   const hideSiteChrome = isVedettUtvonalPwaShell || isNativeApp;
 
   return (

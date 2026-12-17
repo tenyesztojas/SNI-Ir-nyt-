@@ -35,7 +35,7 @@ describe("a gyökérok dokumentált (service worker újra-fetch)", () => {
 
 describe("natív layout natív marad", () => {
   test("a szerver az UA markert VAGY a vu_native sütit olvassa", () => {
-    assert.match(layout, /includes\("VedettUtvonalNative"\) \|\|\s*cookies\(\)\.get\("vu_native"\)\?\.value === "1"/);
+    assert.match(layout, /includes\("VedettUtvonalNative"\) \|\|\s*cookieStore\.get\("vu_native"\)\?\.value === "1"/);
     assert.match(layout, /import \{ cookies, headers \} from "next\/headers"/);
   });
   test("a Header/Footer/banner továbbra is hideSiteChrome mögött (natívban rejtett)", () => {
