@@ -13,7 +13,7 @@ import { z } from 'zod'
 // ─────────────────────────────────────────────────────────────────────────────
 
 const BaseSchema = z.object({
-  careerProfileId: z.string().uuid('careerProfileId must be UUID'),
+  careerProfileId: z.string().guid('careerProfileId must be UUID'),
   subDimensionCode: z.string().min(1).max(100),
   importanceLevel: z.enum(['low', 'medium', 'high', 'essential']),
   unknown: z.boolean(),

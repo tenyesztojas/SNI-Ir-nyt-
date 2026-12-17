@@ -21,7 +21,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const parsed = restPointUpdateSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: parsed.error.errors[0]?.message ?? "Érvénytelen kérés." },
+      { ok: false, message: parsed.error.issues[0]?.message ?? "Érvénytelen kérés." },
       { status: 400 }
     );
   }

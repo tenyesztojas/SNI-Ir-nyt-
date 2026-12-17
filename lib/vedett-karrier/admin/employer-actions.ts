@@ -22,7 +22,7 @@ import {
 
 const DecisionSchema = z
   .object({
-    employerId: z.string().uuid(),
+    employerId: z.string().guid(),
     toStatus: z.enum(VK_ADMIN_TARGET_STATUSES),
     reason: z.string().max(VK_MAX_STATUS_REASON_LENGTH).optional(),
   })

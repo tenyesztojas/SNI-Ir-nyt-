@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   const parsed = journeySearchSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, reason: "invalid_request", message: parsed.error.errors[0]?.message ?? "Érvénytelen kérés." },
+      { ok: false, reason: "invalid_request", message: parsed.error.issues[0]?.message ?? "Érvénytelen kérés." },
       { status: 400 }
     );
   }

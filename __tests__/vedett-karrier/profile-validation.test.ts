@@ -56,7 +56,7 @@ describe('HI validation', () => {
   it('preferred_max > acceptable_max → FAIL', () => {
     const r = HiSchema.safeParse({ ...BASE, comparisonType: 'HIGHER_IS_MORE_DEMANDING', preferred_max_value: 5, acceptable_max_value: 3 })
     assert.ok(!r.success)
-    assert.match(r.error.errors[0].message, /preferred_max_value/)
+    assert.match(r.error.issues[0].message, /preferred_max_value/)
   })
 
   it('unknown=true bypasses range check', () => {
@@ -109,7 +109,7 @@ describe('SM preferred subset acceptable', () => {
   it('preferred NOT ⊆ acceptable → FAIL', () => {
     const r = SmSchema.safeParse({ ...BASE, comparisonType: 'SET_MEMBERSHIP', preferred_categories_json: ['cold', 'warm'], acceptable_categories_json: ['cold'] })
     assert.ok(!r.success)
-    assert.match(r.error.errors[0].message, /subset/)
+    assert.match(r.error.issues[0].message, /subset/)
   })
 
   it('empty preferred → PASS', () => {

@@ -82,7 +82,7 @@ export async function POST(request: Request) {
   const parsed = realtimeRefreshSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, reason: "INVALID_REQUEST", message: parsed.error.errors[0]?.message ?? "Érvénytelen kérés." },
+      { ok: false, reason: "INVALID_REQUEST", message: parsed.error.issues[0]?.message ?? "Érvénytelen kérés." },
       { status: 400 }
     );
   }

@@ -20,7 +20,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const body = await request.json().catch(() => null);
   const parsed = savedPlaceRenameSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ ok: false, message: parsed.error.errors[0]?.message ?? "Érvénytelen kérés." }, { status: 400 });
+    return NextResponse.json({ ok: false, message: parsed.error.issues[0]?.message ?? "Érvénytelen kérés." }, { status: 400 });
   }
 
   try {

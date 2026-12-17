@@ -44,7 +44,7 @@ import { checkActivationGate } from './activation'
 
 const CreateJobRoleSchema = z.object({
   title_hu: z.string().min(2).max(200),
-  workplace_id: z.string().uuid().optional(),
+  workplace_id: z.string().guid().optional(),
   job_family_slug: z.string().max(100).optional(),
   industry_slug: z.string().max(100).optional(),
   summary_hu: z.string().max(1000).optional(),
@@ -53,9 +53,9 @@ const CreateJobRoleSchema = z.object({
 })
 
 const UpdateBasicsSchema = z.object({
-  roleId: z.string().uuid(),
+  roleId: z.string().guid(),
   title_hu: z.string().min(2).max(200).optional(),
-  workplace_id: z.string().uuid().nullable().optional(),
+  workplace_id: z.string().guid().nullable().optional(),
   job_family_slug: z.string().max(100).nullable().optional(),
   industry_slug: z.string().max(100).nullable().optional(),
   summary_hu: z.string().max(1000).nullable().optional(),
@@ -72,7 +72,7 @@ const FrequencyValueSchema = z.object({ type: z.literal('frequency'), value: z.s
 const EmployerDimensionValueSchema = z.union([OrdinalValueSchema, CategoricalValueSchema, BooleanValueSchema, FrequencyValueSchema])
 
 const SaveDimensionSchema = z.object({
-  roleId: z.string().uuid(),
+  roleId: z.string().guid(),
   subDimensionCode: z.string().min(2).max(100),
   value: EmployerDimensionValueSchema,
   employerNote: z.string().max(500).optional(),

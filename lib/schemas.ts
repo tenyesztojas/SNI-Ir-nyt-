@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const ratingSchema = z
-  .number({ invalid_type_error: "Kötelező megadni." })
+  .number({ error: (iss) => (iss.code === "invalid_type" && iss.input !== undefined ? "Kötelező megadni." : undefined) })
   .min(1, "1 és 5 között adj értéket.")
   .max(5, "1 és 5 között adj értéket.");
 
@@ -21,7 +21,7 @@ export const newPlaceSchema = z.object({
   staffRating: ratingSchema,
   safetyRating: ratingSchema,
   quietSpaceRating: ratingSchema,
-  wouldRecommend: z.enum(["igen", "nem"], { errorMap: () => ({ message: "Válassz egy opciót." }) }),
+  wouldRecommend: z.enum(["igen", "nem"], { error: () => "Válassz egy opciót." }),
 });
 
 export type NewPlaceInput = z.infer<typeof newPlaceSchema>;
@@ -36,15 +36,15 @@ export const reviewSchema = z.object({
   quietSpaceRating: ratingSchema,
   positiveText: z.string().min(5, "Írd le, mi volt jó."),
   warningText: z.string().optional().or(z.literal("")),
-  wouldReturn: z.enum(["igen", "nem"], { errorMap: () => ({ message: "Válassz egy opciót." }) }),
+  wouldReturn: z.enum(["igen", "nem"], { error: () => "Válassz egy opciót." }),
 });
 
 export type ReviewInput = z.infer<typeof reviewSchema>;
 
 export const reportSchema = z.object({
-  placeId: z.string().uuid("Hibás hely-azonosító."),
+  placeId: z.string().guid("Hibás hely-azonosító."),
   reportType: z.enum(["hibas_adat", "nem_mukodik", "nem_megfelelo_tartalom", "egyeb"], {
-    errorMap: () => ({ message: "Válassz típust." }),
+    error: () => "Válassz típust.",
   }),
   description: z.string().min(5, "Írd le röviden, mi a probléma."),
 });
