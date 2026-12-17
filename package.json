@@ -32,7 +32,7 @@
     "lucide-react": "0.408.0",
     "maplibre-gl": "^4.7.1",
     "nanoid": "^6.0.1",
-    "next": "14.2.5",
+    "next": "14.2.35",
     "qrcode.react": "^4.2.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
