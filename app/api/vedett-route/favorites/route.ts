@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const parsed = favoriteRouteCreateSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: parsed.error.errors[0]?.message ?? "Érvénytelen kérés." },
+      { ok: false, message: parsed.error.issues[0]?.message ?? "Érvénytelen kérés." },
       { status: 400 }
     );
   }

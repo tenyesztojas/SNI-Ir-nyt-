@@ -39,7 +39,7 @@ import type {
 const ApplicationMethodSchema = z.enum(['EXTERNAL_URL', 'EMAIL', 'CONTACT_INSTRUCTIONS'])
 
 const CreateOpportunitySchema = z.object({
-  job_role_id:                 z.string().uuid(),
+  job_role_id:                 z.string().guid(),
   title_override_hu:           z.string().max(300).nullish(),
   description_hu:              z.string().min(10).max(5000),
   requirements_hu:             z.string().max(3000).nullish(),
@@ -88,7 +88,7 @@ export async function createJobOpportunity(
 
   const parsed = CreateOpportunitySchema.safeParse(rawInput)
   if (!parsed.success) {
-    const msg = parsed.error.errors.map(e => e.message).join('; ')
+    const msg = parsed.error.issues.map(e => e.message).join('; ')
     return { ok: false, error: `Érvénytelen adat: ${msg}` }
   }
 
@@ -122,7 +122,7 @@ export async function updateJobOpportunity(
 
   const parsed = UpdateOpportunitySchema.safeParse(rawInput)
   if (!parsed.success) {
-    const msg = parsed.error.errors.map(e => e.message).join('; ')
+    const msg = parsed.error.issues.map(e => e.message).join('; ')
     return { ok: false, error: `Érvénytelen adat: ${msg}` }
   }
 

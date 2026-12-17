@@ -40,7 +40,7 @@ export async function POST(request: Request) {
         // invariánsának (az eredeti cél soha nem veszhet el) a védelme a
         // szerver oldalon is, nem csak a kliens state machine-ben.
         reason: "ORIGINAL_DESTINATION_MISSING",
-        message: parsed.error.errors[0]?.message ?? "Érvénytelen kérés: hiányzó eredeti célállomás.",
+        message: parsed.error.issues[0]?.message ?? "Érvénytelen kérés: hiányzó eredeti célállomás.",
       },
       { status: 400 }
     );

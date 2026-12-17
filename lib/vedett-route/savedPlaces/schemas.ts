@@ -9,7 +9,7 @@ export const SAVED_PLACE_NAME_MAX = 60;
 export const SAVED_PLACE_ADDRESS_MAX = 300;
 
 export const savedPlaceDisplayNameSchema = z
-  .string({ required_error: "A név megadása kötelező." })
+  .string({ error: (iss) => (iss.input === undefined ? "A név megadása kötelező." : undefined) })
   .trim()
   .min(1, "A név megadása kötelező.")
   .max(SAVED_PLACE_NAME_MAX, `A név legfeljebb ${SAVED_PLACE_NAME_MAX} karakter lehet.`);
@@ -18,7 +18,7 @@ export const savedPlaceCreateSchema = z
   .object({
     displayName: savedPlaceDisplayNameSchema,
     address: z
-      .string({ required_error: "A cím megadása kötelező." })
+      .string({ error: (iss) => (iss.input === undefined ? "A cím megadása kötelező." : undefined) })
       .trim()
       .min(1, "A cím megadása kötelező.")
       .max(SAVED_PLACE_ADDRESS_MAX, "A cím túl hosszú."),

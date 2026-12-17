@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       {
         ok: false,
         reason: "invalid_request",
-        message: parsed.error.errors[0]?.message ?? "Érvénytelen kérés.",
+        message: parsed.error.issues[0]?.message ?? "Érvénytelen kérés.",
       },
       { status: 400 },
     );

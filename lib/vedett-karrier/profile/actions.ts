@@ -42,7 +42,7 @@ export async function saveDimensionPreference(
   // 3. Zod parse (comparison_type-aware discriminated union)
   const parsed = SaveDimensionSchema.safeParse(rawInput)
   if (!parsed.success) {
-    const firstError = parsed.error.errors[0]?.message ?? 'Érvénytelen adat.'
+    const firstError = parsed.error.issues[0]?.message ?? 'Érvénytelen adat.'
     return { ok: false, error: firstError }
   }
   const data = parsed.data
