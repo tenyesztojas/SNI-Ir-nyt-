@@ -4,7 +4,7 @@ Védett Karrier – KARRIER release (F1–F5) előtti mentés és izolált vissz
   ('vk-karrier-') és a bizonyíték release-sorában tér el. Mag: ugyanaz a backup-core.sh. Hatókör: KARRIER_BACKUP_SCOPE.md.
 
   Production:  .\backup-and-restore-test-karrier.ps1 -CaCert C:\path\prod-ca-2021.crt
-  Öntesztelés: .\backup-and-restore-test.ps1 -SelfTest        (szintetikus adat, production nélkül; SELFTEST_EVIDENCE.txt,
+  Öntesztelés: .\backup-and-restore-test-karrier.ps1 -SelfTest        (szintetikus adat, production nélkül; SELFTEST_EVIDENCE.txt,
                'vk-selftest-' azonosító, selftest-out mappa – soha nem release-bizonyíték)
 
 Hatókör: public + supabase_migrations séma (a hotfix visszaállításához szükséges). NEM teljes Supabase
@@ -82,8 +82,11 @@ try {
     Start-Sleep 3
     if (-not $ok) { Stop-Run 'a szintetikus forrás nem indult' }
     $seed = @'
-create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text primary key, name text);
-insert into supabase_migrations.schema_migrations values ('20261027000400','szintetikus');
+create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text primary key, statements text[], name text);
+insert into supabase_migrations.schema_migrations(version, name) values ('20261027000400','szintetikus');
+create table public.job_role_env_values(id int primary key, value text, employer_note text);
+insert into public.job_role_env_values values (1, 'v', 'privat');
+revoke all on public.job_role_env_values from anon, authenticated; grant select (id, value) on public.job_role_env_values to anon, authenticated;
 create table public.employers(id uuid primary key default gen_random_uuid(), user_id uuid references auth.users(id), status text default 'pending', admin_note text);
 alter table public.employers enable row level security;
 create policy "vk_job_roles: employer_write_own" on public.employers for update to authenticated using (user_id = auth.uid());
@@ -139,6 +142,20 @@ alter role supabase_admin set search_path = public, extensions;
     Invoke-Docker exec $Rst psql -q -U supabase_admin -h localhost -d postgres -c 'alter role supabase_admin set search_path = auth, public, extensions'
   }
   Invoke-Docker exec -e "VK_F=$F" -e VK_LEGACY_SP $Rst bash /core.sh restore    # --exit-on-error, naplóértékelés, manifest-összevetés
+  # Karrier-kiegészítés: a manifest v2 oszlopszintű jogokat nem rögzít, ezért a hotfix (20261211000050) invariánsa
+  # a visszaállított példányon közvetlenül ellenőrzött: employer_note nem olvasható anon/authenticated szerepkörrel.
+  $colQ = "select case when to_regclass('public.job_role_env_values') is null then 'MISSING' when has_column_privilege('anon','public.job_role_env_values','employer_note','SELECT') or has_column_privilege('authenticated','public.job_role_env_values','employer_note','SELECT') then 'OPEN' when not has_column_privilege('anon','public.job_role_env_values','id','SELECT') then 'NOGRANT' else 'OK' end"
+  function Test-ColumnAcl { $r = (& docker exec $Rst psql -qtA -U supabase_admin -h localhost -d postgres -c $colQ); if ($LASTEXITCODE -ne 0) { Stop-Run 'oszlopjog-lekérdezés' }; "$r".Trim() }
+  $col = Test-ColumnAcl
+  if ($col -ne 'OK') { Stop-Run "oszlopjog-ellenőrzés: $col (elvárt: OK – employer_note zárt, a többi oszlop olvasható)" }
+  Write-Host 'OK oszlopjog: employer_note zárt (anon/authenticated), a többi oszlop olvasható'
+  if ($SelfTest) {   # negatív próba: kinyitott oszlopjogot az ellenőrzésnek jeleznie kell
+    Invoke-Docker exec $Rst psql -q -U supabase_admin -h localhost -d postgres -c 'grant select (employer_note) on public.job_role_env_values to anon'
+    if ((Test-ColumnAcl) -ne 'OPEN') { Stop-Run 'negatív próba hibás: kinyitott oszlopjog nem észlelve' }
+    Invoke-Docker exec $Rst psql -q -U supabase_admin -h localhost -d postgres -c 'revoke select (employer_note) on public.job_role_env_values from anon'
+    if ((Test-ColumnAcl) -ne 'OK') { Stop-Run 'oszlopjog visszavonása után nem OK' }
+    Write-Host 'OK próba: kinyitott employer_note oszlopjog -> STOP (várt)'
+  }
   if ($SelfTest) {   # negatív próbák: tényleges RLS- vagy FK-módosításnál a verify-nak meg kell állnia
     $pn = '"vk_job_roles: employer_write_own"'
     $cases = @(
@@ -167,6 +184,7 @@ alter role supabase_admin set search_path = public, extensions;
     $(if ($LegacyBackupId -and -not ((Get-Content (Join-Path $OutDir "$F.manifest.json") -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties.Name -contains "manifest_version")) { "Ellenőrzés: v1 manifest újraellenőrzése a forrás search_path-jával ($LegacySearchPath)" } else { 'Ellenőrzés: manifest v2 (sématudatos FK/RLS, rögzített search_path)' }),
     "Időpont (UTC): $((Get-Date).ToUniversalTime().ToString('s'))Z", "Fájl: $F.enc (AES-256-CBC + HMAC-SHA256, PBKDF2 300k)",
     "Hatókör: public + supabase_migrations séma (táblák, sorok, RLS, tulajdonosok, ACL-ek, policyk, SECURITY DEFINER függvények search_path/EXECUTE-joggal, triggerek, GRANT-ok, FK-k, migrációs napló) + hivatkozott auth.users azonosítók.",
+    'Oszlopjog-ellenőrzés: OK (job_role_env_values.employer_note zárt anon/authenticated számára a visszaállított példányon)',
     "Igazolva: egy konzisztens snapshot (manifest+dump), izolált (--network none) visszaállítás --exit-on-error, üres hibanapló, manifest bájtazonos egyezés, minden FK érvényesítve, visszafejthetőség.",
     "NEM igazolt: teljes Supabase katasztrófa-helyreállítás (auth/storage/vault adatok, szerepkör-jelszavak, platformbeállítások).",
     "Visszaállító image: $digest") + $h

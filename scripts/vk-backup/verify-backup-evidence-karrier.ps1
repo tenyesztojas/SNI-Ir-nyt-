@@ -24,6 +24,7 @@ foreach ($l in $t) {
 }
 if ($n -ne 5) { Stop-Run 'hiányos hash-lista' }
 if (-not ($t -match '^Release: Védett Karrier F1–F5 ELŐTTI állapot')) { Stop-Run 'nem Karrier release előtti mentés' }
+if (-not ($t -match '^Oszlopjog-ellenőrzés: OK ')) { Stop-Run 'hiányzó oszlopjog-ellenőrzés (employer_note)' }
 if ((Get-FileHash $(Join-Path $dir "$F.manifest.json")).Hash -ne (Get-FileHash $(Join-Path $dir "$F.restored.json")).Hash) { Stop-Run 'manifest-eltérés' }
 Write-Host "PASS: VK_RELEASE_BACKUP_ID=$F  VK_RELEASE_RESTORE_TESTED=yes"
 exit 0

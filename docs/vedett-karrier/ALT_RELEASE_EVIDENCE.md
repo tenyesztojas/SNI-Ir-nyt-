@@ -54,3 +54,44 @@ A release utáni HMAC-kulcs megőrzése (álnevesítési folytonosság) külön 
 + `preflight-readonly --phase=post`: állapot complete, kulcs megvan, napló névvel, kapuk zárva) → 5. kód-deploy (külön jóváhagyás) →
 6. smoke. Éles E2E csak jogi jóváhagyás után, valódi hozzájárulással, adatvédelmi tájékoztatással, dokumentált törléssel; a tesztfiók sem
 kerülheti meg a hozzájárulási kaput, és funkciókapu ehhez sem nyitható.
+
+## 5. Rögzített bizonyíték – natív Windows paritásos teszt (ALT-DOCKER-PARITY)
+
+| Mező | Érték |
+|---|---|
+| Kategória | ALT-DOCKER-PARITY – helyi Docker, **NEM hosztolt tesztkapu** (`hosted_gate: NOT_SATISFIED`) |
+| Commit | `ba6bd01d0b88fb2a2f61e112ddfa334e0087e657` |
+| Futtató | `scripts/vk-test-env/run-parity-windows.ps1`, Windows PowerShell 5.1, Supabase CLI 3.6.0 |
+| Eredmény | 10/10 PASS, 0 FAIL, 0 SKIP – a felhasználó saját gépén futtatta és jelentette (2026-12-17) |
+| Lefedett | Postgres-image 17.6.1.127 igazolva; migrációs napló; read-only preflight `--parity` PASS; a valódi egy-tranzakciós release-fájl paritásos futása ROLLBACK-kel |
+| Jelentés | a felhasználó gépén: `.vk-test-env\parity-report.md` (a repóba nem kerül) |
+| Nem igazolt | hosztolt platformon a DDL tényleges lefutása; production adatméret; Auth/Vercel konfiguráció (MANUAL) |
+
+## 6. Fennmaradó technikai akadályok (2026-12-17)
+
+1. **Friss Karrier-mentés** (`backup-and-restore-test-karrier.ps1`, production mód) és `verify-backup-evidence-karrier.ps1` PASS – még nincs.
+   Előtte a szintetikus önteszt: `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\vk-backup\backup-and-restore-test-karrier.ps1 -SelfTest`.
+2. **Hosztolt tesztkapu**: a `release-check` változatlanul hosztolt jelentést kér. Az ALT-RO-PREFLIGHT + ALT-DOCKER-PARITY elfogadása
+   **felhasználói döntés** (kapumódosítás csak kifejezett jóváhagyással). Döntés nélkül a technikai élesítés blokkolt.
+3. **Production read-only preflight** közvetlenül a release előtt újra (`--phase=pre`), Vercel-változónevekkel (különben MANUAL).
+4. **Jóváhagyási kapuk** (jogi, DPIA, referenciaadat, munkaközvetítés): nyitottak – technikai élesítést nem blokkolnak, ha a funkciókapuk zárva maradnak, de rögzíteni kell, hogy zárt kapus telepítés történik.
+5. **Push/deploy/DB-írás**: külön, összevont felhasználói jóváhagyás.
+
+## 7. Függőségi sorrend
+
+**A) Technikai élesítés zárt funkciókapukkal**
+1. Karrier-mentés önteszt (szintetikus) → PASS
+2. Production Karrier-mentés + izolált visszaállítás + verify → `VK_RELEASE_BACKUP_ID`, `VK_RELEASE_RESTORE_TESTED=yes`
+3. Döntés a hosztolt kapu alternatívájáról (2. pont) → ha nincs, STOP
+4. Production read-only preflight `--phase=pre` PASS (Vercel-nevekkel)
+5. Összevont jóváhagyás: push (fast-forward) → deploy READY ellenőrzés → egy-tranzakciós DB-release → `--phase=post` PASS → smoke
+6. Bármely FAIL/partial: STOP, funkciókapuk zárva; DB-visszaállítás csak külön jóváhagyással
+
+**B) Zárt pilot megnyitása** (A után)
+1. Jogi + DPIA jóváhagyás írásban
+2. v0.5 referenciaadatok (`vk-reference-data-v1.json`, `vk-skills-description-hu.json`) + forrásfeltételek + import
+3. Munkaközvetítési minősítés tisztázása
+4. Allowlistes, hozzájárulással rendelkező tesztfiók; éles E2E; adattörlés dokumentálva
+5. Funkciókapu-nyitás külön jóváhagyással
+
+**C) Nyilvános működés** (B után): pilot értékelése, referenciaadat végleges validálása, munkaközvetítési minősítés lezárása, függőségi biztonsági audit (`docs/security/DEPENDENCY_AUDIT_BACKLOG.md`) production-tételei.

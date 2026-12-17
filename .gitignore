@@ -29,3 +29,8 @@ e2e-results/
 # Védett Karrier release – helyi jelentések
 .vk-release-preflight-*.json
 supabase/.temp/
+# Mentések és önteszt-kimenetek: SOHA nem kerülhetnek a (nyilvános) repóba
+scripts/vk-backup/backup-out/
+scripts/vk-backup/selftest-out/
+*.enc
+*.enc.hmac

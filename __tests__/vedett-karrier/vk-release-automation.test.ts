@@ -120,3 +120,10 @@ test('Windows futtató: automatikus portkészlet, korlátozott újrapróba, CLI 
   assert.ok(!/docker (rm|stop|kill)\b|prune|Stop-Process|taskkill/.test(s.slice(s.indexOf("#>"))))
   assert.match(readFileSync('.gitignore', 'utf8'), /^supabase\/\.temp\/$/m)
 })
+test('Karrier-mentés: oszlopjog-invariáns (employer_note) + negatív próba; bizonyíték nélküle STOP; kimenetek gitignore-ban', () => {
+  const k = readFileSync('scripts/vk-backup/backup-and-restore-test-karrier.ps1', 'utf8'), v = readFileSync('scripts/vk-backup/verify-backup-evidence-karrier.ps1', 'utf8')
+  assert.ok(k.includes("has_column_privilege('anon','public.job_role_env_values','employer_note','SELECT')") && k.includes("grant select (employer_note)") && k.includes("'Oszlopjog-ellenőrzés: OK "))
+  assert.ok(v.includes("'^Oszlopjog-ellenőrzés: OK '"))
+  const gi = readFileSync('.gitignore', 'utf8')
+  for (const x of ['scripts/vk-backup/backup-out/', 'scripts/vk-backup/selftest-out/', '*.enc']) assert.ok(gi.split('\n').includes(x), x)
+})
