@@ -22,6 +22,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { checkAltEvidence } from './alt-evidence.mjs'
+import { evaluateDeps, loadRegister, runAudit, readJson } from './dep-gate.mjs'
 import { refFromUrl, maskUrl, DENYLIST } from '../vk-test-env/_guard.mjs'
 
 const arg = k => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3)
@@ -63,6 +64,14 @@ async function dbChecks() {
   if (mode === 'preflight' && relEnv !== 'local') {
     ok(!!env.VK_RELEASE_BACKUP_ID && env.VK_RELEASE_RESTORE_TESTED === 'yes',
       'friss mentés azonosítója és igazolt visszaállíthatóság (VK_RELEASE_BACKUP_ID, VK_RELEASE_RESTORE_TESTED=yes)', 'nem igazolt')
+  }
+  if (mode === 'preflight' && stage === 'karrier') {
+    // Függőségi biztonsági kapu – MINDEN szakaszra (A, B, C), önállóan a végrehajtási kapuban is.
+    // Zárt funkciókapu vagy tulajdonosi kockázatelfogadás NEM ad felmentést; critical sosem menthető fel.
+    let audit = null
+    try { audit = env.VK_RELEASE_AUDIT_JSON ? readJson(env.VK_RELEASE_AUDIT_JSON) : runAudit(true) } catch { audit = null }
+    const d = evaluateDeps(audit, loadRegister())
+    ok(d.status === 'PASS', `production-függőségek (npm audit --omit=dev): ${d.detail}`, 'függőségi biztonsági kapu – fail-closed')
   }
   if (mode === 'preflight' && stage === 'karrier' && target === 'A-technical') {
     const head = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim()

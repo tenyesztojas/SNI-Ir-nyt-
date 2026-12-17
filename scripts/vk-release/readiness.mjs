@@ -13,6 +13,7 @@
  * Kilépési kód: 0 = jelentés kész, nincs FAIL; 1 = van FAIL; 2 = hibás paraméter.
  */
 import { execSync, spawnSync } from 'node:child_process'
+import { evaluateDeps, loadRegister, runAudit, readJson } from './dep-gate.mjs'
 import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -62,7 +63,7 @@ export function backupEvidence(path, verifiedId, now = Date.now()) {
 export function preflightEvidence(path, headTime, now = Date.now()) {
   if (!path) return { status: 'NOT_RUN', detail: 'nincs megadva (--preflight-json)' }
   if (!existsSync(path)) return { status: 'NOT_RUN', detail: 'a fájl nem létezik' }
-  let r; try { r = JSON.parse(readFileSync(path, 'utf8')) } catch { return { status: 'FAIL', detail: 'nem olvasható JSON' } }
+  let r; try { r = readJson(path) } catch { return { status: 'FAIL', detail: 'nem olvasható JSON' } }
   if (r.schema !== 'vk-preflight/1' || r.target?.env !== 'production' || r.phase !== 'pre') return { status: 'FAIL', detail: 'nem production --phase=pre jelentés' }
   const g = Date.parse(r.generated_at)
   if (!(now - g < DAY) || !(g >= headTime)) return { status: 'NOT_RUN', detail: 'elavult: a HEAD commit előtt vagy 24 óránál régebben készült' }
@@ -73,6 +74,33 @@ export function preflightEvidence(path, headTime, now = Date.now()) {
 }
 
 /** Szakaszdöntés: GO, ha minden, az adott szakaszt blokkoló ellenőrzés PASS. */
+/** TAP-összesítő értelmezése. Nulla futott teszt soha nem PASS. */
+export function classifyTestRun({ files, status, signal, error, stdout = '', timedOut = false }) {
+  const n = k => { const m = stdout.match(new RegExp(`^# ${k} (\\d+)`, 'm')); return m ? Number(m[1]) : null }
+  const c = { tests: n('tests'), pass: n('pass'), fail: n('fail'), skipped: n('skipped'), todo: n('todo'), cancelled: n('cancelled') }
+  const counts = `tests ${c.tests ?? '-'} · pass ${c.pass ?? '-'} · fail ${c.fail ?? '-'} · skipped ${c.skipped ?? '-'} · cancelled ${c.cancelled ?? '-'} · exit ${status ?? '-'}`
+  const r = (st, kind, next) => ({ status: st, kind, files, counts: c, detail: `${kind}: ${counts}`, next })
+  if (!files) return r('FAIL', 'MISSING_TESTS', 'nincs Karrier tesztfájl – ellenőrizd a __tests__/vedett-karrier mappát')
+  if (timedOut || signal === 'SIGTERM' || error?.code === 'ETIMEDOUT') return r('FAIL', 'TIMEOUT', 'a tesztfutás túllépte az időkorlátot')
+  if (error) return r('FAIL', 'START_ERROR', `a tesztfutó nem indult: ${error.code ?? error.message}`)
+  if (c.tests === null || c.pass === null || c.fail === null) return r('FAIL', 'PARSE_ERROR', 'a TAP-összesítő hiányzik a kimenetből (riporter/Node-verzió?)')
+  if (c.tests === 0 || c.pass === 0) return r('FAIL', 'NO_TESTS_RAN', 'nulla teszt futott – nem PASS')
+  if (c.fail > 0 || (c.cancelled ?? 0) > 0) return r('FAIL', 'TEST_FAILURE', 'javítsd a bukó teszteket (részletek: node --test --test-reporter=spec …)')
+  if (status !== 0) return r('FAIL', 'NONZERO_EXIT', 'a futó nem nullával lépett ki, bár a számok rendben vannak')
+  return r('PASS', 'OK', '')
+}
+
+function runKarrierTests() {
+  const dir = '__tests__/vedett-karrier'
+  let list = []; try { list = readdirSync(dir).filter(f => f.endsWith('.test.ts')).sort().map(f => join(dir, f)) } catch { /* nincs */ }
+  if (!list.length) return classifyTestRun({ files: 0 })
+  const nodeMajor = Number(process.versions.node.split('.')[0])
+  const strip = nodeMajor >= 23 ? [] : ['--experimental-strip-types']
+  // Explicit TAP: a Node 23+ alapértelmezett riportere nem-TTY kimeneten is 'spec' (ez okozta a Windows/Node 24 "pass ?" hibát).
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...strip, ...list], { encoding: 'utf8', timeout: 20 * 60e3, maxBuffer: 256 << 20, windowsHide: true })
+  return classifyTestRun({ files: list.length, status: r.status, signal: r.signal, error: r.error, stdout: r.stdout ?? '', timedOut: r.error?.code === 'ETIMEDOUT' })
+}
+
 export function decide(checks) {
   const out = {}
   for (const st of ['A', 'B', 'C']) {
@@ -95,7 +123,7 @@ async function main() {
   const hits = secretScan()
   add('repo.secret_scan', hits.length ? 'FAIL' : 'PASS', 'git grep (követett fájlok, HEAD)', 'HEAD', ['A', 'B', 'C'], 'távolítsd el és forgasd a titkot; a történetet külön vizsgáld', hits.join('; '))
 
-  const reg = JSON.parse(readFileSync('docs/vedett-karrier/evidence-registry.json', 'utf8'))
+  const reg = readJson('docs/vedett-karrier/evidence-registry.json')
   for (const ev of reg.evidence.filter(e => e.id !== 'hotfix-production')) {
     const v = evidenceValidity(ev)
     add(`evidence.${ev.id}`, v.valid ? 'PASS' : 'NOT_RUN', `${ev.class} · ${ev.commit.slice(0, 7)} · ${ev.attested_by}`, `érvényes, amíg ${ev.scope.length} hatóköri útvonal változatlan`, ['A'],
@@ -111,20 +139,18 @@ async function main() {
   add('prod.ro_preflight', pf.status, 'preflight-readonly.mjs --phase=pre (production, READ ONLY)', 'a HEAD commit után, 24 órán belül', ['A', 'B', 'C'],
     'futtasd read-only: node scripts/vk-release/preflight-readonly.mjs --phase=pre --out=.vk-release/preflight-pre.json', pf.detail)
 
-  if (flag('skip-audit')) add('deps.audit_production', 'NOT_RUN', 'npm audit --omit=dev', 'a lockfile változásáig', ['B', 'C'], 'futtasd kihagyás nélkül')
+  if (flag('skip-audit')) add('deps.audit_production', 'NOT_RUN', 'npm audit --omit=dev', 'a lockfile és az advisory-adatbázis változásáig', ['A', 'B', 'C'], 'futtasd kihagyás nélkül')
   else {
-    const r = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['audit', '--omit=dev', '--json'], { encoding: 'utf8', shell: process.platform === 'win32' })
-    let m = null; try { m = JSON.parse(r.stdout).metadata.vulnerabilities } catch { /* hálózat */ }
-    const st = !m ? 'NOT_RUN' : m.critical + m.high === 0 ? 'PASS' : 'FAIL'
-    add('deps.audit_production', st, 'npm audit --omit=dev', 'a lockfile és az advisory-adatbázis változásáig', ['B', 'C'],
-      'Next 15.5.x migráció (chore/security-upgrade-next-15), maplibre/adm-zip/zod javítás – lásd DEPENDENCY_AUDIT_BACKLOG.md',
-      m ? `critical ${m.critical}, high ${m.high}, moderate ${m.moderate}, low ${m.low} (A-t nem blokkolja: nem rosszabb a jelenlegi élesnél; tulajdonosi kockázatelfogadás része)` : 'az audit nem futott (hálózat?)')
+    const d = evaluateDeps(runAudit(true), loadRegister())
+    add('deps.audit_production', d.status, 'npm audit --omit=dev + docs/security/dependency-risk-register.json', 'a lockfile és az advisory-adatbázis változásáig', ['A', 'B', 'C'],
+      'critical: frissítés kötelező (nem menthető fel); high: frissítés, vagy a tulajdonos által aláírt értékelés a nyilvántartásban – lásd DEPENDENCY_AUDIT_BACKLOG.md', d.detail)
+    const all = runAudit(false)?.metadata?.vulnerabilities
+    add('deps.audit_all', all ? 'PASS' : 'NOT_RUN', 'npm audit (dev is) – tájékoztató', 'a lockfile változásáig', [], '', all ? `critical ${all.critical}, high ${all.high}, moderate ${all.moderate}, low ${all.low} (dev-only tételek: build/teszt eszközök)` : 'nem futott')
   }
-  if (flag('skip-tests')) add('tests.karrier_unit', 'NOT_RUN', 'node --test __tests__/vedett-karrier', 'HEAD', ['A', 'B', 'C'], 'futtasd kihagyás nélkül')
+  if (flag('skip-tests')) add('tests.karrier_unit', 'NOT_RUN', 'node --test (Karrier)', 'HEAD', ['A', 'B', 'C'], 'futtasd kihagyás nélkül')
   else {
-    const r = spawnSync(process.execPath, ['--test', '--experimental-strip-types', ...readdirSync('__tests__/vedett-karrier').filter(f => f.endsWith('.test.ts')).map(f => `__tests__/vedett-karrier/${f}`)], { encoding: 'utf8' })
-    const pass = (r.stdout.match(/^# pass (\d+)/m) ?? [])[1], fail = (r.stdout.match(/^# fail (\d+)/m) ?? [])[1]
-    add('tests.karrier_unit', r.status === 0 && fail === '0' ? 'PASS' : 'FAIL', 'node --test __tests__/vedett-karrier', 'HEAD', ['A', 'B', 'C'], 'javítsd a hibás teszteket', `pass ${pass ?? '?'} / fail ${fail ?? '?'}`)
+    const t = runKarrierTests()
+    add('tests.karrier_unit', t.status, `node --test --test-reporter=tap (${t.files} fájl)`, 'HEAD', ['A', 'B', 'C'], t.next, t.detail)
   }
   if (!flag('build')) add('build.production', 'NOT_RUN', 'tsc --noEmit + next build', 'HEAD', ['A', 'B', 'C'], 'futtasd: readiness.mjs --build (vagy a PowerShell belépési pont)')
   else {
@@ -145,7 +171,7 @@ async function main() {
   add('reference.package', refOk ? 'PASS' : 'BLOCKED', `${refDir} (gitignore-olt)`, 'a v0.5 csomag', ['B', 'C'], 'másold be: vk-reference-data-v1.json, vk-skills-description-hu.json')
   add('pilot.evaluation', 'BLOCKED', 'pilot értékelése', 'B szakasz után', ['C'], 'pilot lefuttatása és értékelése')
   const raPath = '.vk-release/alt-risk-acceptance.json'
-  let ra = null; try { ra = JSON.parse(readFileSync(raPath, 'utf8')) } catch { /* nincs */ }
+  let ra = null; try { ra = readJson(raPath) } catch { /* nincs */ }
   const raOk = !!ra && !!ra.accepted_by && ra.scope === 'A-technical' && ra.commit === head
   add('owner.risk_acceptance', raOk ? 'PASS' : 'BLOCKED', `${raPath} (helyi, gitignore-olt)`, 'erre a commitra', ['A'],
     'tulajdonosi döntés: {"accepted_by","accepted_at","scope":"A-technical","commit":"<HEAD>"} – lásd döntési csomag', raOk ? `${ra.accepted_by} · ${ra.accepted_at ?? ''}` : '')
@@ -153,7 +179,7 @@ async function main() {
   const report = { schema: 'vk-readiness/1', generated_at: now.toISOString(), commit: head, hosted_gate: 'NOT_SATISFIED',
     feature_gates: 'zárva marad (a readiness nem nyit kaput)', checks, stages: decide(checks), risk_acceptance: raOk ? ra : null }
   const out = arg('out') ?? '.vk-release/readiness.json'
-  mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, JSON.stringify(report, null, 2))
+  mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, '\uFEFF' + JSON.stringify(report, null, 2), 'utf8')
   for (const c of checks) console.log(`${c.status.padEnd(14)} ${c.id.padEnd(26)} ${c.detail}`.trimEnd())
   for (const [s, d] of Object.entries(report.stages)) console.log(`SZAKASZ ${s}: ${d.decision}${d.blockers.length ? ' – ' + d.blockers.join(', ') : ''}`)
   console.log(`Jelentés: ${out} · commit ${head.slice(0, 7)} · hosted_gate: NOT_SATISFIED`)

@@ -1,0 +1,5 @@
+{
+  "schema": "vk-dependency-risk-register/1",
+  "note": "High advisory csak akkor nem blokkol, ha itt érvényes, a TULAJDONOS által aláírt (accepted_by), lejárat előtti értékelés van rá. Critical advisory semmilyen bejegyzéssel nem menthető fel. Gépi/AI aláírás érvénytelen.",
+  "entries": []
+}

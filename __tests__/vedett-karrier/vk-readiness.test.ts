@@ -7,8 +7,11 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { decide, backupEvidence, preflightEvidence, evidenceValidity, secretScan } from '../../scripts/vk-release/readiness.mjs'
 import { checkAltEvidence } from '../../scripts/vk-release/alt-evidence.mjs'
+import { evaluateDeps } from '../../scripts/vk-release/dep-gate.mjs'
+import { classifyTestRun } from '../../scripts/vk-release/readiness.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'vkrd-')), now = Date.parse('2026-12-17T12:00:00Z'), HEAD = 'a'.repeat(40)
+const REQ = ['deps.audit_production', 'tests.karrier_unit', 'build.production', 'prod.backup_restore', 'prod.ro_preflight', 'repo.secret_scan']
 const w = (n: string, s: string) => { const p = join(dir, n); writeFileSync(p, s); return p }
 const ev = (o: Record<string, string> = {}) => ['Mód: PRODUCTION swrhxhbjkrbjrhlcepjb', 'Mentésazonosító: vk-karrier-20261217-110000',
   `Időpont (UTC): ${o.t ?? '2026-12-17T11:00:00'}Z`, 'Oszlopjog-ellenőrzés: OK (…)'].join('\r\n')
@@ -46,7 +49,8 @@ test('titokkeresés: tiltott fájl jelez, a találat értéke nem jelenik meg', 
 })
 test('A-technical alternatív bizonyíték: csak friss, azonos commit, A=GO, NOT_SATISFIED, kockázatelfogadással', () => {
   const ok = { schema: 'vk-readiness/1', commit: HEAD, generated_at: '2026-12-17T11:00:00Z', hosted_gate: 'NOT_SATISFIED',
-    stages: { A: { decision: 'GO', blockers: [] } }, risk_acceptance: { accepted_by: 'Tulajdonos', scope: 'A-technical', commit: HEAD } }
+    stages: { A: { decision: 'GO', blockers: [] } }, risk_acceptance: { accepted_by: 'Tulajdonos', scope: 'A-technical', commit: HEAD },
+    checks: REQ.map(id => ({ id, status: 'PASS', commit: HEAD })) }
   const f = (o: object) => w(`r${Math.random()}.json`, JSON.stringify({ ...ok, ...o }))
   assert.equal(checkAltEvidence(f({}), HEAD, now), null)
   assert.ok(checkAltEvidence(f({ commit: 'c'.repeat(40) }), HEAD, now))
@@ -68,4 +72,67 @@ test('titokkeresés: .example sablon nem találat, valódi .env igen', () => {
   const scan = (f: string) => secretScan((c: string) => c.startsWith('git ls-files') ? f : '')
   assert.equal(scan('.env.local.example').length, 0)
   assert.equal(scan('.env.local').length, 1); assert.equal(scan('.env').length, 1)
+})
+
+// ---- Windows/Node 24 tesztfuttató: pontos osztályozás, nulla teszt sosem PASS ----
+test('tesztfuttató: csak valódi TAP-összesítő + nulla hiba = PASS; minden más hibaosztály FAIL', () => {
+  const tap = (t: number, p: number, f: number, c = 0) => `# tests ${t}\n# pass ${p}\n# fail ${f}\n# cancelled ${c}\n# skipped 0\n`
+  assert.equal(classifyTestRun({ files: 3, status: 0, stdout: tap(519, 519, 0) }).status, 'PASS')
+  const k = (o: object) => classifyTestRun({ files: 3, status: 0, stdout: '', ...o }).kind
+  assert.equal(k({ stdout: 'ℹ tests 519\nℹ pass 519\nℹ fail 0' }), 'PARSE_ERROR')  // Node 24 spec-riporter kimenete
+  assert.equal(k({ stdout: tap(0, 0, 0) }), 'NO_TESTS_RAN')
+  assert.equal(k({ files: 0 }), 'MISSING_TESTS')
+  assert.equal(k({ error: { code: 'ENOENT' } }), 'START_ERROR')
+  assert.equal(k({ timedOut: true }), 'TIMEOUT')
+  assert.equal(k({ status: 1, stdout: tap(519, 518, 1) }), 'TEST_FAILURE')
+  assert.equal(k({ stdout: tap(10, 9, 0, 1) }), 'TEST_FAILURE')
+  assert.equal(k({ status: 1, stdout: tap(5, 5, 0) }), 'NONZERO_EXIT')
+  assert.match(classifyTestRun({ files: 3, status: 0, stdout: tap(519, 519, 0) }).detail, /tests 519 · pass 519 · fail 0/)
+})
+
+// ---- Függőségi biztonsági kapu: fail-closed, critical sosem menthető fel ----
+const audit = (vias: { name: string, sev: string, id: string }[]) => ({
+  metadata: { vulnerabilities: { critical: vias.filter(v => v.sev === 'critical').length, high: vias.filter(v => v.sev === 'high').length, moderate: 0, low: 0 } },
+  vulnerabilities: Object.fromEntries(vias.map(v => [v.name, { via: [{ name: v.name, severity: v.sev, url: `https://github.com/advisories/${v.id}` }] }])) })
+const entry = (o: object = {}) => ({ advisory: 'GHSA-h', package: 'z', decision: 'mitigated', accepted_by: 'Tulajdonos', rationale: 'r', evidence: 'e', review_by: '2027-01-31', ...o })
+test('függőségi kapu: ismeretlen/hiányzó audit és sérült nyilvántartás FAIL (fail-closed)', () => {
+  assert.equal(evaluateDeps(null, { entries: [] }, now).status, 'FAIL')
+  assert.equal(evaluateDeps({ error: 'ENOTFOUND' }, { entries: [] }, now).status, 'FAIL')
+  assert.equal(evaluateDeps(audit([]), null, now).status, 'FAIL')
+  assert.equal(evaluateDeps(audit([]), { entries: [] }, now).status, 'PASS')
+})
+test('függőségi kapu: critical semmilyen nyilvántartási bejegyzéssel nem menthető fel', () => {
+  const a = audit([{ name: 'm', sev: 'critical', id: 'GHSA-c' }])
+  assert.equal(evaluateDeps(a, { entries: [entry({ advisory: 'GHSA-c', package: 'm', decision: 'not-exploitable' })] }, now).status, 'FAIL')
+})
+test('függőségi kapu: high csak érvényes, tulajdonos által aláírt, le nem járt értékeléssel', () => {
+  const a = audit([{ name: 'z', sev: 'high', id: 'GHSA-h' }])
+  assert.equal(evaluateDeps(a, { entries: [] }, now).status, 'FAIL')
+  assert.equal(evaluateDeps(a, { entries: [entry({ accepted_by: null })] }, now).status, 'FAIL')
+  assert.equal(evaluateDeps(a, { entries: [entry({ accepted_by: 'Claude (auto)' })] }, now).status, 'FAIL')
+  assert.equal(evaluateDeps(a, { entries: [entry({ review_by: '2026-12-01' })] }, now).status, 'FAIL')
+  assert.equal(evaluateDeps(a, { entries: [entry({ decision: 'ignore' })] }, now).status, 'FAIL')
+  assert.equal(evaluateDeps(a, { entries: [entry({ package: 'other' })] }, now).status, 'FAIL')
+  assert.equal(evaluateDeps(a, { entries: [entry()] }, now).status, 'PASS')
+})
+test('megkerülés: kockázatelfogadás + kézzel átírt A=GO nem írja felül a függőségi FAIL-t', () => {
+  const checks = [{ id: 'owner.risk_acceptance', status: 'PASS', blocks: ['A'] }, { id: 'deps.audit_production', status: 'FAIL', blocks: ['A', 'B', 'C'] }]
+  assert.equal(decide(checks).A.decision, 'NO-GO')
+  const forged = { schema: 'vk-readiness/1', commit: HEAD, generated_at: '2026-12-17T11:00:00Z', hosted_gate: 'NOT_SATISFIED',
+    stages: { A: { decision: 'GO', blockers: [] } }, risk_acceptance: { accepted_by: 'Tulajdonos', scope: 'A-technical', commit: HEAD },
+    checks: REQ.map(id => ({ id, status: id === 'deps.audit_production' ? 'FAIL' : 'PASS', commit: HEAD })) }
+  assert.match(String(checkAltEvidence(w('forged.json', JSON.stringify(forged)), HEAD, now)), /deps\.audit_production/)
+  // BOM-os (PowerShell 5.1) fájl is olvasható, és ugyanúgy elutasított
+  assert.match(String(checkAltEvidence(w('forged-bom.json', '\uFEFF' + JSON.stringify(forged)), HEAD, now)), /deps\.audit_production/)
+})
+test('release-check: a függőségi kapu minden szakaszra (A/B/C) fut, nem csak a cél-specifikus ágban', () => {
+  const s = readFileSync('scripts/vk-release/release-check.mjs', 'utf8')
+  const i = s.indexOf('evaluateDeps(audit'), g = s.lastIndexOf('if (', i)
+  assert.ok(i > 0)
+  assert.equal(s.slice(g, s.indexOf('{', g)).trim(), "if (mode === 'preflight' && stage === 'karrier')")
+  assert.doesNotMatch(s.slice(g, i), /target/)
+})
+test('readiness: a production-függőségi ellenőrzés az A szakaszt is blokkolja', () => {
+  const s = readFileSync('scripts/vk-release/readiness.mjs', 'utf8')
+  assert.match(s, /add\('deps\.audit_production', d\.status, [^\n]*\['A', 'B', 'C'\]/)
 })

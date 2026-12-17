@@ -12,6 +12,10 @@ Kilépési kód: 0 = jelentés kész, nincs FAIL; 1 = FAIL vagy futtatási hiba.
 param([string]$BackupEvidence, [string]$PreflightJson, [switch]$NoBuild)
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
+# UTF-8 konzol: különben a PS 5.1 a node kimenetét OEM-kódlappal (852) dekódolja → hibás ékezetek.
+$PrevConsoleEnc = [Console]::OutputEncoding
+$Utf8 = New-Object System.Text.UTF8Encoding $false
+[Console]::OutputEncoding = $Utf8; $OutputEncoding = $Utf8
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 Set-Location $Root
 $Out = Join-Path $Root '.vk-release'
@@ -53,5 +57,14 @@ try {
   if ((Run-Native 'node' $argv) -ne 0) { $fail = $true }
 } catch { $fail = $true; Write-Host "MEGSZAKÍTVA: $($_.Exception.Message)" -ForegroundColor Red }
 finally { Remove-Item Env:VK_BACKUP_VERIFIED_ID -ErrorAction SilentlyContinue }
-Write-Host "Jelentés: $(Join-Path $Out 'readiness.json')  (hosted_gate: NOT_SATISFIED; funkciókapu nem nyílt)"
+$final = Join-Path $Out 'readiness.json'
+if (Test-Path $final) {
+  # A JSON UTF-8 BOM-mal készül; -Encoding UTF8 nélkül a PS 5.1 ANSI-ként olvasná.
+  $r = Get-Content $final -Raw -Encoding UTF8 | ConvertFrom-Json
+  Write-Host '== Összesítés' -ForegroundColor Cyan
+  foreach ($c in $r.checks) { if ($c.status -ne 'PASS' -and @($c.blocks).Count -gt 0) { Write-Host ("{0,-14} {1,-26} {2}" -f $c.status, $c.id, $c.next_action) } }
+  foreach ($p in $r.stages.PSObject.Properties) { Write-Host ("SZAKASZ {0}: {1}" -f $p.Name, $p.Value.decision) }
+}
+Write-Host "Jelentés: $final  (hosted_gate: NOT_SATISFIED; funkciókapu nem nyílt)"
+[Console]::OutputEncoding = $PrevConsoleEnc
 if ($fail) { exit 1 } else { exit 0 }
