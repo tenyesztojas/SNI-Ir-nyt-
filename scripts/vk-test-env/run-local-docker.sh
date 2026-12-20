@@ -120,14 +120,12 @@ step "typecheck" npx tsc --noEmit -p .
 step "lint" bash -c 'npx next lint > /tmp/vk-lint.$$ 2>&1; rc=$?; grep -c "Warning:" /tmp/vk-lint.$$ | sed "s/^/warnings: /"; grep " Error:" /tmp/vk-lint.$$; rm -f /tmp/vk-lint.$$; exit $rc'
 export NEXT_PUBLIC_SUPABASE_URL=$VK_TEST_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY=$VK_TEST_ANON_KEY \
   SUPABASE_SERVICE_ROLE_KEY=$VK_TEST_SERVICE_ROLE_KEY VK_EMPLOYER_REGISTRATION_OPEN=true VK_PERSONAL_FEATURES_OPEN=true NEXT_PUBLIC_SITE_URL=http://localhost:3000
-# A build fordítási ellenőrzés (hálózat nélkül): a repó Preview-izolációs módjában, aláíratlan helykitöltő
-# kulcsokkal fut, mert a „production” mód Upstash-kulcsot követel (lib/rate-limit). Titkot nem használ.
+# A build fordítási ellenőrzés hálózat nélkül, titok nélkül.
 build_check() (
-  b64() { printf '%s' "$1" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
-  local ref=csyjctsgmmxubibwrapv h; h=$(b64 '{"alg":"none","typ":"JWT"}')
-  export VERCEL_ENV=preview NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_SUPABASE_URL="https://$ref.supabase.co" \
-    NEXT_PUBLIC_SUPABASE_ANON_KEY="$h.$(b64 "{\"ref\":\"$ref\",\"role\":\"anon\"}").placeholdersig" \
-    SUPABASE_SERVICE_ROLE_KEY="$h.$(b64 "{\"ref\":\"$ref\",\"role\":\"service_role\"}").placeholdersig"
+  # hálózat nélküli, .invalid helykitöltők (egyezik a Windows-futtatóval); idegen projekt hosztneve tilos
+  export VERCEL_ENV=preview NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_SUPABASE_URL=https://build-check.invalid \
+    NEXT_PUBLIC_SUPABASE_ANON_KEY=build-check-dummy SUPABASE_SERVICE_ROLE_KEY=build-check-dummy \
+    UPSTASH_REDIS_REST_URL=https://build-check.invalid UPSTASH_REDIS_REST_TOKEN=build-check-dummy
   npx next build
 )
 step "next build" build_check

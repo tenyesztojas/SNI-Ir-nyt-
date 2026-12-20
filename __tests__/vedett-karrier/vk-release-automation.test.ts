@@ -8,6 +8,8 @@ import { evaluate, releaseState, KARRIER_VERSIONS, HOTFIX_VERSIONS, PROD_REF, FA
 import { resolveTarget } from '../../scripts/vk-release/preflight-readonly.mjs'
 import { build, unwrap, plainBody } from '../../scripts/vk-release/build-karrier-single-tx.mjs'
 import { dryRunSql } from '../../scripts/vk-test-env/release-parity-test.mjs'
+// Windows core.autocrlf: a forrásszöveg-ellenőrzések sorvégfüggetlenek (az elvárások változatlanok)
+const readText = (p: string) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n')
 
 const log = (vs: string[]) => vs.map(v => ({ v, named: true }))
 const base = () => ({
@@ -61,7 +63,7 @@ test('célazonosítás: production csak a SNI projekt; local csak loopback; ideg
   assert.equal(resolveTarget({ VK_RELEASE_ENV: 'local', VK_RELEASE_PROJECT_REF: 'local', VK_RELEASE_DB_URL: 'postgresql://postgres@127.0.0.1:54322/postgres' }).env, 'local')
 })
 test('egy tranzakciós release-fájl: naprakész, egy BEGIN/COMMIT, minden forrás, napló névvel, utóellenőrzés a COMMIT előtt', () => {
-  const s = build(); assert.equal(s, readFileSync('supabase/deploy/vk_karrier_release_single_tx.sql', 'utf8'))
+  const s = build(); assert.equal(s, readText('supabase/deploy/vk_karrier_release_single_tx.sql'))
   const l = s.split('\n'); assert.equal(l.filter(x => x === 'BEGIN;').length, 1); assert.equal(l.filter(x => x === 'COMMIT;').length, 1)
   for (const v of ['20261213000000', '20261214000000', '20261215000000', 'vk_hmac_key_provision', 'vedett_karrier_f1_atomic']) assert.ok(s.includes(v), v)
   assert.ok(s.indexOf('beépített utóellenőrzés') < s.lastIndexOf('COMMIT;')); assert.ok(!/20261211000000_vedettmunka_employers_status_guard\.sql\n/.test(s))
@@ -71,7 +73,7 @@ test('generátor negatív: több tranzakcióvezérlő vagy tranzakción kívüli
   assert.throws(() => plainBody('select 1;\nCOMMIT;', 'x')); assert.throws(() => plainBody("ALTER TYPE t ADD VALUE 'a';", 'x'))
 })
 test('paritásos próbafuttatás: a valódi fájl, ROLLBACK a COMMIT helyett, szintetikus adat a BEGIN után', () => {
-  const tx = readFileSync('supabase/deploy/vk_karrier_release_single_tx.sql', 'utf8')
+  const tx = readText('supabase/deploy/vk_karrier_release_single_tx.sql')
   const d = dryRunSql(tx, "insert into x values (:'legacy_user_id');").split('\n')
   assert.equal(d.filter(x => x === 'COMMIT;').length, 0); assert.equal(d.at(-2), 'ROLLBACK;'); assert.ok(!d.some(x => x.startsWith('\\')))
   assert.ok(d.join('\n').includes("e2e00000-0000-4000-8000-00000000f1a0'")); assert.equal(d.indexOf('BEGIN;') + 1, d.findIndex(x => x.startsWith('INSERT INTO auth.users')))
@@ -85,13 +87,13 @@ test('mentés: az eredeti szkriptek bájtazonosak; a Karrier-másolat csak az el
   assert.equal(h('scripts/vk-backup/backup-core.sh'), '8B5EA48E29E4A646EE8948DDACE6143647A5466BCDAD5549D897A97A5FC8CCD5')
   assert.equal(h('scripts/vk-backup/backup-and-restore-test.ps1'), '5CFCB7D973E9C39D74085EADCE1E5CA4EE92F49B49147E177F7FC936BEC203BB')
   assert.equal(h('scripts/vk-backup/verify-backup-evidence.ps1'), 'C3C8BA5547B7133F17880DDE0CCB2832FA74F0A02F72AF2ECB31A9351EAF6780')
-  const k = readFileSync('scripts/vk-backup/backup-and-restore-test-karrier.ps1', 'utf8'), v = readFileSync('scripts/vk-backup/verify-backup-evidence-karrier.ps1', 'utf8')
+  const k = readText('scripts/vk-backup/backup-and-restore-test-karrier.ps1'), v = readText('scripts/vk-backup/verify-backup-evidence-karrier.ps1')
   assert.ok(k.includes('$F = "vk-karrier-$Stamp"') && !k.includes('$F = "vk-hotfix-$Stamp"')); assert.ok(k.includes("-v', \"${Core}:/core.sh:ro\""))
   for (const keep of ['verify-full', "'--network', 'host'", "'--network', 'none'", 'Read-Host -AsSecureString', 'SELFTEST_EVIDENCE.txt']) assert.ok(k.includes(keep), keep)
   assert.ok(v.includes('(vk-karrier-\\d{8}-\\d{6})') && v.includes('nem Karrier release előtti mentés') && v.includes("'önteszt-bizonyíték'"))
 })
 test('Windows paritásos futtató: csak saját projekt, nincs globális leállítás/törlés, WSL, build vagy hosztolt cél', () => {
-  const s = readFileSync('scripts/vk-test-env/run-parity-windows.ps1', 'utf8').replace(/^\uFEFF/, '')
+  const s = readText('scripts/vk-test-env/run-parity-windows.ps1').replace(/^\uFEFF/, '')
   for (const bad of [/docker\s+(rm|stop|kill|volume\s+rm|network\s+rm|system\s+prune|container\s+prune)/i, /\bpkill\b|Stop-Process|taskkill/i,
                      /\bwsl(\.exe)?\b(?!\s*nélkül)/i, /next\s+(build|dev)\b(?![^\n]*nem indít)/i, /csyjctsgmmxubibwrapv|swrhxhbjkrbjrhlcepjb/, /\bpsql\b(?![^\n]*NÉLKÜL)/])
     assert.ok(!bad.test(s.replace(/^<#[\s\S]*?#>/m, '')), String(bad))
@@ -107,31 +109,31 @@ test('migrációs napló: nem hivatkozik rá a FACTS_SQL (42P01 elemzéskor); hi
   assert.match(LOG_SQL, /from supabase_migrations\.schema_migrations/)
   const r = pre({ ...base(), log: null })
   assert.equal(st(r, 'log.table'), 'FAIL'); assert.equal(st(r, 'log.hotfix'), 'FAIL'); assert.equal(r.result, 'FAIL')
-  const ad = readFileSync('scripts/vk-test-env/apply-db.mjs', 'utf8')
+  const ad = readText('scripts/vk-test-env/apply-db.mjs')
   assert.match(ad, /\(\\d\{14\}\)_/); assert.match(ad, /await logInsert\(s, sql\)\s*\n\s*await client\.query\('COMMIT'\)/)
 })
 test('Windows futtató: automatikus portkészlet, korlátozott újrapróba, CLI cwd = saját mappa', () => {
-  const s = readFileSync('scripts/vk-test-env/run-parity-windows.ps1', 'utf8').replace(/^\uFEFF/, '')
+  const s = readText('scripts/vk-test-env/run-parity-windows.ps1').replace(/^\uFEFF/, '')
   assert.match(s, /\$SB = "cd \/d `"\$Stack`" && npx --yes supabase@\$CliVersion"/)
   assert.match(s, /\$MaxStartAttempts = [1-5]\b/)
   for (const k of ['IPAddress]::Any', 'IPv6Any', 'ExclusiveAddressUse', 'excludedportrange', 'Docker-Ports', 'Is-PortConflict', '$DbPort/', ':$ApiPort('])
     assert.ok(s.includes(k), k)
   assert.ok(!/5532[12]/.test(s), 'nincs beégetett port')
   assert.ok(!/docker (rm|stop|kill)\b|prune|Stop-Process|taskkill/.test(s.slice(s.indexOf("#>"))))
-  assert.match(readFileSync('.gitignore', 'utf8'), /^supabase\/\.temp\/$/m)
+  assert.match(readText('.gitignore'), /^supabase\/\.temp\/$/m)
 })
 test('Karrier-mentés: oszlopjog-invariáns (employer_note) + negatív próba; bizonyíték nélküle STOP; kimenetek gitignore-ban', () => {
-  const k = readFileSync('scripts/vk-backup/backup-and-restore-test-karrier.ps1', 'utf8'), v = readFileSync('scripts/vk-backup/verify-backup-evidence-karrier.ps1', 'utf8')
+  const k = readText('scripts/vk-backup/backup-and-restore-test-karrier.ps1'), v = readText('scripts/vk-backup/verify-backup-evidence-karrier.ps1')
   assert.ok(k.includes("has_column_privilege('anon','public.job_role_env_values','employer_note','SELECT')") && k.includes("grant select (employer_note)") && k.includes("'Oszlopjog-ellenőrzés: OK "))
   assert.ok(v.includes("'^Oszlopjog-ellenőrzés: OK '"))
-  const gi = readFileSync('.gitignore', 'utf8')
+  const gi = readText('.gitignore')
   for (const x of ['scripts/vk-backup/backup-out/', 'scripts/vk-backup/selftest-out/', '*.enc']) assert.ok(gi.split('\n').includes(x), x)
 })
 test('Karrier-mentés Windows: LF-normalizált, hash-rögzített mag; *.sh eol=lf; az eredeti mag bájtazonos', () => {
-  const k = readFileSync('scripts/vk-backup/backup-and-restore-test-karrier.ps1', 'utf8')
+  const k = readText('scripts/vk-backup/backup-and-restore-test-karrier.ps1')
   assert.ok(k.includes("$CoreSha = '8b5ea48e29e4a646ee8948ddace6143647a5466bcdad5549d897a97a5fc8ccd5'") && k.includes('-replace "`r`n", "`n"') && k.includes('if ($h0 -ne $CoreSha)'))
   assert.ok(k.indexOf('if ($h0 -ne $CoreSha)') < k.indexOf("Invoke-Core 'dump'"))
   assert.equal(createHash('sha256').update(readFileSync('scripts/vk-backup/backup-core.sh')).digest('hex'), '8b5ea48e29e4a646ee8948ddace6143647a5466bcdad5549d897a97a5fc8ccd5')
-  assert.match(readFileSync('.gitattributes', 'utf8'), /^\*\.sh text eol=lf$/m)
+  assert.match(readText('.gitattributes'), /^\*\.sh text eol=lf$/m)
   assert.ok(!/docker (rm|volume rm|network rm)[^\n]*vkbk/.test(k))
 })

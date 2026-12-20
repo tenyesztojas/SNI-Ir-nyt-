@@ -4,10 +4,9 @@
  */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, existsSync } from 'node:fs'
-import { execSync } from 'node:child_process'
+import { readFileSync, existsSync, readdirSync } from 'node:fs'
 
-const read = (p: string) => readFileSync(p, 'utf8')
+const read = (p: string) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n')  // Windows core.autocrlf
 
 describe('F2 – régi VédettMunka lezárása', () => {
   it('minden régi server action fail-closed módon, elsőként elutasít', () => {
@@ -57,7 +56,10 @@ describe('F2 – régi VédettMunka lezárása', () => {
     assert.ok(existsSync('supabase/deferred_migrations/ROLLBACK_20261213000000_vedettmunka_legacy_access_lockdown.sql'))
   })
   it('az új Védett Karrier kód nem importál a régi VédettMunkából', () => {
-    const hits = execSync("grep -rlE \"from ['\\\"](@/)?(\\.\\./)*(lib|components)/vedettmunka\" app/vedett-karrier lib/vedett-karrier components/vedett-karrier app/admin/vedett-karrier || true").toString().trim()
+    // platformfüggetlen (Windows cmd.exe alatt nincs grep): ugyanaz a minta, rekurzív bejárás Node-dal
+    const walk = (d: string): string[] => existsSync(d) ? readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]) : []
+    const re = /from ['"](@\/)?(\.\.\/)*(lib|components)\/vedettmunka/
+    const hits = ['app/vedett-karrier', 'lib/vedett-karrier', 'components/vedett-karrier', 'app/admin/vedett-karrier'].flatMap(walk).filter(p => re.test(readFileSync(p, 'utf8'))).join('\n')
     assert.equal(hits, '')
   })
 })

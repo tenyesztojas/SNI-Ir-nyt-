@@ -30,7 +30,7 @@ export function dryRunSql(tx, fixture, { inject = '', userId = '' } = {}) {
   // userId: a helyi GoTrue-val létrehozott szintetikus legacy fiók (Windows-futtató); nélküle tranzakción belüli auth.users-csonk
   if (userId && !/^[0-9a-f-]{36}$/.test(userId)) throw new Error('érvénytelen userId')
   const uid = userId || SYN_USER
-  const seed = [...(userId ? [] : [`INSERT INTO auth.users(id) VALUES ('${SYN_USER}') ON CONFLICT DO NOTHING;`]),
+  const seed = [...(userId ? [] : [`INSERT INTO auth.users(id, email) VALUES ('${SYN_USER}', 'f1-legacy-syn@e2e.invalid') ON CONFLICT DO NOTHING;`]),
     fixture.split('\n').filter(l => !l.startsWith('\\')).join('\n').replaceAll(":'legacy_user_id'", `'${uid}'`)]
   return [...lines.slice(0, b + 1), ...seed, ...lines.slice(b + 1, c), inject, 'ROLLBACK;', ...lines.slice(c + 1)].join('\n')
 }

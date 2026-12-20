@@ -3,3 +3,8 @@
 
 # Konténerben futó shell-szkriptek: mindig LF (Windows autocrlf mellett is)
 *.sh text eol=lf
+
+# Bájtazonosnak rögzített eredeti mentőszkriptek és generált release-SQL: mindig LF (Windows core.autocrlf mellett is),
+# különben a Windows-checkout megsérti a rögzített SHA256-ot és a generátor --check összevetését.
+scripts/vk-backup/*.ps1 text eol=lf
+supabase/deploy/*.sql text eol=lf

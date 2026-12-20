@@ -9,6 +9,8 @@ import { decide, backupEvidence, preflightEvidence, evidenceValidity, secretScan
 import { checkAltEvidence } from '../../scripts/vk-release/alt-evidence.mjs'
 import { evaluateDeps } from '../../scripts/vk-release/dep-gate.mjs'
 import { classifyTestRun, e2eEvidence } from '../../scripts/vk-release/readiness.mjs'
+// Windows core.autocrlf: a forrásszöveg-ellenőrzések sorvégfüggetlenek (az elvárások változatlanok)
+const readText = (p: string) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n')
 
 const dir = mkdtempSync(join(tmpdir(), 'vkrd-')), now = Date.parse('2026-12-17T12:00:00Z'), HEAD = 'a'.repeat(40)
 const REQ = ['deps.audit_production', 'tests.karrier_unit', 'build.production', 'prod.backup_restore', 'prod.ro_preflight', 'repo.secret_scan', 'tests.browser_e2e', 'approval.deploy_data']
@@ -61,7 +63,7 @@ test('A-technical alternatív bizonyíték: csak friss, azonos commit, A=GO, NOT
   assert.ok(checkAltEvidence(undefined, HEAD, now))
 })
 test('release-check: az alapértelmezett cél változatlanul a szigorú (B-pilot: hosztolt jelentés + jóváhagyások)', () => {
-  const s = readFileSync('scripts/vk-release/release-check.mjs', 'utf8')
+  const s = readText('scripts/vk-release/release-check.mjs')
   assert.match(s, /const target = env\.VK_RELEASE_STAGE_TARGET \?\? 'B-pilot'/)
   assert.match(s, /target !== 'A-technical'\) \{\n    const p = env\.VK_RELEASE_HOSTED_TEST_REPORT/)
   assert.match(s, /ok\(env\.VK_RELEASE_APPROVALS === 'legal,dpia,reference,placement'/)
@@ -126,14 +128,14 @@ test('megkerülés: kockázatelfogadás + kézzel átírt A=GO nem írja felül 
   assert.match(String(checkAltEvidence(w('forged-bom.json', '\uFEFF' + JSON.stringify(forged)), HEAD, now)), /deps\.audit_production/)
 })
 test('release-check: a függőségi kapu minden szakaszra (A/B/C) fut, nem csak a cél-specifikus ágban', () => {
-  const s = readFileSync('scripts/vk-release/release-check.mjs', 'utf8')
+  const s = readText('scripts/vk-release/release-check.mjs')
   const i = s.indexOf('evaluateDeps(audit'), g = s.lastIndexOf('if (', i)
   assert.ok(i > 0)
   assert.equal(s.slice(g, s.indexOf('{', g)).trim(), "if (mode === 'preflight' && stage === 'karrier')")
   assert.doesNotMatch(s.slice(g, i), /target/)
 })
 test('readiness: a production-függőségi ellenőrzés az A szakaszt is blokkolja', () => {
-  const s = readFileSync('scripts/vk-release/readiness.mjs', 'utf8')
+  const s = readText('scripts/vk-release/readiness.mjs')
   assert.match(s, /add\('deps\.audit_production', d\.status, [^\n]*\['A', 'B', 'C'\]/)
 })
 
