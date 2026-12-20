@@ -106,7 +106,7 @@ async function loadReference(client) {
 }
 
 export async function runImport({ file, apply, client, failAfterSkills = false }) {
-  const raw = readFileSync(file, 'utf8')
+  const raw = readFileSync(file, 'utf8').replace(/^\uFEFF/, '')   // Windows-szerkesztő BOM-ja nem érvénytelenít
   let data
   try { data = JSON.parse(raw) } catch (e) { return { ok: false, errors: [`Érvénytelen JSON: ${e.message}`] } }
   const schemaErrors = validateSchema(data)
@@ -147,7 +147,7 @@ export async function runImport({ file, apply, client, failAfterSkills = false }
 /** Képességleírások: csak meglévő kód, egyedi, nem üres (≤ 500 karakter); egy tranzakció, csak description_hu. */
 export async function runSkillDescriptionImport({ file, apply, client }) {
   let data
-  try { data = JSON.parse(readFileSync(file, 'utf8')) } catch (e) { return { ok: false, errors: [`Érvénytelen JSON: ${e.message}`] } }
+  try { data = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) } catch (e) { return { ok: false, errors: [`Érvénytelen JSON: ${e.message}`] } }
   if (!Array.isArray(data)) return { ok: false, errors: ['A leírásfájl tömb kell legyen: [{ skill_code, description_hu }]'] }
   const codes = new Set((await client.query('select code from public.skills')).rows.map(r => r.code))
   const errors = [], seen = new Set()

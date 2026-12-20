@@ -39,7 +39,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const dir = arg('dir') ?? process.env.VK_REFERENCE_DIR ?? '.vk-test-env/reference'
   const file = join(dir, 'vk-reference-data-v1.json')
   if (!existsSync(file)) { console.log(`BLOCKED: hiányzik: ${file} (helyettesítő adatot nem gyártunk)`); process.exit(3) }
-  const data = JSON.parse(readFileSync(file, 'utf8'))
+  const data = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
   const rows = buildRows(data)
   const out = arg('out') ?? join(dir, `szakertoi-validacio-${data.dataset?.id ?? 'dataset'}-${data.dataset?.version ?? ''}.csv`)
   writeFileSync(out, toCsv(rows))

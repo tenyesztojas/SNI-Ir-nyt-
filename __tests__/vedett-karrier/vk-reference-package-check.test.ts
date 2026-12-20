@@ -31,3 +31,10 @@ test('negatív: verzió, duplikáció, unknown értékkel, value érték nélkü
   assert.match(e(() => {}, [desc[0], desc[0]]), /duplikált kód/)
   assert.match(e(d => { d.dataset.version = 'v0.5' }), /séma/)
 })
+test('referencia-import: UTF-8 BOM-os (Windows-szerkesztővel mentett) JSON nem „érvénytelen JSON”, a séma-ellenőrzés fut', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path')
+  const { runImport } = await import('../../scripts/vk-test-env/import-reference-data.mjs')
+  const f = join(mkdtempSync(join(tmpdir(), 'vkbom-')), 'vk-reference-data-v1.json'); writeFileSync(f, '\uFEFF{}')
+  const r = await runImport({ file: f, apply: false, client: null })
+  assert.equal(r.ok, false); assert.ok(!r.errors.some((e: string) => e.startsWith('Érvénytelen JSON')), r.errors.join('; '))
+})

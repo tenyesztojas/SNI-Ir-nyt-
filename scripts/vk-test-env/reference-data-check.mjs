@@ -20,7 +20,7 @@ await main(async () => {
   const dir = process.env.VK_REFERENCE_DIR ?? '.vk-test-env/reference'
   const file = join(dir, 'vk-reference-data-v1.json'), desc = join(dir, 'vk-skills-description-hu.json')
   if (!existsSync(file) || !existsSync(desc)) { console.log(`SKIP: a referenciacsomag nincs a ${dir} mappában (nem jelölt sikeresnek).`); process.exit(3) }
-  const data = JSON.parse(readFileSync(file, 'utf8'))
+  const data = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
   const entries = data.job_family_env_profile.flatMap(f => f.entries)
   const exp = { skills: data.job_family_skills.length, fams: data.job_family_env_profile.length, entries: entries.length,
     value: entries.filter(e => e.status === 'value').length, unknown: entries.filter(e => e.status === 'unknown').length }
@@ -53,7 +53,7 @@ await main(async () => {
     const prov = (await db.query(`select count(*)::int n from job_family_skills where dataset_id=$1 and (provenance->>'kind') is null`, [ds[0]])).rows[0].n
     ok(prov === 0, 'minden képességkapcsolat forráskövetett')
     r = await runSkillDescriptionImport({ file: desc, apply: true, client: db }); ok(r.ok, 'képességleírások importja', r.errors?.slice(0, 5).join('; '))
-    const nd = JSON.parse(readFileSync(desc, 'utf8')).length
+    const nd = JSON.parse(readFileSync(desc, 'utf8').replace(/^\uFEFF/, '')).length
     const d = (await db.query(`select count(*) filter (where description_hu is not null and description_hu <> '')::int n, count(*)::int t from skills`)).rows[0]
     ok(d.n === nd, `magyar képességleírás: ${d.n}/${d.t}`)
     r = await runSkillDescriptionImport({ file: desc, apply: true, client: db }); ok(r.ok, 'leírások ismételt importja')
