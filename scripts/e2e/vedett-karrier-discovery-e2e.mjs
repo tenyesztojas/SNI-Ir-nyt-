@@ -10,6 +10,7 @@
  * Előfeltétel: run-local-docker.sh lépései (adatbázis, fiókok) és futó `next dev` (E2E_BASE_URL).
  */
 import { readFileSync, mkdirSync } from 'node:fs'
+import { loginVia } from './_login.mjs'
 import { assertKarrierTestTarget, need } from '../vk-test-env/_guard.mjs'
 
 const env = process.env
@@ -74,15 +75,7 @@ for (const vp of ['desktop', 'mobile']) {
   const p = await ctx.newPage()
   p.on('pageerror', e => console.log(`  böngészőhiba (${vp}): ${String(e?.message ?? e).slice(0, 300)}`))
   p.on('response', r => { if (r.status() >= 500 && r.url().startsWith(BASE)) console.log(`  HTTP ${r.status()} ${new URL(r.url()).pathname}`) })
-  await p.goto(`${BASE}/belepes?next=${encodeURIComponent('/vedett-karrier/karrieriranytu')}`)
-  await p.waitForLoadState('networkidle').catch(() => {})
-  const pw = p.locator('input[name="password"]').first()
-  if (!(await pw.isVisible().catch(() => false))) await p.getByRole('button', { name: /Belépés e-maillel/ }).click()
-  const form = p.locator('form').filter({ has: p.locator('input[name="password"]') }).first()
-  await form.locator('input[name="email"]').fill(creds.E2E_RLS_EMAIL)
-  await form.locator('input[name="password"]').fill(creds.E2E_RLS_PASSWORD)
-  await form.getByRole('button', { name: /^Belépés$/ }).click()
-  await p.waitForURL(u => !u.pathname.startsWith('/belepes'), { timeout: T(30000) })
+  await loginVia(p, { base: BASE, next: '/vedett-karrier/karrieriranytu', email: creds.E2E_RLS_EMAIL, password: creds.E2E_RLS_PASSWORD, T })
   // F5: hozzájárulás nélkül a személyre szabott oldal a hozzájárulási oldalra irányít (fail-closed)
   await p.goto(`${BASE}/vedett-karrier/karrieriranytu`)
   await p.waitForURL(/\/vedett-karrier\/hozzajarulas/, { timeout: T(30000) }).catch(() => {})

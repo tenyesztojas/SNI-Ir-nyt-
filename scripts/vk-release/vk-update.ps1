@@ -1,0 +1,144 @@
+﻿<#
+  Védett Karrier – állandó, újrafelhasználható Windows-frissítő (Windows PowerShell 5.1; UTF-8 BOM-mal mentve).
+
+  Használat (bármely mappából):
+    powershell -NoProfile -ExecutionPolicy Bypass -File <repo>\scripts\vk-release\vk-update.ps1
+  Paraméterek (mind opcionális):
+    -Bundle <út>      alapból a Letöltések legújabb vedett-karrier-update-*.bundle fájlja
+    -Sha256 <hex>     alapból a bundle mellett lévő <bundle>.sha256 fájl első mezője (kötelező valamelyik)
+    -RepoPath <út>    alapból: aktuális mappa → a szkript saját repója → Asztal\Projekt\* (pontosan egy találat)
+    -NoReadiness      csak frissít, readiness nélkül
+    -DevServer        E2E `next dev` módban (összehasonlító méréshez)
+
+  Garanciák: csak fast-forward; piszkos munkakönyvtárnál STOP; npm ci csak változott lockfile vagy hiányzó függőség esetén;
+  csak a saját gyermekfolyamatát kezeli; nincs törlés a repón kívül (a saját diagnosztikai staging mappán kívül); nem kér
+  production jelszót; hiba esetén egyetlen maszkolt diagnosztikai ZIP a Letöltésekben. Kilépési kód: a readiness kódja
+  (0 = nincs FAIL), frissítési hiba esetén 2.
+#>
+param([string]$Bundle, [string]$Sha256, [string]$RepoPath, [switch]$NoReadiness, [switch]$DevServer)
+$ErrorActionPreference = 'Stop'
+$PrevEnc = [Console]::OutputEncoding; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+$Dl = Join-Path $env:USERPROFILE 'Downloads'
+$Branch = 'release/karrier-rc-next15'; $SecBranch = 'security/next15-standalone'
+function Say([string]$m, [string]$c = 'Gray') { Write-Host ("[{0}] {1}" -f (Get-Date).ToString('HH:mm:ss'), $m) -ForegroundColor $c }
+function Git { $o = & git @args 2>&1; if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' '): $o" }; $o }
+function Is-Repo([string]$p) { $p -and (Test-Path (Join-Path $p '.git')) -and (Test-Path (Join-Path $p 'scripts\vk-release\readiness.ps1')) }
+
+try {
+  # ---- repó felismerése ----
+  if (-not $RepoPath) {
+    $cand = @((Get-Location).Path, (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent)) | Where-Object { Is-Repo $_ }
+    if (-not $cand) {
+      $proj = Join-Path $env:USERPROFILE 'Desktop\Projekt'
+      if (Test-Path $proj) { $cand = @(Get-ChildItem $proj -Directory | Where-Object { Is-Repo $_.FullName } | ForEach-Object { $_.FullName }) }
+      if (@($cand).Count -gt 1) { throw "több Karrier-repó található – add meg: -RepoPath (`n  $(@($cand) -join "`n  "))" }
+    }
+    $RepoPath = @($cand)[0]
+  }
+  if (-not (Is-Repo $RepoPath)) { throw "nem Védett Karrier repó: '$RepoPath' – add meg: -RepoPath" }
+  Set-Location $RepoPath; Say "Repó: $RepoPath"
+
+  # ---- bundle + SHA256 ----
+  if (-not $Bundle) {
+    $Bundle = (Get-ChildItem $Dl -Filter 'vedett-karrier-update-*.bundle' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+    if (-not $Bundle) { throw "nincs vedett-karrier-update-*.bundle a Letöltésekben ($Dl)" }
+  }
+  if (-not (Test-Path $Bundle)) { throw "hiányzik: $Bundle" }
+  if (-not $Sha256) {
+    $sf = "$Bundle.sha256"
+    if (-not (Test-Path $sf)) { throw "nincs SHA256: add meg -Sha256, vagy tedd mellé: $sf" }
+    $Sha256 = ((Get-Content $sf -TotalCount 1) -split '\s+')[0]
+  }
+  $h = (Get-FileHash $Bundle -Algorithm SHA256).Hash.ToLower()
+  if ($h -ne $Sha256.Trim().ToLower()) { throw "SHA256 ELTÉR ($([IO.Path]::GetFileName($Bundle))): $h" }
+  Say "Bundle: $([IO.Path]::GetFileName($Bundle)) · SHA256: PASS" Green
+
+  # ---- tisztaság, kiinduló commit, cél ----
+  if (Git status --porcelain) { throw 'a munkakönyvtár nem tiszta – STOP (semmit nem módosítottam)' }
+  $cur = (Git symbolic-ref --short HEAD).Trim()
+  if ($cur -ne $Branch) { throw "a kivett ág '$cur', várt: $Branch – STOP" }
+  [void](Git bundle verify $Bundle)
+  $heads = @(Git bundle list-heads $Bundle)
+  $to = (($heads | Where-Object { $_ -match " refs/heads/$([regex]::Escape($Branch))$" }) -split ' ')[0]
+  $sec = (($heads | Where-Object { $_ -match " refs/heads/$([regex]::Escape($SecBranch))$" }) -split ' ')[0]
+  if (-not $to) { throw "a bundle nem tartalmazza: $Branch" }
+  $from = (Git rev-parse HEAD).Trim()
+  if ($from -eq $to) { Say "Már telepítve: $to" }
+  else {
+    [void](Git fetch -q $Bundle "refs/heads/${Branch}:refs/remotes/vkb/rc" --tags)
+    & git merge-base --is-ancestor $from $to; if ($LASTEXITCODE -ne 0) { throw "a jelenlegi HEAD ($from) nem őse a célnak ($to) – nincs fast-forward, STOP" }
+    [void](Git merge --ff-only -q vkb/rc)
+    Say "Fast-forward: $($from.Substring(0,7)) → $($to.Substring(0,7)) PASS" Green
+  }
+  if ($sec) {
+    [void](Git fetch -q $Bundle "refs/heads/${SecBranch}:refs/remotes/vkb/sec")
+    $old = (& git rev-parse -q --verify "refs/heads/$SecBranch" 2>$null)
+    if (-not $old) { [void](Git branch $SecBranch $sec) }
+    else { & git merge-base --is-ancestor $old $sec; if ($LASTEXITCODE -eq 0) { [void](Git branch -f $SecBranch $sec) } else { Say "$SecBranch nem fast-forward – változatlanul hagyva" Yellow } }
+  }
+  # ---- eol=lf rögzített fájlok: a már kint lévő CRLF-példányok újrakivétele (csak ezek a fájlok) ----
+  $fix = @(& git ls-files --eol | Where-Object { $_ -match '^i/lf\s+w/crlf\s+attr/\S*eol=lf' } | ForEach-Object { ($_ -split "`t", 2)[1] })
+  if ($fix.Count) { foreach ($f in $fix) { Remove-Item -Force -LiteralPath $f }; [void](Git checkout -- @fix); Say "eol=lf újrakivétel: $($fix.Count) fájl" }
+  if ((Get-FileHash scripts\vk-backup\backup-and-restore-test.ps1 -Algorithm SHA256).Hash -ne '5CFCB7D973E9C39D74085EADCE1E5CA4EE92F49B49147E177F7FC936BEC203BB') { throw 'az eredeti mentőszkript nem bájtazonos – STOP' }
+  if (Git status --porcelain) { throw 'a munkakönyvtár a frissítés után nem tiszta – STOP' }
+
+  # ---- függőségek ----
+  $lockChanged = ($from -ne $to) -and [bool](& git diff --name-only $from $to -- package.json package-lock.json)
+  if ($lockChanged -or -not (Test-Path node_modules\next\package.json) -or -not (Test-Path node_modules\.package-lock.json)) {
+    Say 'npm ci (változott lockfile vagy hiányzó függőség)' Cyan
+    & npm ci --no-audit --no-fund; if ($LASTEXITCODE -ne 0) { throw 'npm ci FAIL' }
+  } else { Say 'Függőségek: változatlan lockfile – npm ci kihagyva' }
+} catch {
+  Say "FRISSÍTÉS MEGÁLLT: $($_.Exception.Message)" Red
+  [Console]::OutputEncoding = $PrevEnc; exit 2
+}
+if ($NoReadiness) { Say 'Readiness kihagyva (-NoReadiness).'; [Console]::OutputEncoding = $PrevEnc; exit 0 }
+
+# ---- readiness: élő kimenet + 30 mp-es életjel; csak a saját gyermekfolyamat ----
+$head = (& git rev-parse --short HEAD).Trim()
+$logDir = Join-Path $RepoPath '.vk-release'; New-Item -ItemType Directory -Force $logDir | Out-Null
+$out = Join-Path $logDir 'vk-update-readiness.log'; $err = Join-Path $logDir 'vk-update-readiness.err.log'
+Remove-Item -Force -ErrorAction SilentlyContinue $out, $err
+$argList = "-NoProfile -ExecutionPolicy Bypass -File `"$RepoPath\scripts\vk-release\readiness.ps1`" -E2E"
+if ($DevServer) { $env:VK_E2E_DEV_SERVER = '1' }
+$p = Start-Process powershell -ArgumentList $argList -WorkingDirectory $RepoPath -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+[void]$p.Handle   # PS 5.1: enélkül az ExitCode üres maradhat
+$seen = 0; $last = Get-Date; $sw = [Diagnostics.Stopwatch]::StartNew()
+while (-not $p.HasExited) {
+  Start-Sleep -Seconds 2
+  if (Test-Path $out) {
+    $all = @(Get-Content $out -Encoding UTF8 -ErrorAction SilentlyContinue)
+    if ($all.Count -gt $seen) { $all[$seen..($all.Count - 1)] | ForEach-Object { Write-Host $_ }; $seen = $all.Count; $last = Get-Date }
+  }
+  if (((Get-Date) - $last).TotalSeconds -ge 30) { Say ("… fut ({0:mm\:ss}), utolsó kimenet óta {1} mp" -f $sw.Elapsed, [int]((Get-Date) - $last).TotalSeconds) DarkGray; $last = Get-Date }
+}
+$p.WaitForExit()
+if (Test-Path $out) { $all = @(Get-Content $out -Encoding UTF8); if ($all.Count -gt $seen) { $all[$seen..($all.Count - 1)] | ForEach-Object { Write-Host $_ } } }
+if ((Test-Path $err) -and (Get-Item $err).Length) { Get-Content $err -Encoding UTF8 -Tail 20 | ForEach-Object { Write-Host $_ -ForegroundColor DarkYellow } }
+Remove-Item Env:VK_E2E_DEV_SERVER -ErrorAction SilentlyContinue
+$rc = [int]$p.ExitCode
+
+if ($rc -ne 0) {
+  # ---- egyetlen maszkolt diagnosztikai ZIP (szintetikus helyi adatok; kulcs/jelszó/.env nélkül) ----
+  $zip = Join-Path $Dl "vk-diag-$head.zip"
+  $stg = Join-Path $env:TEMP "vk-diag-$head-$PID"; New-Item -ItemType Directory $stg | Out-Null
+  try {
+    $items = @('.vk-release\readiness.json', '.vk-release\vk-update-readiness.log', '.vk-release\vk-update-readiness.err.log', '.vk-test-env\diag\karrier-unit.json', '.vk-test-env\e2e-report.md', '.vk-test-env\parity-report.md')
+    $items += @(Get-ChildItem '.vk-test-env\logs' -Filter 'e2e-*.log' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+    foreach ($i in $items) { if (Test-Path $i) { Copy-Item $i $stg } }
+    Get-ChildItem '.vk-test-env\diag' -Filter '*.zip' -ErrorAction SilentlyContinue | Copy-Item -Destination $stg
+    foreach ($f in Get-ChildItem $stg -File | Where-Object { $_.Extension -ne '.zip' }) {
+      $t = [IO.File]::ReadAllText($f.FullName)
+      if ($f.Length -gt 2MB) { $t = $t.Substring($t.Length - 2MB) }   # nagy napló: csak a vége
+      $t = $t -replace 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+', '[JWT]' -replace '(?i)(password|passwd|secret|token|apikey|api_key|service_role_key)(["'':=\s]+)[^\s"'',]+', '$1$2[MASZK]' -replace 'postgres(ql)?://[^\s"'']+', 'postgres://[MASZK]' -replace '[A-Za-z0-9._%+-]+@(?!e2e\.invalid)[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[EMAIL]'
+      [IO.File]::WriteAllText($f.FullName, $t, (New-Object Text.UTF8Encoding($true)))
+    }
+    Get-ChildItem $stg -Include 'credentials*', '.env*' -Recurse | Remove-Item -Force
+    Remove-Item -Force -ErrorAction SilentlyContinue $zip
+    Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory($stg, $zip)
+    Say "Maszkolt diagnosztikai csomag: $zip" Yellow
+  } finally { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $stg }   # csak a saját staging mappa
+}
+Say ("Összesítés: HEAD {0} · readiness kilépési kód {1} (0 = nincs FAIL; A/B/C a .vk-release\readiness.json-ban) · {2:mm\:ss}" -f $head, $rc, $sw.Elapsed) $(if ($rc) { 'Yellow' } else { 'Green' })
+[Console]::OutputEncoding = $PrevEnc
+exit $rc

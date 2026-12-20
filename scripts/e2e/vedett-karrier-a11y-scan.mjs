@@ -8,6 +8,7 @@
  */
 import { createRequire } from 'node:module'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { loginVia } from './_login.mjs'
 
 const env = process.env
 if (env.VK_TEST_TARGET !== 'local') { console.error('MEGTAGADVA: csak helyi Docker-Supabase-en.'); process.exit(2) }
@@ -25,15 +26,7 @@ const PAGES = {
 }
 
 async function login(page, who) {
-  await page.goto(`${BASE}/belepes?next=%2Fvedett-karrier`)
-  const pw = page.locator('input[name="password"]').first()
-  await page.waitForLoadState('networkidle').catch(() => {})
-  if (!(await pw.isVisible().catch(() => false))) { await page.getByRole('button', { name: /Belépés e-maillel/ }).click(); await pw.waitFor({ state: 'visible' }) }
-  const form = page.locator('form').filter({ has: pw }).first()
-  await form.locator('input[name="email"]').fill(creds[`E2E_${who}_EMAIL`])
-  await form.locator('input[name="password"]').fill(creds[`E2E_${who}_PASSWORD`])
-  await form.getByRole('button', { name: /^Belépés$/ }).click()
-  await page.waitForURL(u => !u.pathname.startsWith('/belepes'), { timeout: 60000 })
+  await loginVia(page, { base: BASE, next: '/vedett-karrier', email: creds[`E2E_${who}_EMAIL`], password: creds[`E2E_${who}_PASSWORD`], urlTimeout: 60000 })
 }
 
 async function giveConsent(page) {

@@ -20,6 +20,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { loginVia, rateLimitWaits } from './_login.mjs'
 
 const env = process.env
 const BASE = (env.E2E_BASE_URL ?? '').replace(/\/$/, '')
@@ -104,20 +105,7 @@ const newCtx = async () => {
 }
 
 async function login(page, acc, next) {
-  await page.goto(`${BASE}/belepes?next=${encodeURIComponent(next)}`)
-  // A „Belépés e-maillel” gomb lenyitó kapcsoló: csak akkor kattintunk, ha az űrlap még rejtett
-  // (kattintás a már nyitott űrlapot bezárná).
-  const pw = page.locator('input[name="password"]').first()
-  await page.waitForLoadState('networkidle').catch(() => {})
-  if (!(await pw.isVisible().catch(() => false))) {
-    await page.getByRole('button', { name: /Belépés e-maillel/ }).click()
-    await pw.waitFor({ state: 'visible' })
-  }
-  const form = page.locator('form').filter({ has: page.locator('input[name="password"]') }).first()
-  await form.locator('input[name="email"]').fill(acc.email)
-  await form.locator('input[name="password"]').fill(acc.password)
-  await form.getByRole('button', { name: /^Belépés$/ }).click()
-  await page.waitForURL(u => !u.pathname.startsWith('/belepes'), { timeout: T(20000) })
+  await loginVia(page, { base: BASE, next, email: acc.email, password: acc.password, T, urlTimeout: 20000 })
   await dismissCookies(page)
 }
 
@@ -137,16 +125,21 @@ const emp = watch(await (await newCtx()).newPage())
 const emp2 = watch(await (await newCtx()).newPage())
 const adm = watch(await (await newCtx()).newPage())
 
+/** Kattintás, amely szerveroldali műveletet (POST) indít: a válaszig vár, és hibás válasz esetén elbukik (nincs fix várakozás). */
+async function postDone(page, click) {
+  const [r] = await Promise.all([page.waitForResponse(x => x.request().method() === 'POST' && x.url().startsWith(BASE), { timeout: T(30000) }), click()])
+  expect(r.status() < 400, `a művelet HTTP ${r.status()} választ adott`)
+}
+
 async function adminDecide(action, reason) {
   await adm.goto(`${BASE}/admin/vedett-karrier/munkaltatok`)
   const card = adm.locator('li').filter({ hasText: ORG }).first()
   await card.waitFor({ timeout: T(15000) })
-  await card.getByRole('button', { name: action }).click()
   if (reason) {
+    await card.getByRole('button', { name: action }).click()
     await card.locator('textarea').fill(reason)
-    await card.getByRole('button', { name: /megerősítése/ }).click()
-  }
-  await adm.waitForTimeout(1500)
+    await postDone(adm, () => card.getByRole('button', { name: /megerősítése/ }).click())
+  } else await postDone(adm, () => card.getByRole('button', { name: action }).click())
   await adm.reload()
 }
 
@@ -224,8 +217,7 @@ await step(7, 'Munkakörnyezeti értékek rögzítése és aktiválás', emp, as
     await emp.getByRole('button', { name: /Következő/ }).last().click()
     await emp.getByText(new RegExp(`^${s + 1}\\. `)).first().waitFor({ timeout: T(15000) })
   }
-  await emp.getByRole('button', { name: /Munkakör aktiválása/ }).click()
-  await emp.waitForTimeout(2000)
+  await postDone(emp, () => emp.getByRole('button', { name: /Munkakör aktiválása/ }).click())
   await emp.goto(`${BASE}/vedett-karrier/munkaltato`)
   await emp.getByText(ROLE_TITLE).first().waitFor({ timeout: T(10000) })
 })
@@ -238,8 +230,9 @@ await step(8, 'Álláslehetőség létrehozása és aktiválása', emp, async ()
   await emp.locator('form').filter({ has: emp.locator('textarea[name="description_hu"]') }).locator('button[type="submit"]').click()
   await emp.waitForURL(/\/lehetosegek\/([0-9a-f-]{36})/, { timeout: T(20000) })
   state.oppId = emp.url().match(/lehetosegek\/([0-9a-f-]{36})/)[1]
-  await emp.getByRole('button', { name: /Aktiválás \(nyilvánosra\)/ }).click()
-  await emp.waitForTimeout(2000)
+  await postDone(emp, () => emp.getByRole('button', { name: /Aktiválás \(nyilvánosra\)/ }).click())
+  // az aktivált állapot ténylegesen megjelenik (a lezáró gomb csak aktív lehetőségnél van)
+  await emp.getByRole('button', { name: /Lehetőség lezárása/ }).waitFor({ timeout: T(20000) })
 })
 
 await step(9, 'Publikus megjelenés (bejelentkezés nélkül)', anon, async () => {
@@ -293,6 +286,7 @@ const summary = {
   skip: results.filter(r => r.status === 'SKIP').length,
   results, created: { organization: ORG, workplace: WORKPLACE, role: ROLE_TITLE, roleId: state.roleId ?? null, opportunityId: state.oppId ?? null },
 }
+summary.rate_limit_waits = rateLimitWaits   // átlátható: a szerver által előírt 429-várakozások
 writeFileSync(join(OUT, 'results.json'), JSON.stringify(summary, null, 2))
 console.log(`\n${VIEWPORT}: ${summary.pass} PASS, ${summary.fail} FAIL, ${summary.skip} SKIP → ${join(OUT, 'results.json')}`)
 process.exit(summary.fail || summary.skip ? 1 : 0)

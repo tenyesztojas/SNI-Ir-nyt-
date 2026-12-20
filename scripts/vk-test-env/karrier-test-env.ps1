@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Védett Karrier – elkülönített teszt-Supabase telepítése és tesztelése (F1.4).
 

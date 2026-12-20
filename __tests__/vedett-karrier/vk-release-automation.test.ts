@@ -137,3 +137,20 @@ test('Karrier-mentés Windows: LF-normalizált, hash-rögzített mag; *.sh eol=l
   assert.match(readText('.gitattributes'), /^\*\.sh text eol=lf$/m)
   assert.ok(!/docker (rm|volume rm|network rm)[^\n]*vkbk/.test(k))
 })
+
+test('Windows PowerShell 5.1: minden nem ASCII .ps1 UTF-8 BOM-mal (BOM nélkül ANSI-ként értelmezi → parser-hiba)', async () => {
+  const { readdirSync, statSync } = await import('node:fs')
+  const walk = (d: string): string[] => readdirSync(d).flatMap(n => { const p = `${d}/${n}`; return statSync(p).isDirectory() ? walk(p) : p.endsWith('.ps1') ? [p] : [] })
+  const bad = walk('scripts').filter(p => { const b = readFileSync(p); return !(b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) && b.some(x => x > 0x7f) })
+  assert.deepEqual(bad, [])
+})
+
+test('állandó frissítő: csak fast-forward, piszkos fán STOP, nincs force/reset, nincs beégetett felhasználói út', () => {
+  const s = readFileSync('scripts/vk-release/vk-update.ps1', 'utf8')
+  assert.match(s, /merge --ff-only/)
+  assert.match(s, /merge-base --is-ancestor \$from \$to/)
+  assert.match(s, /status --porcelain\) \{ throw 'a munkakönyvtár nem tiszta/)
+  assert.doesNotMatch(s, /--force|reset --hard|clean -[a-z]*f|Stop-Process|taskkill/i)
+  assert.doesNotMatch(s, /C:\\\\Users\\\\/i)
+  assert.match(s, /Get-FileHash \$Bundle -Algorithm SHA256/)
+})

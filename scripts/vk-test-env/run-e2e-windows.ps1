@@ -18,7 +18,8 @@ projekt konténereihez/folyamataihoz nem nyúl; a saját stacket a végén leál
 Kimenet: .vk-test-env\e2e-report.md (commit, lépésenként PASS/FAIL/SKIP). Kilépési kód: 0 = minden PASS.
 #>
 [CmdletBinding()]
-param([switch]$Keep, [switch]$Fresh)
+param([switch]$Keep, [switch]$Fresh, [switch]$DevServer)
+if ($env:VK_E2E_DEV_SERVER -eq "1") { $DevServer = [switch]$true }
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
@@ -79,15 +80,18 @@ function Capture([string]$cmdline) {
   try { & cmd.exe /d /s /c "`"($cmdline) > `"$tmp`" 2>nul`""; $rc = $LASTEXITCODE; $t = if (Test-Path $tmp) { [IO.File]::ReadAllText($tmp) } else { '' }; return @($rc, $t) }
   finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
 }
+$Times = New-Object System.Collections.ArrayList
 function Lf([string]$n) { ($n -replace '[^A-Za-z0-9]+', '_') }
 function Step([string]$name, [scriptblock]$body, [switch]$Independent) {
   # -Independent: önálló, izolált fixture-ű tesztcsoport – egy másik TESZTcsoport hibája nem hagyja ki,
   # csak az előfeltétel (stack, adatbázis, böngésző, next dev) hibája.
   if ($script:InfraFailed -or ($script:Failed -and -not $Independent)) { [void]$Results.Add(@($name, 'SKIP (előfeltétel-hiba)')); Write-Host ("{0,-58} SKIP" -f $name); return }
   $ok = $false; $why = ''; Write-Host ("== {0}  ({1})" -f $name, (Get-Date).ToString('HH:mm:ss')) -ForegroundColor Cyan
+  $sw = [Diagnostics.Stopwatch]::StartNew()
   try { $ok = [bool](& $body) } catch { $why = $_.Exception.Message }
   $res = if ($ok) { 'PASS' } elseif ($why) { "FAIL – $why" } else { 'FAIL' }
-  [void]$Results.Add(@($name, $res)); Write-Host ("{0,-58} {1}" -f $name, $res)
+  [void]$Times.Add(("- {0}: {1} mp" -f $name, [int]$sw.Elapsed.TotalSeconds))
+  [void]$Results.Add(@($name, $res)); Write-Host ("{0,-58} {1}  ({2} mp)" -f $name, $res, [int]$sw.Elapsed.TotalSeconds)
   if (-not $ok) {
     $script:Failed = $true; if (-not $Independent) { $script:InfraFailed = $true }
     $log = Join-Path $Logs ("e2e-" + (Lf $name) + '.log')
@@ -191,30 +195,44 @@ try {
     if ((Run-Cmd "$n-chromium" 'node scripts/vk-test-env/browser-check.mjs' 150) -ne 0) { throw 'a letöltött Chromium nem indítható – lásd a -chromium naplót' }
     Write-Host "    $(Last-Line (Join-Path $Logs "e2e-$n-chromium.log"))"; $true
   }
-  Step 'next dev (sajat folyamat, szabad port, helyi kulcsok)' {
+  # E2E-szerver: alapból production build + `next start` (nincs útvonalankénti dev-fordítás és dev-ellenőrzés; a valós
+  # futáshoz közeli időzítés). -DevServer kapcsolóval a korábbi `next dev` mód (összehasonlító méréshez).
+  $Mode = if ($DevServer) { 'dev' } else { 'start' }
+  Step "next $Mode (sajat folyamat, szabad port, helyi kulcsok)" {
     foreach ($p in 3100..3199) { if (Port-Free $p) { $script:DevPort = $p; break } }
     if (-not $script:DevPort) { throw 'nincs szabad port 3100–3199 között' }
     $env:NEXT_PUBLIC_SUPABASE_URL = $env:VK_TEST_SUPABASE_URL; $env:NEXT_PUBLIC_SUPABASE_ANON_KEY = $env:VK_TEST_ANON_KEY
     $env:SUPABASE_SERVICE_ROLE_KEY = $env:VK_TEST_SERVICE_ROLE_KEY; $env:NEXT_PUBLIC_SITE_URL = "http://localhost:$($script:DevPort)"
     $env:VK_EMPLOYER_REGISTRATION_OPEN = 'true'; $env:VK_PERSONAL_FEATURES_OPEN = 'true'   # CSAK ebben a helyi folyamatban
+    if ($Mode -eq 'start') {
+      # meglévő, dokumentált kapcsoló: memóriás limiter (mint `next dev` alatt), helyi Upstash nincs; a production kapu változatlan
+      $env:RATE_LIMIT_ENV = 'development'
+      # a build a HELYI stack nyilvános adataival készül (NEXT_PUBLIC_* beégetve); időmérés külön lépésként a naplóban
+      $bw = [Diagnostics.Stopwatch]::StartNew()
+      $rc = Run-Cmd 'next-build' 'npx --no-install next build' 1800
+      & git -C $Root checkout -- tsconfig.tsbuildinfo 2>$null | Out-Null   # a build ne hagyja piszkosan a munkakönyvtárat
+      [void]$Times.Add(("- next build (E2E, helyi stack): {0} mp" -f [int]$bw.Elapsed.TotalSeconds))
+      if ($rc -ne 0) { throw 'next build hiba – lásd logs\e2e-next-build.log' }
+    }
     $log = Join-Path $Logs 'e2e-next-dev.log'
-    $script:Dev = Start-Process -FilePath 'cmd.exe' -ArgumentList "/d /s /c `"npx --no-install next dev -p $($script:DevPort) > `"$log`" 2>&1`"" -PassThru -WindowStyle Hidden
+    $script:Dev = Start-Process -FilePath 'cmd.exe' -ArgumentList "/d /s /c `"npx --no-install next $Mode -p $($script:DevPort) > `"$log`" 2>&1`"" -PassThru -WindowStyle Hidden
     $ok = $false
     for ($i = 0; $i -lt 90; $i++) {
       Start-Sleep -Seconds 3
-      if ($script:Dev.HasExited) { throw 'a next dev kilépett (lásd logs\e2e-next-dev.log)' }
+      if ($script:Dev.HasExited) { throw "a next $Mode kilépett (lásd logs\e2e-next-dev.log)" }
       try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 "http://localhost:$($script:DevPort)/belepes"; if ($r.StatusCode -eq 200) { $ok = $true; break } } catch {}
     }
-    if (-not $ok) { throw 'a next dev nem válaszolt 270 mp alatt' }
-    # Bemelegítés: a Windows `next dev` az első kérésnél fordít (útvonalanként akár perc) – a tesztek előtt minden statikus
-    # tesztútvonal lefordul, így a böngészős várakozások nem a fordításon múlnak. Az állapotkód itt nem értékelt.
-    foreach ($u in '/belepes', '/vedett-karrier', '/vedett-karrier/munkaltato', '/vedett-karrier/munkaltato/regisztracio', '/vedett-karrier/munkaltato/munkakorok/new',
-                   '/admin/vedett-karrier/munkaltatok', '/vedett-karrier/hozzajarulas', '/vedett-karrier/kepessegek', '/vedett-karrier/karrieriranytu', '/vedettmunka') {
-      $t0 = [Diagnostics.Stopwatch]::StartNew()
-      try { [void](Invoke-WebRequest -UseBasicParsing -TimeoutSec 240 -MaximumRedirection 0 "http://localhost:$($script:DevPort)$u") } catch {}
-      Write-Host ("    bemelegítés {0,-46} {1,4} mp" -f $u, [int]$t0.Elapsed.TotalSeconds)
+    if (-not $ok) { throw "a next $Mode nem válaszolt 270 mp alatt" }
+    if ($Mode -eq 'dev') {
+      # dev módban az első kérés fordít – bemelegítés; az állapotkód itt nem értékelt
+      foreach ($u in '/belepes', '/vedett-karrier', '/vedett-karrier/munkaltato', '/vedett-karrier/munkaltato/regisztracio', '/vedett-karrier/munkaltato/munkakorok/new',
+                     '/admin/vedett-karrier/munkaltatok', '/vedett-karrier/hozzajarulas', '/vedett-karrier/kepessegek', '/vedett-karrier/karrieriranytu', '/vedettmunka') {
+        $t0 = [Diagnostics.Stopwatch]::StartNew()
+        try { [void](Invoke-WebRequest -UseBasicParsing -TimeoutSec 240 -MaximumRedirection 0 "http://localhost:$($script:DevPort)$u") } catch {}
+        Write-Host ("    bemelegítés {0,-46} {1,4} mp" -f $u, [int]$t0.Elapsed.TotalSeconds)
+      }
+      $env:E2E_TIMEOUT_SCALE = '3'   # csak várakozási időkorlát (dev-fordítás); az ellenőrzések változatlanok
     }
-    $env:E2E_TIMEOUT_SCALE = '3'   # csak várakozási időkorlát (Windows dev-fordítás); az ellenőrzések változatlanok
     $env:E2E_BASE_URL = "http://localhost:$($script:DevPort)"
     $true
   }
@@ -245,7 +263,7 @@ try {
   $Failed = $true; Write-Host "MEGSZAKÍTVA: $($_.Exception.Message)" -ForegroundColor Red
 } finally {
   if ($Dev -and -not $Dev.HasExited) { & taskkill.exe /PID $Dev.Id /T /F 2>$null | Out-Null }   # csak a saját folyamatfa
-  foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'E2E_TIMEOUT_SCALE', 'NEXT_PUBLIC_SITE_URL')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+  foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'E2E_TIMEOUT_SCALE', 'NEXT_PUBLIC_SITE_URL', 'RATE_LIMIT_ENV')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
   if ($StackUp -and -not $Keep -and -not $Failed) { Remove-Item -Force -ErrorAction SilentlyContinue $StatePath }   # leállított stackre nem lehet folytatni
   if ($StackUp -and $Failed -and -not $Keep) {
     # hiba után a saját stack fut tovább, hogy az újraindítás a kész lépéseket folytathassa (más projekt erőforrását nem érinti)
@@ -259,7 +277,7 @@ try {
     '| Lépés | Eredmény |', '|---|---|') + ($Results | ForEach-Object { "| $($_[0]) | $($_[1]) |" }) + @('',
     "Böngésző: $(if ($env:E2E_BROWSER_CHANNEL) { 'rendszer Microsoft Edge (msedge)' } else { "Playwright $PwVersion Chromium" })",
     "Folytatott lépések (korábbi PASS, azonos commit és saját DB-konténer): $(if ($Resumed.Count) { $Resumed -join '; ' } else { 'nincs' })", '',
-    "Összesítés: $(if ($Failed) { 'FAIL' } else { 'PASS' })")
+    "Összesítés: $(if ($Failed) { 'FAIL' } else { 'PASS' })", '', "## Időmérés (E2E-szerver: next $Mode)", '') + $Times
   # Hibarészletek (nem táblázatsor – a bizonyíték-értékelő csak a táblázatot olvassa): szintetikus helyi adatok
   $det = New-Object System.Collections.ArrayList
   foreach ($vp in 'desktop', 'mobile') {

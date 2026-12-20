@@ -20,28 +20,30 @@ PARITY_PG=17.6.1.127   # a production Postgres image-verziója (read-only prefli
 for a in "$@"; do case $a in --keep) KEEP=1;; --fresh) FRESH=1;; --parity) PARITY=1;; esac; done
 mkdir -p "$STACK" "$LOGS"; rm -f "$LOGS"/*.log
 SB="npx --yes supabase@3"; SQLC=vk-sql-tests-pg
-declare -a NAMES=() STATUS=()
+declare -a NAMES=() STATUS=() SECS=()
 FAILED=0
 step() {  # step <név> <parancs...>  – a kimenet a naplóba, a konzolra csak az eredmény
   local name=$1; shift; local log="$LOGS/$(echo "$name" | tr ' /' '__').log"
+  local t0=$SECONDS
   if "$@" > "$log" 2>&1; then STATUS+=("PASS"); else STATUS+=("FAIL"); FAILED=1; fi
-  NAMES+=("$name"); printf '%-44s %s\n' "$name" "${STATUS[-1]}"
+  SECS+=($((SECONDS - t0))); NAMES+=("$name"); printf '%-44s %s  (%s mp)\n' "$name" "${STATUS[-1]}" "${SECS[-1]}"
   [ "${STATUS[-1]}" = FAIL ] && tail -15 "$log" | grep -viE "password|secret|eyJ" | sed 's/^/    /'
   return 0
 }
 need_pass() { [ "${STATUS[-1]}" = PASS ] || { echo "Megszakítva: a(z) '${NAMES[-1]}' lépés hibája után a függő lépések nem futnak."; report; exit 1; }; }
 report() {
   { echo "# Védett Karrier – összesített tesztjelentés"; echo; echo "Futás: $(date -Iseconds)  ·  commit: $(git rev-parse --short HEAD)"; echo; echo "Cél: helyi Docker (nem hosztolt; élesítési bizonyítékként nem fogadható el)"; [ "$PARITY" = 1 ] && echo "Paritás: Supabase Postgres $PARITY_PG kérve (bizonyítékkategória: ALT-DOCKER-PARITY – nem hosztolt tesztkapu)"; echo
-    echo "| Lépés | Eredmény | Részlet |"; echo "|---|---|---|"
+    echo "| Lépés | Eredmény | Idő (mp) | Részlet |"; echo "|---|---|---|---|"
     for i in "${!NAMES[@]}"; do
       local log="$LOGS/$(echo "${NAMES[$i]}" | tr ' /' '__').log"
       local d; d=$(grep -hoE '[0-9]+ PASS, [0-9]+ FAIL[^→]*|# (pass|fail) [0-9]+|exit=[0-9]+' "$log" 2>/dev/null | tr '\n' ' ' | cut -c1-90)
-      echo "| ${NAMES[$i]} | ${STATUS[$i]} | ${d} |"
+      echo "| ${NAMES[$i]} | ${STATUS[$i]} | ${SECS[$i]:-} | ${d} |"
     done; } > .vk-test-env/report.md
   echo "Összesítő: .vk-test-env/report.md · naplók: $LOGS/"
 }
 cleanup() {
-  [ -n "${DEV:-}" ] && kill "$DEV" 2>/dev/null
+  # saját szerver: a teljes saját folyamatcsoport (npx → next → next-server), más folyamat nem
+  [ -n "${DEV:-}" ] && kill -- "-$DEV" 2>/dev/null
   docker rm -f "$SQLC" >/dev/null 2>&1
   [ "$KEEP" = 1 ] || (cd "$ROOT/$STACK" && $SB stop --no-backup >/dev/null 2>&1)
 }
@@ -49,7 +51,7 @@ trap cleanup EXIT
 
 # 0) Előfeltételek, megszakadt futás maradványai
 command -v docker >/dev/null && docker info >/dev/null 2>&1 || { echo "MEGTAGADVA: futó Docker szükséges."; exit 2; }
-pkill -f "next dev -p 3000" 2>/dev/null; docker rm -f "$SQLC" >/dev/null 2>&1
+docker rm -f "$SQLC" >/dev/null 2>&1
 [ -d node_modules/pg ] || npm i --no-save pg@8 >/dev/null 2>&1
 [ -d node_modules/playwright ] || { npm i --no-save playwright@1 >/dev/null 2>&1; npx playwright install chromium >/dev/null 2>&1; }
 
@@ -97,9 +99,9 @@ else
   NAMES+=("referenciacsomag (tényleges, helyi)"); STATUS+=("SKIP (nincs csomag a VK_REFERENCE_DIR-ben)"); echo "referenciacsomag: SKIP"
 fi
 
-# 3) SQL-jogosultsági tesztek eldobható postgres:16 konténerben
+# 3) SQL-jogosultsági tesztek eldobható postgres konténerben (alap: postgres:16; VK_SQL_PG_IMAGE=postgres:17 a production főverziója)
 sql_tests() {
-  docker run -d --name "$SQLC" -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55433:5432 postgres:16 >/dev/null || return 1
+  docker run -d --name "$SQLC" -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55433:5432 "${VK_SQL_PG_IMAGE:-postgres:16}" >/dev/null || return 1
   for i in $(seq 1 30); do docker exec "$SQLC" pg_isready -q && break; sleep 1; done; sleep 2
   export PGHOST=127.0.0.1 PGPORT=55433 PGUSER=postgres; local rc=0
   for r in supabase/tests/security/run_all_hotfix_tests.sh supabase/tests/security/run_env_note_privacy_test.sh \
@@ -132,8 +134,22 @@ step "next build" build_check
 git checkout -- tsconfig.tsbuildinfo 2>/dev/null
 
 # 5) Böngészős E2E (helyi szerver), mindkét nézethez új „A” munkáltató
-npx next dev -p 3000 > "$LOGS/next-dev.log" 2>&1 & DEV=$!
-for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/belepes && break; sleep 3; done
+# E2E-szerver: alapból production build + next start (a dev-fordítás és a dev-ellenőrzések nélkül, a valós futásidőhöz
+# közel); E2E_SERVER=dev esetén next dev. A build a HELYI stack nyilvános adataival készül (nem a fenti .invalid ellenőrzés).
+# A 3000-es portnak szabadnak kell lennie: idegen (vagy korábbi) folyamatot nem állítunk le, és nem engedjük, hogy a tesztek
+# egy másik szerver ellen fussanak (az hamis eredményt adna).
+if (exec 3<>/dev/tcp/127.0.0.1/3000) 2>/dev/null; then echo "MEGTAGADVA: a 3000-es port foglalt – nem a saját szerver; nem állítom le"; exit 1; fi
+if [ "${E2E_SERVER:-prod}" = dev ]; then SRVLOG="$LOGS/next-dev.log"; setsid npx next dev -p 3000 > "$SRVLOG" 2>&1 & DEV=$!
+else
+  # RATE_LIMIT_ENV=development: a meglévő, dokumentált kapcsoló – memóriás limiter, mint `next dev` alatt (helyi Upstash nincs);
+  # a production fail-closed kapu változatlan, ez csak ebben a helyi folyamatban él.
+  export RATE_LIMIT_ENV=development
+  step "next build (E2E, helyi stack)" npx next build; need_pass
+  git checkout -- tsconfig.tsbuildinfo 2>/dev/null
+  SRVLOG="$LOGS/next-start.log"; setsid npx next start -p 3000 > "$SRVLOG" 2>&1 & DEV=$!
+fi
+for i in $(seq 1 60); do kill -0 "$DEV" 2>/dev/null || break; curl -sf -o /dev/null http://localhost:3000/belepes && break; sleep 3; done
+kill -0 "$DEV" 2>/dev/null || { echo "HIBA: a saját E2E-szerver kilépett – lásd $SRVLOG"; tail -5 "$SRVLOG"; exit 1; }
 curl -sf -o /dev/null http://localhost:3000/vedett-karrier/munkaltato; curl -s -o /dev/null http://localhost:3000/vedettmunka
 e2e() {
   node scripts/vk-test-env/create-test-users.mjs --confirm-emails --fresh-a >/dev/null || return 1

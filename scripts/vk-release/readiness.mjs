@@ -215,10 +215,13 @@ async function main() {
       NEXT_PUBLIC_SUPABASE_URL: 'https://build-check.invalid', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'build-check-dummy', SUPABASE_SERVICE_ROLE_KEY: 'build-check-dummy' }
     const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx', o = { encoding: 'utf8', env, shell: process.platform === 'win32' }
     const t = spawnSync(npx, ['tsc', '--noEmit', '-p', '.'], o)
-    const b = t.status === 0 ? spawnSync(npx, ['next', 'build'], o) : { status: -1 }
+    // a három ellenőrzés egymástól független: egyik hibája sem hagyja ki a másikat (a teljes kép mindig elkészül)
+    const l = spawnSync(npx, ['next', 'lint'], o)   // hiba = FAIL; más modulok meglévő figyelmeztetései nem blokkolnak
+    const b = spawnSync(npx, ['next', 'build'], o)
     try { execSync('git checkout -q -- tsconfig.tsbuildinfo next-env.d.ts', { stdio: 'ignore' }) } catch { /* nincs változás */ }
-    add('build.production', t.status === 0 && b.status === 0 ? 'PASS' : 'FAIL', 'tsc --noEmit + next build (nem titkos .invalid build-változók)', 'HEAD', ['A', 'B', 'C'],
-      'javítsd a fordítási hibát', `tsc ${t.status === 0 ? 'OK' : 'HIBA'} · build ${b.status === 0 ? 'OK' : b.status === -1 ? 'kihagyva' : 'HIBA'}`)
+    const ok = r => r.status === 0 ? 'OK' : 'HIBA'
+    add('build.production', t.status === 0 && l.status === 0 && b.status === 0 ? 'PASS' : 'FAIL', 'tsc --noEmit + next lint + next build (nem titkos .invalid build-változók)', 'HEAD', ['A', 'B', 'C'],
+      'javítsd a fordítási/lint hibát', `tsc ${ok(t)} · lint ${ok(l)} · build ${ok(b)}`)
   }
   const appr = new Set((process.env.VK_RELEASE_APPROVALS ?? '').split(',').filter(Boolean))
   add('approval.deploy_data', appr.has('deploy-data') ? 'PASS' : 'BLOCKED', 'tulajdonosi/jogi jóváhagyás (VK_RELEASE_APPROVALS=…,deploy-data)', 'írásos jóváhagyás', ['A', 'B', 'C'],
