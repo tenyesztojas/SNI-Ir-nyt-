@@ -67,6 +67,14 @@ for (const vp of ['desktop', 'mobile']) {
         console.log(`${bad.length ? 'FAIL' : 'PASS'} ${vp} ${who} ${path}${bad.length ? ' – ' + bad.map(v => `${v.id}(${v.count})`).join(', ') : ''}${res.length - bad.length ? ` · kisebb: ${res.length - bad.length}` : ''}`)
       } catch (e) { out.push({ vp, who, path, error: String(e.message).slice(0, 200) }); console.log(`ERROR ${vp} ${who} ${path}: ${String(e.message).slice(0, 120)}`) }
     }
+    // állapot-visszaállítás: a hozzájárulás visszavonása (a Karrieriránytű E2E hozzájárulás nélküli kiinduló állapotot vár)
+    if (who === 'RLS') {
+      try {
+        await page.goto(`${BASE}/vedett-karrier/hozzajarulas`)
+        const w = page.getByRole('button', { name: /visszavonása/ })
+        if (await w.isVisible().catch(() => false)) { await w.click(); await page.waitForURL(/visszavonva=1/).catch(() => {}) }
+      } catch (e) { console.log(`FIGYELEM: a hozzájárulás visszavonása nem sikerült (${vp}): ${String(e.message).slice(0, 100)}`) }
+    }
     await ctx.close()
   }
 }
