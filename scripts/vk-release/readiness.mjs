@@ -14,6 +14,7 @@
  */
 import { execSync, spawnSync } from 'node:child_process'
 import { evaluateDeps, loadRegister, runAudit, readJson } from './dep-gate.mjs'
+import { scopeKey } from './evidence-scope.mjs'
 import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -90,6 +91,31 @@ export function classifyTestRun({ files, status, signal, error, stdout = '', tim
   return r('PASS', 'OK', '')
 }
 
+/** Maszkolás diagnosztikához: JWT, kapcsolati karakterlánc, jelszó/kulcs/token értékek, e-mail-címek. */
+export function maskDiag(t) {
+  return String(t).replace(/eyJ[\w-]+\.[\w-]+\.[\w-]*/g, '***JWT***').replace(/postgres(ql)?:\/\/[^\s'"]+/gi, 'postgresql://***')
+    .replace(/((?:password|passwd|secret|token|apikey|api_key|service_role)[\w-]*["']?\s*[:=]\s*)["']?[^\s"',]+/gi, '$1***')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '***@***')
+}
+/** A TAP-kimenet bukó tesztjei (minden szinten): név, hely, hibaüzenet első sorai – maszkolva. */
+export function tapFailures(stdout = '') {
+  const L = stdout.split(/\r?\n/), out = []
+  for (let i = 0; i < L.length; i++) {
+    const m = L[i].match(/^(\s*)not ok \d+ - (.*)$/); if (!m) continue
+    const ind = m[1].length, f = { name: m[2], depth: ind / 4, location: '', failureType: '', error: [] }
+    for (let j = i + 1; j < L.length && j < i + 60; j++) {
+      const l = L[j]; if (/^\s*(not )?ok \d+ - /.test(l) || /^\s*# Subtest:/.test(l)) break
+      const k = l.trim()
+      if (k.startsWith('location:')) f.location = k.slice(9).trim().replace(/^'|'$/g, '').replace(/^.*?(__tests__[\\/])/, '$1')
+      else if (k.startsWith('failureType:')) f.failureType = k.slice(12).trim().replace(/^'|'$/g, '')
+      else if (k.startsWith('error:') || (f.error.length && f.error.length < 8 && !/^(code|name|stack|expected|actual|operator|\.\.\.|---)/.test(k))) f.error.push(k.replace(/^error:\s*/, ''))
+      if (k === '...') break
+    }
+    out.push({ ...f, error: maskDiag(f.error.filter(Boolean).join(' ').slice(0, 600)) })
+  }
+  return out
+}
+
 function runKarrierTests() {
   const dir = '__tests__/vedett-karrier'
   let list = []; try { list = readdirSync(dir).filter(f => f.endsWith('.test.ts')).sort().map(f => join(dir, f)) } catch { /* nincs */ }
@@ -98,20 +124,34 @@ function runKarrierTests() {
   const strip = nodeMajor >= 23 ? [] : ['--experimental-strip-types']
   // Explicit TAP: a Node 23+ alapértelmezett riportere nem-TTY kimeneten is 'spec' (ez okozta a Windows/Node 24 "pass ?" hibát).
   const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...strip, ...list], { encoding: 'utf8', timeout: 20 * 60e3, maxBuffer: 256 << 20, windowsHide: true })
-  return classifyTestRun({ files: list.length, status: r.status, signal: r.signal, error: r.error, stdout: r.stdout ?? '', timedOut: r.error?.code === 'ETIMEDOUT' })
+  const c = classifyTestRun({ files: list.length, status: r.status, signal: r.signal, error: r.error, stdout: r.stdout ?? '', timedOut: r.error?.code === 'ETIMEDOUT' })
+  // diagnosztika: csak a bukó tesztek (maszkolva) és a sorvég-/platformtények; újrafuttatás nélkül, a meglévő kimenetből
+  try {
+    mkdirSync('.vk-test-env/diag', { recursive: true })
+    const crlf = ['.gitattributes', 'scripts/vk-backup/backup-core.sh', 'scripts/vk-backup/backup-and-restore-test.ps1', 'supabase/deploy/vk_karrier_release_single_tx.sql', list[0]]
+      .map(f => { try { return [f, readFileSync(f, 'latin1').includes('\r\n') ? 'crlf' : 'lf'] } catch { return [f, 'hiányzik'] } })
+    let autocrlf = ''; try { autocrlf = sh('git config --get core.autocrlf') } catch { /* nincs beállítva */ }
+    writeFileSync('.vk-test-env/diag/karrier-unit.json', JSON.stringify({ schema: 'vk-unit-diag/1', generated_at: new Date().toISOString(), node: process.version,
+      platform: process.platform, git_autocrlf: autocrlf || null, eol: Object.fromEntries(crlf), kind: c.kind, counts: c.counts,
+      failures: c.status === 'PASS' ? [] : tapFailures(r.stdout ?? ''), stderr_tail: c.status === 'PASS' ? '' : maskDiag((r.stderr ?? '').slice(-1500)) }, null, 2))
+  } catch { /* a diagnosztika nem befolyásolja az eredményt */ }
+  return c
 }
 
 /** Böngészős E2E bizonyíték (run-e2e-windows.ps1 jelentése): azonos commit, 72 órán belül, minden lépés PASS. */
-export function e2eEvidence(path, head, now = Date.now()) {
+export function e2eEvidence(path, head, now = Date.now(), scope = null) {
   if (!path || !existsSync(path)) return { status: 'NOT_RUN', detail: 'nincs e2e-report.md' }
   const t = readFileSync(path, 'utf8').replace(/^\uFEFF/, '')
   const commit = (t.match(/commit: ([0-9a-f]{40})/) ?? [])[1], at = Date.parse((t.match(/Futás: (\S+)/) ?? [])[1] ?? '')
-  const rows = [...t.matchAll(/^\| (.+?) \| (.+?) \|$/gm)].slice(2).map(m => [m[1], m[2]])
-  if (commit !== head) return { status: 'NOT_RUN', detail: `más commitra készült (${String(commit).slice(0, 7)})` }
+  const rows = [...t.matchAll(/^\| (.+?) \| (.+?) \|$/gm)].map(m => [m[1], m[2]]).filter(r => r[0] !== 'Lépés')   // a fejléc nem lépés; az elválasztósor nem illeszkedik
+  // hatókör-alapú érvényesség: más commit is elfogadható, ha az E2E-hatókör (kód, fixture, migráció, lockfile, futtató) bájtazonos
+  const rs = (t.match(/^Hatókör: (e2e:[0-9a-f]{64})$/m) ?? [])[1]
+  const sameScope = !!rs && !!scope && rs === scope
+  if (commit !== head && !sameScope) return { status: 'NOT_RUN', detail: `más commitra készült (${String(commit).slice(0, 7)}), és az E2E-hatókör változott` }
   if (!(now - at < 72 * 3600e3)) return { status: 'NOT_RUN', detail: '72 óránál régebbi' }
   const bad = rows.filter(r => r[1] !== 'PASS')
   if (!rows.length || bad.length || !/^Összesítés: PASS$/m.test(t)) return { status: 'FAIL', detail: `${rows.length} lépés, nem PASS: ${bad.map(r => r[0]).join('; ') || 'összesítés'}` }
-  return { status: 'PASS', detail: `${rows.length}/${rows.length} lépés PASS (LOCAL-DOCKER-E2E, nem hosztolt)` }
+  return { status: 'PASS', detail: `${rows.length}/${rows.length} lépés PASS (LOCAL-DOCKER-E2E, nem hosztolt)${commit !== head ? ` · ${String(commit).slice(0, 7)}-n készült, azonos hatókör` : ''}` }
 }
 
 export function decide(checks) {
@@ -165,8 +205,9 @@ async function main() {
     const t = runKarrierTests()
     add('tests.karrier_unit', t.status, `node --test --test-reporter=tap (${t.files} fájl)`, 'HEAD', ['A', 'B', 'C'], t.next, t.detail)
   }
-  const e2e = e2eEvidence(arg('e2e-report') ?? '.vk-test-env/e2e-report.md', head, now.getTime())
-  add('tests.browser_e2e', e2e.status, 'run-e2e-windows.ps1 (helyi Docker, asztali + mobil)', 'azonos commit, 72 óra', ['A', 'B', 'C'],
+  let e2eScope = null; try { e2eScope = scopeKey('e2e') } catch { /* git nélkül: csak azonos commit fogadható el */ }
+  const e2e = e2eEvidence(arg('e2e-report') ?? '.vk-test-env/e2e-report.md', head, now.getTime(), e2eScope)
+  add('tests.browser_e2e', e2e.status, 'run-e2e-windows.ps1 (helyi Docker, asztali + mobil)', 'azonos commit vagy azonos E2E-hatókör, 72 óra', ['A', 'B', 'C'],
     'futtasd: powershell -File scripts\\vk-release\\readiness.ps1 -E2E (vagy scripts\\vk-test-env\\run-e2e-windows.ps1)', e2e.detail)
   if (!flag('build')) add('build.production', 'NOT_RUN', 'tsc --noEmit + next build', 'HEAD', ['A', 'B', 'C'], 'futtasd: readiness.mjs --build (vagy a PowerShell belépési pont)')
   else {

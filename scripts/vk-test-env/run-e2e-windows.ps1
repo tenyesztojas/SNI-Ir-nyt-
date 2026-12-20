@@ -34,7 +34,7 @@ $SB = "cd /d `"$Stack`" && npx --yes supabase@$CliVersion"
 $PwVersion = '1.66.0'                               # aktuális Playwright (az 1.51.1 csak a Next opcionális peer-tartománya volt, nem projektfüggőség)
 $FamilyRef = 'csyjctsgmmxubibwrapv'; $ProdRef = 'swrhxhbjkrbjrhlcepjb'
 $Results = New-Object System.Collections.ArrayList
-$Failed = $false; $StackUp = $false; $Dev = $null; $DevPort = 0
+$Failed = $false; $InfraFailed = $false; $StackUp = $false; $Dev = $null; $DevPort = 0
 New-Item -ItemType Directory -Force -Path $Base, $Logs | Out-Null
 Get-ChildItem $Logs -Filter 'e2e-*.log' -ErrorAction SilentlyContinue | Remove-Item -Force
 Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Base 'e2e-report.md')
@@ -80,14 +80,16 @@ function Capture([string]$cmdline) {
   finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
 }
 function Lf([string]$n) { ($n -replace '[^A-Za-z0-9]+', '_') }
-function Step([string]$name, [scriptblock]$body) {
-  if ($script:Failed) { [void]$Results.Add(@($name, 'SKIP (korábbi hiba)')); Write-Host ("{0,-58} SKIP" -f $name); return }
+function Step([string]$name, [scriptblock]$body, [switch]$Independent) {
+  # -Independent: önálló, izolált fixture-ű tesztcsoport – egy másik TESZTcsoport hibája nem hagyja ki,
+  # csak az előfeltétel (stack, adatbázis, böngésző, next dev) hibája.
+  if ($script:InfraFailed -or ($script:Failed -and -not $Independent)) { [void]$Results.Add(@($name, 'SKIP (előfeltétel-hiba)')); Write-Host ("{0,-58} SKIP" -f $name); return }
   $ok = $false; $why = ''; Write-Host ("== {0}  ({1})" -f $name, (Get-Date).ToString('HH:mm:ss')) -ForegroundColor Cyan
   try { $ok = [bool](& $body) } catch { $why = $_.Exception.Message }
   $res = if ($ok) { 'PASS' } elseif ($why) { "FAIL – $why" } else { 'FAIL' }
   [void]$Results.Add(@($name, $res)); Write-Host ("{0,-58} {1}" -f $name, $res)
   if (-not $ok) {
-    $script:Failed = $true
+    $script:Failed = $true; if (-not $Independent) { $script:InfraFailed = $true }
     $log = Join-Path $Logs ("e2e-" + (Lf $name) + '.log')
     if (Test-Path $log) { Get-Content $log -Tail 20 -Encoding UTF8 | Where-Object { $_ -notmatch 'password|secret|eyJ' } | ForEach-Object { Write-Host "    $_" } }
   }
@@ -103,6 +105,8 @@ function Run-Step([string]$name, [string]$cmdline, [int]$TimeoutSec = 900) { (Ru
 # ---- folytathatóság: csak azonos commit + ugyanaz a (még futó) saját DB-konténer esetén ----
 $StatePath = Join-Path $Base 'e2e-state.json'
 $Head = (& git -C $Root rev-parse HEAD 2>$null)
+Set-Location $Root
+$ScopeR = Capture 'node scripts/vk-release/evidence-scope.mjs e2e'; $Scope = if ($ScopeR[0] -eq 0) { "$($ScopeR[1])".Trim() } else { 'e2e:unknown' }
 $State = $null; $Resumed = New-Object System.Collections.ArrayList
 function Db-ContainerId { $r = Capture "docker inspect -f `"{{.Id}}`" supabase_db_$ProjectId"; if ($r[0] -eq 0) { $r[1].Trim() } else { '' } }
 function Save-State { $script:State | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 $StatePath }
@@ -126,7 +130,7 @@ try {
     try {
       $st = Get-Content $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
       $cid = Db-ContainerId
-      if ($st.commit -eq $Head -and $cid -and $st.db_container -eq $cid) { $State = $st; $StackUp = $true; Write-Host "FOLYTATÁS: azonos commit és saját stack ($($cid.Substring(0, 12))); kész lépések: $(@($st.done).Count)" -ForegroundColor Yellow }
+      if ($st.scope -eq $Scope -and $Scope -match '^e2e:[0-9a-f]{64}$' -and $cid -and $st.db_container -eq $cid) { $State = $st; $StackUp = $true; Write-Host "FOLYTATÁS: azonos commit és saját stack ($($cid.Substring(0, 12))); kész lépések: $(@($st.done).Count)" -ForegroundColor Yellow }
       else { Write-Host 'INFO: a korábbi állapot nem folytatható (más commit vagy nincs meg ugyanaz a saját stack) – teljes futás' }
     } catch { Write-Host 'INFO: az állapotfájl nem olvasható – teljes futás' }
   }
@@ -146,7 +150,7 @@ try {
     $rc = $LASTEXITCODE; $script:StackUp = $true
     if ($rc -ne 0) { throw 'a paritásos futtató nem PASS (lásd .vk-test-env\parity-report.md)' }
     $cid = Db-ContainerId; if (-not $cid) { throw 'a saját DB-konténer nem azonosítható' }
-    $script:State = [pscustomobject]@{ commit = $Head; db_container = $cid; done = @() }; Save-State
+    $script:State = [pscustomobject]@{ commit = $Head; scope = $Scope; db_container = $cid; done = @() }; Save-State
     $true
   }
   Step 'helyi kapcsolati adatok (sajat stack)' {
@@ -202,12 +206,20 @@ try {
       try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 "http://localhost:$($script:DevPort)/belepes"; if ($r.StatusCode -eq 200) { $ok = $true; break } } catch {}
     }
     if (-not $ok) { throw 'a next dev nem válaszolt 270 mp alatt' }
-    foreach ($u in '/vedett-karrier/munkaltato', '/vedett-karrier', '/vedettmunka') { try { [void](Invoke-WebRequest -UseBasicParsing -TimeoutSec 120 -MaximumRedirection 0 "http://localhost:$($script:DevPort)$u") } catch {} }
+    # Bemelegítés: a Windows `next dev` az első kérésnél fordít (útvonalanként akár perc) – a tesztek előtt minden statikus
+    # tesztútvonal lefordul, így a böngészős várakozások nem a fordításon múlnak. Az állapotkód itt nem értékelt.
+    foreach ($u in '/belepes', '/vedett-karrier', '/vedett-karrier/munkaltato', '/vedett-karrier/munkaltato/regisztracio', '/vedett-karrier/munkaltato/munkakorok/new',
+                   '/admin/vedett-karrier/munkaltatok', '/vedett-karrier/hozzajarulas', '/vedett-karrier/kepessegek', '/vedett-karrier/karrieriranytu', '/vedettmunka') {
+      $t0 = [Diagnostics.Stopwatch]::StartNew()
+      try { [void](Invoke-WebRequest -UseBasicParsing -TimeoutSec 240 -MaximumRedirection 0 "http://localhost:$($script:DevPort)$u") } catch {}
+      Write-Host ("    bemelegítés {0,-46} {1,4} mp" -f $u, [int]$t0.Elapsed.TotalSeconds)
+    }
+    $env:E2E_TIMEOUT_SCALE = '3'   # csak várakozási időkorlát (Windows dev-fordítás); az ellenőrzések változatlanok
     $env:E2E_BASE_URL = "http://localhost:$($script:DevPort)"
     $true
   }
   foreach ($vp in 'desktop', 'mobile') {
-    Step "E2E munkaltatoi folyamat ($vp)" {
+    Step "E2E munkaltatoi folyamat ($vp)" -Independent {
       $n = Lf "E2E munkaltatoi folyamat ($vp)"
       if ((Run-Cmd "$n-fresh-a" 'node scripts/vk-test-env/create-test-users.mjs --confirm-emails --fresh-a') -ne 0) { throw 'új A munkáltató' }
       $c = Load-Creds
@@ -219,17 +231,21 @@ try {
       if (-not (Test-Path $res)) { throw 'nincs results.json' }
       $steps = @((Get-Content $res -Raw -Encoding UTF8 | ConvertFrom-Json).results)
       $bad = @($steps | Where-Object { $_.status -ne 'PASS' })
-      if ($steps.Count -eq 0 -or $bad.Count) { throw "lépések: $($steps.Count), nem PASS: $($bad.Count)" }
+      if ($steps.Count -eq 0 -or $bad.Count) {
+        $f = @($bad | Where-Object { $_.status -eq 'FAIL' } | Select-Object -First 1)
+        $first = if ($f.Count) { " · első hiba: $($f[0].no). $($f[0].name) @ $($f[0].url) [HTTP $($f[0].http_status)]" } else { '' }
+        throw "lépések: $($steps.Count), nem PASS: $($bad.Count)$first"
+      }
       $true
     }
   }
-  Step 'F2 regi VedettMunka URL-ek (HTTP)' { Run-Step 'F2 regi VedettMunka URL-ek (HTTP)' 'node scripts/vk-test-env/legacy-sunset-http-test.mjs' }
-  Step 'E2E Karrieriranytu (asztali + mobil)' { Run-Step 'E2E Karrieriranytu (asztali + mobil)' 'node scripts/e2e/vedett-karrier-discovery-e2e.mjs' 1200 }
+  Step 'F2 regi VedettMunka URL-ek (HTTP)' -Independent { Run-Step 'F2 regi VedettMunka URL-ek (HTTP)' 'node scripts/vk-test-env/legacy-sunset-http-test.mjs' }
+  Step 'E2E Karrieriranytu (asztali + mobil)' -Independent { Run-Step 'E2E Karrieriranytu (asztali + mobil)' 'node scripts/e2e/vedett-karrier-discovery-e2e.mjs' 1200 }
 } catch {
   $Failed = $true; Write-Host "MEGSZAKÍTVA: $($_.Exception.Message)" -ForegroundColor Red
 } finally {
   if ($Dev -and -not $Dev.HasExited) { & taskkill.exe /PID $Dev.Id /T /F 2>$null | Out-Null }   # csak a saját folyamatfa
-  foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'NEXT_PUBLIC_SITE_URL')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+  foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'E2E_TIMEOUT_SCALE', 'NEXT_PUBLIC_SITE_URL')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
   if ($StackUp -and -not $Keep -and -not $Failed) { Remove-Item -Force -ErrorAction SilentlyContinue $StatePath }   # leállított stackre nem lehet folytatni
   if ($StackUp -and $Failed -and -not $Keep) {
     # hiba után a saját stack fut tovább, hogy az újraindítás a kész lépéseket folytathassa (más projekt erőforrását nem érinti)
@@ -238,13 +254,43 @@ try {
     [void](Run-Cmd 'stop' "$SB stop --project-id $ProjectId --no-backup --workdir `"$Stack`"")
   }
   $commit = (& git -C $Root rev-parse HEAD 2>$null)
-  $lines = @('# Védett Karrier – böngészős E2E (natív Windows, helyi Docker)', '', "Futás: $((Get-Date).ToUniversalTime().ToString('s'))Z  ·  commit: $commit", '',
+  $lines = @('# Védett Karrier – böngészős E2E (natív Windows, helyi Docker)', '', "Futás: $((Get-Date).ToUniversalTime().ToString('s'))Z  ·  commit: $commit", "Hatókör: $Scope", '',
     'Cél: helyi Docker (nem hosztolt; production-bizonyítékként nem fogadható el) · bizonyítékkategória: LOCAL-DOCKER-E2E', '',
     '| Lépés | Eredmény |', '|---|---|') + ($Results | ForEach-Object { "| $($_[0]) | $($_[1]) |" }) + @('',
     "Böngésző: $(if ($env:E2E_BROWSER_CHANNEL) { 'rendszer Microsoft Edge (msedge)' } else { "Playwright $PwVersion Chromium" })",
     "Folytatott lépések (korábbi PASS, azonos commit és saját DB-konténer): $(if ($Resumed.Count) { $Resumed -join '; ' } else { 'nincs' })", '',
     "Összesítés: $(if ($Failed) { 'FAIL' } else { 'PASS' })")
+  # Hibarészletek (nem táblázatsor – a bizonyíték-értékelő csak a táblázatot olvassa): szintetikus helyi adatok
+  $det = New-Object System.Collections.ArrayList
+  foreach ($vp in 'desktop', 'mobile') {
+    $rj = Join-Path $Root "e2e-results\$vp\results.json"
+    if (Test-Path $rj) { try { foreach ($x in @((Get-Content $rj -Raw -Encoding UTF8 | ConvertFrom-Json).results | Where-Object { $_.status -eq 'FAIL' })) {
+      [void]$det.Add("- [$vp] $($x.no). $($x.name) · URL: $($x.url) · HTTP: $($x.http_status) · képernyőkép: e2e-results/$vp/$($x.screenshot)")
+      [void]$det.Add("  hiba: $(("$($x.error)" -replace '\s+', ' '))")
+      foreach ($k in 'console_errors', 'page_errors', 'failed_requests') { $v = @($x.$k); if ($v.Count -and $v[0]) { [void]$det.Add("  ${k}: $(($v | Select-Object -Last 3) -join ' ¦ ')") } }
+    } } catch {} }
+  }
+  if ($det.Count) { $lines += @('', '## Hibarészletek', '') + $det }
+  if ($Failed) {
+    $nd = Join-Path $Logs 'e2e-next-dev.log'
+    if (Test-Path $nd) { Mask-File $nd; $lines += @('', '## next dev napló (utolsó releváns sorok, maszkolva)', '') + @(Get-Content $nd -Tail 400 -Encoding UTF8 | Where-Object { $_ -match 'rror|Unhandled|failed|GET /|POST /' } | Select-Object -Last 25 | ForEach-Object { "    $_" }) }
+  }
   $lines | Set-Content -Encoding UTF8 (Join-Path $Base 'e2e-report.md')
+  if ($Failed) {
+    # Egyetlen maszkolt diagnosztikai csomag: jelentés, maszkolt naplók, results.json, képernyőképek (szintetikus adatok).
+    # SOHA: credentials.local.json, .env*, kulcs, jelszó.
+    try {
+      $dd = Join-Path $Base 'diag'; $stg = Join-Path $dd 'e2e-stage'; Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $stg
+      New-Item -ItemType Directory -Force -Path $stg | Out-Null
+      Copy-Item (Join-Path $Base 'e2e-report.md') $stg
+      Get-ChildItem $Logs -Filter 'e2e-*.log' -ErrorAction SilentlyContinue | ForEach-Object { Mask-File $_.FullName; Copy-Item $_.FullName $stg }
+      if (Test-Path (Join-Path $Root 'e2e-results')) { Copy-Item -Recurse (Join-Path $Root 'e2e-results') (Join-Path $stg 'e2e-results') }
+      Get-ChildItem -Recurse $stg -Include 'credentials*', '.env*' -ErrorAction SilentlyContinue | Remove-Item -Force
+      $zip = Join-Path $dd ("vk-e2e-diag-" + "$commit".Substring(0, [Math]::Min(7, "$commit".Length)) + '.zip'); Remove-Item -Force -ErrorAction SilentlyContinue $zip
+      Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory($stg, $zip)
+      Remove-Item -Recurse -Force $stg; Write-Host "Diagnosztikai csomag (maszkolt): $zip" -ForegroundColor Yellow
+    } catch { Write-Host "INFO: a diagnosztikai csomag nem készült el: $($_.Exception.Message)" }
+  }
   Write-Host "Jelentés: $(Join-Path $Base 'e2e-report.md')"
   [Console]::OutputEncoding = $PrevConsoleEnc
 }

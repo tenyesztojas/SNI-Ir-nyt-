@@ -150,3 +150,38 @@ test('böngészős E2E bizonyíték: azonos commit, friss, minden lépés PASS; 
   assert.equal(e2eEvidence(rep({ rows: [] }), HEAD, now).status, 'FAIL')
   assert.equal(e2eEvidence(rep({ sum: 'FAIL' }), HEAD, now).status, 'FAIL')
 })
+test('unit-diagnosztika: bukó tesztek minden szinten, hely, hibaüzenet; maszkolás', async () => {
+  const { tapFailures, maskDiag } = await import('../../scripts/vk-release/readiness.mjs')
+  const tap = ['# Subtest: F2', '    # Subtest: belső', '    not ok 1 - belső eset', '      ---', "      location: 'C:\\\\Users\\\\x\\\\repo\\\\__tests__\\\\vedett-karrier\\\\a.test.ts:5:3'",
+    "      failureType: 'testCodeFailure'", "      error: 'postgresql://postgres:titok@127.0.0.1:5432/x eyJa.eyJb.c user@example.com password=abc'", '      ...',
+    'not ok 2 - F2', '  ---', "  error: '1 subtest failed'", '  ...', 'ok 3 - más', '# tests 3', '# pass 1', '# fail 2'].join('\r\n')
+  const f = tapFailures(tap)
+  assert.equal(f.length, 2); assert.equal(f[0].name, 'belső eset'); assert.equal(f[0].depth, 1); assert.equal(f[0].failureType, 'testCodeFailure')
+  assert.ok(f[0].location.startsWith('__tests__'), f[0].location)
+  for (const bad of ['titok', 'eyJa', 'user@example.com', 'abc']) assert.ok(!f[0].error.includes(bad), bad)
+  assert.equal(tapFailures('ok 1 - x\n# pass 1').length, 0)
+  assert.ok(!maskDiag('SUPABASE_SERVICE_ROLE_KEY=xyz123').includes('xyz123'))
+})
+test('E2E hatókör-alapú bizonyíték: más commit csak azonos, tiszta hatókörrel; dirty/eltérő/hiányzó hatókör nem PASS', async () => {
+  const S = 'e2e:' + 'd'.repeat(64), C = 'c'.repeat(40)
+  const rep = (scope?: string, sum = 'PASS') => w(`e2es${Math.random()}.md`, ['# E2E', '', `Futás: 2026-12-17T10:00:00Z  ·  commit: ${C}`, ...(scope ? [`Hatókör: ${scope}`] : []), '',
+    '| Lépés | Eredmény |', '|---|---|', '| a | PASS |', '', `Összesítés: ${sum}`].join('\n'))
+  assert.equal(e2eEvidence(rep(S), HEAD, now, S).status, 'PASS')
+  assert.equal(e2eEvidence(rep(S), HEAD, now, 'e2e:' + 'e'.repeat(64)).status, 'NOT_RUN')
+  assert.equal(e2eEvidence(rep(), HEAD, now, S).status, 'NOT_RUN')
+  assert.equal(e2eEvidence(rep('e2e:dirty'), HEAD, now, 'e2e:dirty').status, 'NOT_RUN')
+  assert.equal(e2eEvidence(rep(S), HEAD, now, null).status, 'NOT_RUN')
+  assert.equal(e2eEvidence(rep(S, 'FAIL'), HEAD, now, S).status, 'FAIL')
+  const { scopeKey, SCOPES } = await import('../../scripts/vk-release/evidence-scope.mjs')
+  assert.ok(SCOPES.e2e.includes('package-lock.json') && SCOPES.e2e.includes('scripts/e2e') && SCOPES.e2e.includes('supabase/migrations') && SCOPES.e2e.includes('lib'))
+  assert.match(scopeKey('e2e'), /^e2e:([0-9a-f]{64}|dirty)$/); assert.throws(() => scopeKey('nincs'))
+})
+test('mentési önteszt hatóköre: a teljes lánc + .gitattributes (Windows-sorvég)', () => {
+  const r = JSON.parse(readText('docs/vedett-karrier/evidence-registry.json'))
+  const b = r.evidence.find((e: { id: string }) => e.id === 'backup-selftest')
+  assert.deepEqual(b.scope, ['scripts/vk-backup', '.gitattributes']); assert.equal(b.production_evidence, false); assert.equal(b.hosted, false)
+})
+test('E2E bizonyíték: az első adatsor is számít (fejléc-kihagyási hiba regressziója)', () => {
+  const p = w('e2e-first.md', ['# E2E', '', `Futás: 2026-12-17T10:00:00Z  ·  commit: ${HEAD}`, '', '| Lépés | Eredmény |', '|---|---|', '| a | FAIL – x |', '| b | PASS |', '', 'Összesítés: PASS'].join('\n'))
+  const r = e2eEvidence(p, HEAD, now); assert.equal(r.status, 'FAIL'); assert.match(r.detail, /^2 lépés/)
+})

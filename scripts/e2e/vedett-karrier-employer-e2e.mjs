@@ -48,6 +48,22 @@ const ACC = {
 const { chromium, devices } = await import('playwright')
 mkdirSync(OUT, { recursive: true })
 const results = []
+// Windows `next dev`: az első útvonal-fordítás lassú – csak a várakozási időkorlát skálázható (E2E_TIMEOUT_SCALE, 1–5),
+// az ellenőrzött feltételek nem változnak.
+const SCALE = Math.min(5, Math.max(1, Number(env.E2E_TIMEOUT_SCALE) || 1)), T = ms => Math.round(ms * SCALE)
+const DIAG = new WeakMap()   // oldal → { status, console, pageErrors, failed } (csak szintetikus helyi adat)
+function watch(page) {
+  const d = { status: null, console: [], pageErrors: [], failed: [] }; DIAG.set(page, d)
+  const push = (a, v) => { a.push(String(v).slice(0, 300)); if (a.length > 8) a.shift() }
+  page.on('console', m => { if (m.type() === 'error') push(d.console, m.text()) })
+  page.on('pageerror', e => push(d.pageErrors, e?.message ?? e))
+  page.on('response', r => { try {
+    if (r.request().isNavigationRequest() && r.frame() === page.mainFrame()) d.status = r.status()
+    if (r.status() >= 400 && r.url().startsWith(BASE)) push(d.failed, `${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`)
+  } catch { /* zárt oldal */ } })
+  page.on('requestfailed', q => { if (q.url().startsWith(BASE)) push(d.failed, `ERR ${q.method()} ${new URL(q.url()).pathname} ${q.failure()?.errorText ?? ''}`) })
+  return page
+}
 const state = {}
 let blocked = false
 
@@ -62,7 +78,10 @@ async function step(no, name, page, fn, { dependsOnPrevious = true } = {}) {
     results.push({ no, name, status: 'PASS' })
     console.log(`PASS ${no}. ${name}`)
   } catch (e) {
-    results.push({ no, name, status: 'FAIL', error: String(e?.message ?? e).slice(0, 500) })
+    const d = page ? DIAG.get(page) : null
+    results.push({ no, name, status: 'FAIL', error: String(e?.message ?? e).slice(0, 500),
+      url: page ? page.url().replace(BASE, '') : null, http_status: d?.status ?? null, console_errors: d?.console ?? [],
+      page_errors: d?.pageErrors ?? [], failed_requests: d?.failed ?? [], screenshot: page ? `${String(no).padStart(2, '0')}.png` : null })
     console.log(`FAIL ${no}. ${name}: ${e?.message ?? e}`)
     blocked = true
   } finally {
@@ -79,6 +98,7 @@ const ctxOptions = VIEWPORT === 'mobile' ? { ...devices['Pixel 7'], locale: 'hu-
 // „elutasítottnak” jelöljük (ugyanaz a kulcs, amit a „Most nem” gomb ír; csak a teszt böngészőjében).
 const newCtx = async () => {
   const ctx = await browser.newContext(ctxOptions)
+  ctx.setDefaultTimeout(T(30000)); ctx.setDefaultNavigationTimeout(T(30000))
   await ctx.addInitScript(() => { try { localStorage.setItem('pwa-banner-dismissed', String(Date.now())) } catch {} })
   return ctx
 }
@@ -97,7 +117,7 @@ async function login(page, acc, next) {
   await form.locator('input[name="email"]').fill(acc.email)
   await form.locator('input[name="password"]').fill(acc.password)
   await form.getByRole('button', { name: /^Belépés$/ }).click()
-  await page.waitForURL(u => !u.pathname.startsWith('/belepes'), { timeout: 20000 })
+  await page.waitForURL(u => !u.pathname.startsWith('/belepes'), { timeout: T(20000) })
   await dismissCookies(page)
 }
 
@@ -112,15 +132,15 @@ async function dismissCookies(page) {
   }
 }
 
-const anon = await (await newCtx()).newPage()
-const emp = await (await newCtx()).newPage()
-const emp2 = await (await newCtx()).newPage()
-const adm = await (await newCtx()).newPage()
+const anon = watch(await (await newCtx()).newPage())
+const emp = watch(await (await newCtx()).newPage())
+const emp2 = watch(await (await newCtx()).newPage())
+const adm = watch(await (await newCtx()).newPage())
 
 async function adminDecide(action, reason) {
   await adm.goto(`${BASE}/admin/vedett-karrier/munkaltatok`)
   const card = adm.locator('li').filter({ hasText: ORG }).first()
-  await card.waitFor({ timeout: 15000 })
+  await card.waitFor({ timeout: T(15000) })
   await card.getByRole('button', { name: action }).click()
   if (reason) {
     await card.locator('textarea').fill(reason)
@@ -142,11 +162,11 @@ await step(1, 'Munkáltatói regisztráció', emp, async () => {
   await emp.locator('#vk-contact-email').fill(ACC.employer.email)
   await emp.locator('input[name="terms_accepted"]').check()   // F5: feltételek kifejezett elfogadása (nincs előre bejelölve)
   await emp.getByRole('button', { name: /Regisztráció beküldése/ }).click()
-  await emp.waitForURL(/\/vedett-karrier\/munkaltato$/, { timeout: 20000 })
+  await emp.waitForURL(/\/vedett-karrier\/munkaltato$/, { timeout: T(20000) })
 })
 
 await step(2, 'Jóváhagyásra váró állapot', emp, async () => {
-  await emp.getByText('Jóváhagyásra vár').first().waitFor({ timeout: 10000 })
+  await emp.getByText('Jóváhagyásra vár').first().waitFor({ timeout: T(10000) })
   expect(!(await emp.locator('#vk-workplace-name').isVisible().catch(() => false)), 'függő állapotban telephely-űrlap látszik')
 })
 
@@ -157,21 +177,21 @@ await step(3, 'Jogosulatlan munkakör-létrehozás elutasítása (függő munká
 
 await step(4, 'Adminisztrátori jóváhagyás', adm, async () => {
   await adminDecide('Jóváhagyás')
-  await adm.locator('li').filter({ hasText: ORG }).getByText('Jóváhagyott').waitFor({ timeout: 10000 })
+  await adm.locator('li').filter({ hasText: ORG }).getByText('Jóváhagyott').waitFor({ timeout: T(10000) })
 })
 
 await step(5, 'Munkahely (telephely) létrehozása', emp, async () => {
   await emp.goto(`${BASE}/vedett-karrier/munkaltato`)
   await emp.locator('#vk-workplace-name').fill(WORKPLACE)
   await emp.getByRole('button', { name: /Telephely hozzáadása/ }).click()
-  await emp.getByText(`Telephely mentve: ${WORKPLACE}`).waitFor({ timeout: 15000 })
+  await emp.getByText(`Telephely mentve: ${WORKPLACE}`).waitFor({ timeout: T(15000) })
 })
 
 await step(6, 'Munkakör létrehozása (alapadatok)', emp, async () => {
   await emp.goto(`${BASE}/vedett-karrier/munkaltato/munkakorok/new`)
   await emp.locator('#title').fill(ROLE_TITLE)
   await emp.getByRole('button', { name: /Munkakör létrehozása/ }).click()
-  await emp.waitForURL(/\/munkakorok\/([0-9a-f-]{36})\/szerkesztes/, { timeout: 20000 })
+  await emp.waitForURL(/\/munkakorok\/([0-9a-f-]{36})\/szerkesztes/, { timeout: T(20000) })
   state.roleId = emp.url().match(/munkakorok\/([0-9a-f-]{36})/)[1]
   // Step1Basics: #workplace, #family, #summary, „1. feladat” (aria-label)
   await emp.locator('#workplace').selectOption({ label: WORKPLACE })
@@ -182,14 +202,14 @@ await step(6, 'Munkakör létrehozása (alapadatok)', emp, async () => {
   await emp.getByLabel('1. feladat').fill('E2E-SZINTETIKUS feladat')
   // „Mentés és tovább →” ment, és a 2. lépésre visz (a varázsló 1. lépésén nincs „Következő” gomb)
   await emp.getByRole('button', { name: /Mentés és tovább/ }).click()
-  await emp.getByText(/^2\. /).first().waitFor({ timeout: 15000 })
+  await emp.getByText(/^2\. /).first().waitFor({ timeout: T(15000) })
 })
 
 await step(7, 'Munkakörnyezeti értékek rögzítése és aktiválás', emp, async () => {
   // 2–6. lépés: minden DimensionQuestionCard (rádiógombok + saját „Mentés” gomb)
   for (let s = 2; s <= 6; s++) {
     const cards = emp.locator('div.rounded-xl.border.bg-white.p-5.mb-4').filter({ has: emp.locator('input[type="radio"]') })
-    await cards.first().waitFor({ timeout: 15000 })
+    await cards.first().waitFor({ timeout: T(15000) })
     await dismissCookies(emp)
     const n = await cards.count()
     expect(n > 0, `a(z) ${s}. lépésen nincs kitölthető kérdés`)
@@ -198,16 +218,16 @@ await step(7, 'Munkakörnyezeti értékek rögzítése és aktiválás', emp, as
       await card.locator('label:has(input[type="radio"])').first().click()
       await card.getByRole('button', { name: /^Mentés$/ }).click()
       // Sikeres mentés után 2 mp-ig „✓ Mentve” / „Sikeresen mentve” látszik
-      await card.getByText(/Sikeresen mentve|✓ Mentve/).first().waitFor({ timeout: 15000 })
+      await card.getByText(/Sikeresen mentve|✓ Mentve/).first().waitFor({ timeout: T(15000) })
     }
     // 2–5. lépésen két „Következő →” gomb van (lépés + varázsló), a 6.-on egy; mindkettő továbblép
     await emp.getByRole('button', { name: /Következő/ }).last().click()
-    await emp.getByText(new RegExp(`^${s + 1}\\. `)).first().waitFor({ timeout: 15000 })
+    await emp.getByText(new RegExp(`^${s + 1}\\. `)).first().waitFor({ timeout: T(15000) })
   }
   await emp.getByRole('button', { name: /Munkakör aktiválása/ }).click()
   await emp.waitForTimeout(2000)
   await emp.goto(`${BASE}/vedett-karrier/munkaltato`)
-  await emp.getByText(ROLE_TITLE).first().waitFor({ timeout: 10000 })
+  await emp.getByText(ROLE_TITLE).first().waitFor({ timeout: T(10000) })
 })
 
 await step(8, 'Álláslehetőség létrehozása és aktiválása', emp, async () => {
@@ -216,7 +236,7 @@ await step(8, 'Álláslehetőség létrehozása és aktiválása', emp, async ()
   await emp.locator('select[name="application_method"]').selectOption('EMAIL')
   await emp.locator('input[name="application_email"]').fill(ACC.employer.email)
   await emp.locator('form').filter({ has: emp.locator('textarea[name="description_hu"]') }).locator('button[type="submit"]').click()
-  await emp.waitForURL(/\/lehetosegek\/([0-9a-f-]{36})/, { timeout: 20000 })
+  await emp.waitForURL(/\/lehetosegek\/([0-9a-f-]{36})/, { timeout: T(20000) })
   state.oppId = emp.url().match(/lehetosegek\/([0-9a-f-]{36})/)[1]
   await emp.getByRole('button', { name: /Aktiválás \(nyilvánosra\)/ }).click()
   await emp.waitForTimeout(2000)
@@ -238,7 +258,7 @@ await step(10, 'Másik munkáltató jogosulatlan hozzáférésének elutasítás
 
 await step(11, 'Adminisztrátori felfüggesztés (indoklással)', adm, async () => {
   await adminDecide('Felfüggesztés', 'E2E-SZINTETIKUS felfüggesztési teszt.')
-  await adm.locator('li').filter({ hasText: ORG }).getByText('Felfüggesztett').waitFor({ timeout: 10000 })
+  await adm.locator('li').filter({ hasText: ORG }).getByText('Felfüggesztett').waitFor({ timeout: T(10000) })
 })
 
 await step(12, 'Publikus láthatóság megszűnése', anon, async () => {
@@ -248,7 +268,7 @@ await step(12, 'Publikus láthatóság megszűnése', anon, async () => {
 
 await step(13, 'Jogosulatlan módosítások elutasítása (felfüggesztett munkáltató)', emp, async () => {
   await emp.goto(`${BASE}/vedett-karrier/munkaltato`)
-  await emp.getByText('Felfüggesztett').first().waitFor({ timeout: 10000 })
+  await emp.getByText('Felfüggesztett').first().waitFor({ timeout: T(10000) })
   await emp.goto(`${BASE}/vedett-karrier/munkaltato/munkakorok/${state.roleId}/szerkesztes`)
   expect(!(await emp.locator('#workplace').isVisible().catch(() => false)), 'felfüggesztve is szerkeszthető a munkakör')
   await emp.goto(`${BASE}/vedett-karrier/munkaltato/munkakorok/new`)
@@ -257,7 +277,7 @@ await step(13, 'Jogosulatlan módosítások elutasítása (felfüggesztett munk�
 
 await step(14, 'Adminisztrátori visszaállítás', adm, async () => {
   await adminDecide('Visszaállítás')
-  await adm.locator('li').filter({ hasText: ORG }).getByText('Jóváhagyott').waitFor({ timeout: 10000 })
+  await adm.locator('li').filter({ hasText: ORG }).getByText('Jóváhagyott').waitFor({ timeout: T(10000) })
 })
 
 await step(15, 'A szolgáltatás ismételt működése', anon, async () => {
@@ -267,7 +287,7 @@ await step(15, 'A szolgáltatás ismételt működése', anon, async () => {
 
 await browser.close()
 const summary = {
-  viewport: VIEWPORT, base: BASE, run: RUN_ID,
+  viewport: VIEWPORT, base: BASE, run: RUN_ID, timeout_scale: SCALE, browser: env.E2E_BROWSER_CHANNEL || 'chromium',
   pass: results.filter(r => r.status === 'PASS').length,
   fail: results.filter(r => r.status === 'FAIL').length,
   skip: results.filter(r => r.status === 'SKIP').length,

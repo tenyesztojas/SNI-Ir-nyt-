@@ -16,7 +16,8 @@
       "commit": "8f3a4ed188d734876a4469e2e65a367be4cf706f", "date": "2026-12-17T12:20:14Z", "result": "PASS 12/12",
       "backup_id": "vk-selftest-20261217-131929", "manifest_sha256": "b6a2b48c8aef790fba49a5848defcc78724d46257acfccfb1663e103af5cc342",
       "attested_by": "tulajdonos – natív Windows (PS 5.1)",
-      "scope": ["scripts/vk-backup"]
+      "scope": ["scripts/vk-backup", ".gitattributes"],
+      "scope_note": "A teljes lánc (mag, Karrier-futtató, ellenőrző, szintetikus séma és jogosultsági invariánsok) a scripts/vk-backup alatt van; a Docker-image verziója a futtatóban rögzített. A .gitattributes a Windows-checkout bájtjait (sorvég) határozza meg, ezért része a hatókörnek."
     },
     {
       "id": "hotfix-production", "class": "PRODUCTION", "hosted": true,

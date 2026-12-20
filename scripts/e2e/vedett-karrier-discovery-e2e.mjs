@@ -65,11 +65,15 @@ const { chromium, devices } = await import('playwright')
 // E2E_BROWSER_CHANNEL=msedge: rendszer-Edge (Windows); üres: Playwright Chromium
 const browser = await chromium.launch(env.E2E_BROWSER_CHANNEL ? { channel: env.E2E_BROWSER_CHANNEL } : {})
 let fail = 0, results_count = 0
+const SCALE = Math.min(5, Math.max(1, Number(env.E2E_TIMEOUT_SCALE) || 1)), T = ms => Math.round(ms * SCALE)   // csak időkorlát (Windows next dev)
 const ok = (c, n, why = '') => { results_count++; console.log(`${c ? 'PASS' : 'FAIL'}: ${n}${c ? '' : ' – ' + why}`); if (!c) fail++ }
 for (const vp of ['desktop', 'mobile']) {
   const ctx = await browser.newContext(vp === 'mobile' ? { ...devices['Pixel 7'], locale: 'hu-HU' } : { viewport: { width: 1366, height: 900 }, locale: 'hu-HU' })
   await ctx.addInitScript(() => { try { localStorage.setItem('pwa-banner-dismissed', String(Date.now())) } catch {} })
+  ctx.setDefaultTimeout(T(30000)); ctx.setDefaultNavigationTimeout(T(30000))
   const p = await ctx.newPage()
+  p.on('pageerror', e => console.log(`  böngészőhiba (${vp}): ${String(e?.message ?? e).slice(0, 300)}`))
+  p.on('response', r => { if (r.status() >= 500 && r.url().startsWith(BASE)) console.log(`  HTTP ${r.status()} ${new URL(r.url()).pathname}`) })
   await p.goto(`${BASE}/belepes?next=${encodeURIComponent('/vedett-karrier/karrieriranytu')}`)
   await p.waitForLoadState('networkidle').catch(() => {})
   const pw = p.locator('input[name="password"]').first()
@@ -78,26 +82,26 @@ for (const vp of ['desktop', 'mobile']) {
   await form.locator('input[name="email"]').fill(creds.E2E_RLS_EMAIL)
   await form.locator('input[name="password"]').fill(creds.E2E_RLS_PASSWORD)
   await form.getByRole('button', { name: /^Belépés$/ }).click()
-  await p.waitForURL(u => !u.pathname.startsWith('/belepes'), { timeout: 30000 })
+  await p.waitForURL(u => !u.pathname.startsWith('/belepes'), { timeout: T(30000) })
   // F5: hozzájárulás nélkül a személyre szabott oldal a hozzájárulási oldalra irányít (fail-closed)
   await p.goto(`${BASE}/vedett-karrier/karrieriranytu`)
-  await p.waitForURL(/\/vedett-karrier\/hozzajarulas/, { timeout: 30000 }).catch(() => {})
+  await p.waitForURL(/\/vedett-karrier\/hozzajarulas/, { timeout: T(30000) }).catch(() => {})
   if (vp === 'desktop') ok(p.url().includes('/vedett-karrier/hozzajarulas'), `${vp}: hozzájárulás nélkül nincs személyre szabott oldal`, p.url())
   if (p.url().includes('/hozzajarulas')) {
     const cb = p.locator('input[name="terms_18"]')
     if (await cb.isVisible().catch(() => false)) {
       ok(!(await cb.isChecked()), `${vp}: a nyilatkozat nincs előre bejelölve`)
       await cb.check(); await p.getByRole('button', { name: /^Tovább$/ }).click()
-      await p.locator('input[name="personalization"]').waitFor({ timeout: 20000 })
+      await p.locator('input[name="personalization"]').waitFor({ timeout: T(20000) })
     } else ok(true, `${vp}: a nyilatkozat nincs előre bejelölve (már elfogadva)`)
     const pc = p.locator('input[name="personalization"]')
     ok(!(await pc.isChecked()), `${vp}: a személyre szabási hozzájárulás nincs előre bejelölve`)
     await pc.check(); await p.getByRole('button', { name: /Hozzájárulok/ }).click()
-    await p.waitForURL(/\/karrieriranytu/, { timeout: 30000 })
+    await p.waitForURL(/\/karrieriranytu/, { timeout: T(30000) })
   }
   const btn = p.getByRole('button', { name: /Csak szükséges sütik/ }); if (await btn.isVisible().catch(() => false)) await btn.click()
   const card = name => p.locator('div.rounded-xl').filter({ has: p.getByRole('heading', { name, exact: true }) }).first()
-  await card(fams[0].name_hu).waitFor({ timeout: 30000 })
+  await card(fams[0].name_hu).waitFor({ timeout: T(30000) })
   const a = await card(fams[0].name_hu).innerText(), b = await card(fams[1].name_hu).innerText(), c = await card(fams[2].name_hu).innerText()
   ok(/Ami illeszkedik hozzád:.*Zajszint/s.test(a) && !/Ami nehézséget/.test(a), `${vp}: illeszkedő értékek`, a.slice(0, 200))
   ok(/Ami nehézséget jelenthet:.*Zajszint/s.test(b), `${vp}: nehézséget jelentő értékek`, b.slice(0, 200))
@@ -121,7 +125,7 @@ for (const vp of ['desktop', 'mobile']) {
   await p.screenshot({ path: `e2e-results/discovery/${vp}-adatlap.png`, fullPage: true })
   if (descCount > 0) {
     await p.goto(`${BASE}/vedett-karrier/kepessegek`)
-    await p.getByTestId('skill-description').first().waitFor({ timeout: 20000 }).catch(() => {})
+    await p.getByTestId('skill-description').first().waitFor({ timeout: T(20000) }).catch(() => {})
     const n = await p.getByTestId('skill-description').count()
     ok(n > 0, `${vp}: magyar képességleírások megjelennek (${n} látható, ${descCount} importálva)`)
   } else console.log(`SKIP: ${vp}: nincs importált képességleírás (nem jelölt sikeresnek)`)
@@ -129,7 +133,7 @@ for (const vp of ['desktop', 'mobile']) {
   if (vp === 'mobile') {
     await p.goto(`${BASE}/vedett-karrier/hozzajarulas`)
     await p.getByRole('button', { name: /visszavonása/ }).click()
-    await p.waitForURL(/visszavonva=1/, { timeout: 30000 }).catch(() => {})
+    await p.waitForURL(/visszavonva=1/, { timeout: T(30000) }).catch(() => {})
     await p.goto(`${BASE}/vedett-karrier/karrieriranytu`)
     ok(p.url().includes('/hozzajarulas'), `${vp}: visszavonás után a személyre szabott oldal zárt`, p.url())
   }

@@ -22,9 +22,16 @@ $Out = Join-Path $Root '.vk-release'
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $env:NEXT_TELEMETRY_DISABLED = '1'; $env:DO_NOT_TRACK = '1'
 function Run-Native([string]$exe, [string[]]$argv) {
-  # PS 5.1: natív stderr + Stop = hamis kivétel; a kilépési kód a mérvadó
+  # PS 5.1: natív stderr + Stop = hamis kivétel; a kilépési kód a mérvadó.
+  # Out-Host: a gyermek kimenete ÉLŐBEN a konzolra megy (a futtatók maguk maszkolnak); különben a függvény
+  # visszatérési értéke nyelné el a teljes kimenetet, és a '-ne 0' tömbre értékelődne.
   $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-  try { & $exe @argv; return $LASTEXITCODE } finally { $ErrorActionPreference = $prev }
+  try { & $exe @argv 2>&1 | ForEach-Object { "$_" } | Out-Host; return [int]$LASTEXITCODE } finally { $ErrorActionPreference = $prev }
+}
+function Run-NativeCapture([string]$exe, [string[]]$argv) {
+  # a kimenet feldolgozásra kell (pl. mentési bizonyíték azonosítója); utolsó elem: kilépési kód
+  $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { $o = @(& $exe @argv 2>&1 | ForEach-Object { "$_" }); $o | Out-Host; return ,($o + [int]$LASTEXITCODE) } finally { $ErrorActionPreference = $prev }
 }
 function Check-Status([string]$file, [string]$id) {
   $r = Get-Content $file -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -49,7 +56,7 @@ try {
   }
   Remove-Item Env:VK_BACKUP_VERIFIED_ID -ErrorAction SilentlyContinue
   if ($BackupEvidence) {
-    $v = Run-Native 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'scripts\vk-backup\verify-backup-evidence-karrier.ps1'), '-Evidence', $BackupEvidence)
+    $v = Run-NativeCapture 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'scripts\vk-backup\verify-backup-evidence-karrier.ps1'), '-Evidence', $BackupEvidence)
     $vid = $null; $vrc = @($v)[-1]
     foreach ($l in @($v)) { $m = [regex]::Match("$l", '^PASS: VK_RELEASE_BACKUP_ID=(vk-karrier-\d{8}-\d{6})\b'); if ($m.Success) { $vid = $m.Groups[1].Value } }
     if ($vid -and $vrc -eq 0) { $env:VK_BACKUP_VERIFIED_ID = $vid } else { Write-Host 'a production mentési bizonyíték ellenőrzése nem PASS' -ForegroundColor Yellow }
