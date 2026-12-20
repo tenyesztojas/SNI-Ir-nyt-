@@ -9,8 +9,48 @@ hoz létre elfogadási fájlt. A jóváhagyásokat a tulajdonos (illetve az ille
 
 | # | Döntés | Miért kell már a telepítéshez | Javaslat | Alternatíva | Kockázat | Következmény |
 |---|---|---|---|---|---|---|
-| **L0** | A telepítés saját adatkezelési hatása (`deploy-data`) | az F1 a meglévő munkáltatói rekordokat (kapcsolattartói adatok) új táblákba viszi; az F2 lezárja és megőrzi a régi VédettMunka-adatokat; az F5 üres hozzájárulás-/HMAC-táblákat hoz létre. Új felhasználói adatgyűjtés nem nyílik. | írásos megerősítés: a meglévő munkáltatói adatok átvitelének jogalapja, a régi adatok megőrzési ideje és törlési rendje | az F1/F2 nélküli, csak sémát telepítő változat (külön fejlesztés) | jogi (meglévő adat új célú kezelése) | nélküle az A NO-GO |
+| **L0** | A telepítés saját adatkezelési hatása (`deploy-data`) | az F1 **nem visz át és nem másol** régi munkáltatói adatot: a régi munkáltatóhoz kötött Karrier-sorokat archiválja (törlés nélkül), a régi `employers` tábla érintetlen marad; az F2 a régi VédettMunka-táblák kliens-hozzáférését zárja le (adat megmarad); az F5 üres hozzájárulás-/HMAC-táblákat hoz létre. Új felhasználói adatgyűjtés nem nyílik. Részletek: lent, „L0 tételesen”. | írásos megerősítés: (1) a régi munkáltatói rekordok és az archivált sor megőrzési ideje és törlési rendje, (2) az érintetti kérelmek (hozzáférés, törlés) kezelése a lezárt táblákra | a régi adatok azonnali, visszafordíthatatlan törlése – **nem javasolt, és ez a csomag nem tartalmazza** | alacsony: nincs új cél és nincs adatátvitel; marad a megőrzési idő kérdése | nélküle az A NO-GO |
 | **D1** | Hosztolt teszt nélküli technikai telepítés (alternatív bizonyíték) | a hosztolt kapu NOT_SATISFIED (0 Ft feltétel) | elfogadás a friss production mentés, read-only preflight és Windows E2E után | várni egy ingyenes hosztolt helyre | a DDL hosztolt platformon nincs előzetesen lefuttatva; mérsékli: egy tranzakció, PG 17.6 paritás, preflight | A=GO lehet, B/C zárva |
+
+## L0 tételesen (a tényleges F1/F2/F5 SQL és a production read-only darabszámai alapján, 2026-12-20)
+
+Forrás: `supabase/deploy/vedett_karrier_f1_atomic.sql` (F1 + F1.2 cutover), `20261213000000_vedettmunka_legacy_access_lockdown.sql` (F2),
+`20261215000000_vedett_karrier_legal_consent.sql` (F5). Production darabszámok (csak `count(*)`, READ ONLY tranzakció): régi `employers` **2**,
+`vk_job_roles` **1**, `vk_opportunities` 0, `vk_employer_workplaces` 0, `job_role_env_values` 0, régi `job_posts` 0; `vk_employers` még nem létezik.
+
+| Kérdés | Tényleges hatás |
+|---|---|
+| Mely régi munkáltatói adatok érintettek? | A 2 régi `employers` rekord tartalma **nem változik**. Az 1 meglévő `vk_job_roles` sor (régi munkáltatóhoz kötött) archiválódik. |
+| Másolódik-e adat? | **Nem.** Az F1 új, üres `vk_employers` táblát hoz létre; régi rekordból nem tölt fel semmit. Új munkáltató csak új regisztrációval és admin-jóváhagyással jön létre. |
+| Mi archiválódik? | `vk_job_roles` → `archived`, `vk_opportunities` → `closed`, `vk_employer_workplaces` → inaktív, ha nincs új (`vk_employer_id`) tulajdonosuk; az előző állapot és az időpont mentve (`legacy_archived_*`), visszaállítható (ROLLBACK-szkript). Jelenleg ez 1 sort érint. |
+| Mely táblák maradnak meg? | Minden: `employers`, `job_posts`, `job_alerts`, `job_applications_log`, `job_reports`, `vm_*` – adat, RLS és hotfix-triggerek változatlanok. Tábla, oszlop vagy sor nem törlődik. |
+| Milyen jogosultságok szűnnek meg? | F2: `anon` és `authenticated` minden joga a 10 régi VédettMunka-táblán (olvasás, írás, törlés). F1.2: a régi `employers`-alapú RLS-szabályok a Karrier-táblákon; az archivált sorok kliensről nem módosíthatók. A `service_role` (adatvédelmi kérelmek, export, törlés) és a fióktörlési kaszkádok működnek; a régi FK `ON DELETE SET NULL`-ra vált, így egy régi munkáltató törlése az archivált sort nem törli. |
+| Adatmegőrzés, érintetti jogok | A régi adatok megőrzött, kliens elől elzárt adatként maradnak; hozzáférési/törlési kérelem adminisztratív úton (service_role) teljesíthető. A megőrzési idő **tulajdonosi és jogi döntés** (L0). Az állásértesítő-leiratkozás nincs lezárva. |
+| Átkerül-e régi szakmai tartalom vagy üzleti logika? | **Nem.** Az F1 a régi szakmai tartalmat és logikát nem használja; a Karrier-kód régi VédettMunka-modult nem importál (statikus teszt: `vk-legacy-sunset-f2.test.ts`). |
+| Kell-e egyáltalán átvezetés? | Nem. A jelenlegi megoldás már a teljesen elkülönített, adatminimalizáló változat: új tábla, üres induló állapot, a régi adat csak megőrzött, elzárt formában marad. |
+
+## Ki dönt miről
+
+- **Tulajdonosi döntés (most meghozható, nem igényel külső szakértőt):** L0 megőrzési idő és törlési rend; D1 (alternatív bizonyíték elfogadása
+  az A szakaszhoz); D3 pilot keretei.
+- **Külső jogi/szakmai ellenőrzés kell (a tulajdonos nem helyettesítheti):** L1 ÁSZF és adatkezelési tájékoztató, L2 DPIA, L3 adatfeldolgozók és
+  adattovábbítás, L4 munkaközvetítési minősítés, L5 referenciaadat szakmai validációja.
+- Semmi sem tekinthető jóváhagyottnak, amíg nincs írásos döntés; a readiness ezt nem tudja és nem is próbálja kikövetkeztetni.
+
+## D1 – az alternatív (helyi Docker) bizonyíték kockázatai közérthetően
+
+Igazolt: a valódi release-SQL a production Postgres-verzión (17.6.1.127) nem superuser szerepkörrel lefut, hiba esetén teljesen visszagörgetődik,
+a jogosultsági és RLS-szabályok a valódi API-n át működnek, a böngészős folyamatok helyi szerveren végigmennek. **Nem igazolt:** a Supabase hosztolt
+platform saját beállításai (pooler, Auth-konfiguráció, kiterjesztés-jogok) – ezeket a production read-only preflight ellenőrzi, de előzetes
+hosztolt futtatás nincs. Mérséklés: egyetlen tranzakció (részleges állapot nem marad), friss mentés és visszaállítási próba közvetlenül előtte,
+a funkciókapuk zárva maradnak. STOP: bármely preflight-, mentés- vagy utóellenőrzési hiba.
+
+## Pilot feltételei és mérőszámai (D3 javaslat)
+
+Feltétel: L1–L5 írásos jóváhagyása, A szakasz éles utóellenőrzése PASS. Keret: legfeljebb 10 nevesített résztvevő és 3 jóváhagyott munkáltató,
+4 hét, kapunként nyitva, bármikor visszavonható. Mérőszámok (összesítve, személyes adat nélkül): befejezett profilok aránya, hozzájárulás-visszavonások
+száma, hibajelzések és akadálymentességi panaszok száma, adminisztrátori jóváhagyási idő, runtime hibák. Összesített alkalmassági pontszám és
+munkavállalói rangsor nem mérőszám és nem készül.
 
 ## A B szakaszhoz (korlátozott pilot) szükséges
 
