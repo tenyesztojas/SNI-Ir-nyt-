@@ -3,7 +3,55 @@
 Géppel olvasható, mindig friss állapot: `scripts/vk-release/readiness.mjs` (Windows: `scripts/vk-release/readiness.ps1 [-E2E]`) →
 `.vk-release/readiness.json`. Ez a dokumentum pillanatkép. **A Karrier jelenleg nem élesíthető: A, B és C szakasz NO-GO.**
 
-Release candidate: ág `release/karrier-rc-next15` (a `995ad22`-ből). Production: `65ab770` (hotfix, PASS). Hosztolt kapu: **NOT_SATISFIED**.
+Release candidate: ág `release/karrier-rc-next15` (a `995ad22`-ből; legutóbbi: lásd 0. pont). Production: `65ab770` (hotfix, PASS). Hosztolt kapu: **NOT_SATISFIED**.
+
+## 0. Next 15 kompatibilitási javítás és E2E-stabilizálás (2026-12-20, `61d878c` + `cf65f4c`)
+
+Bizonyítékkategória: **LOCAL-DOCKER** (Linux konténer, helyi Supabase PG 17.6.1.127) – nem hosztolt, nem production, nem Windows.
+
+**Javított hibák**
+1. *Szinkron request API (P0, közös infrastruktúra).* A `lib/next-compat/sync-request.ts` `UnsafeUnwrapped` casttal szinkron
+   `cookies()`/`headers()`-t adott; minden hívás `createCookiesAccessError`-t és stack trace-t írt (a33ac8e dev-napló: 279 008 sor,
+   45 810 „should be awaited”, 22 905 hibaobjektum). Javítás: `createClient()` aszinkron (`await cookies()`), 88 fájl / 233 hívás
+   `await createClient()`; `auth.ts`, fiók-törlés, `AppDownloadBadges` `await headers()/cookies()`; a shim törölve. Üzleti logika nem változott.
+2. *Szerverkomponensben eseménykezelő (Karrier).* `munkaltato/lehetosegek/[id]` „Lehetőség lezárása” gombja `onClick`-et kapott
+   szerverkomponensben → renderhiba. Javítás: `ConfirmSubmitButton` kliensgomb (azonos megerősítő szöveg).
+3. *`GET /` 500 a helyi tesztkörnyezetben:* PGRST205 (`public.places`, `public.categories` hiányzik) – az izolált Karrier-teszt-DB-ben
+   nincsenek más modulok táblái. **Tesztkörnyezeti jelenség, nem production-hiba**; nem javítjuk (más modul sémája).
+4. *Futtató:* a 3000-es port foglaltsága esetén a tesztek idegen szerver ellen futhattak (hamis PASS kockázata) → STOP; a saját
+   szerver folyamatcsoportja áll le (globális `pkill` minta megszűnt); a saját szerver életben léte ellenőrzött.
+5. *Rate limit a gyors E2E-ben:* production builddel a /belepes 20 kérés/perc IP-limitje (szándékos védelem) a csoportok között
+   betelt → 429. A limit nem lazult; a belépés a szerver `Retry-After` idejét várja ki (max. 2 újrapróba, naplózva).
+6. *readiness:* tsc, lint és build egymástól függetlenül fut; *PS 5.1:* nem ASCII `.ps1` BOM nélkül → parser-hiba
+   (`karrier-test-env.ps1` javítva; tesztkapu minden `.ps1`-re).
+
+**Mérés (Linux, azonos stack, teljes `run-local-docker.sh --fresh --parity`)**
+
+| | a33ac8e, `next dev` | javított, `next dev` | javított, `next build` + `next start` |
+|---|---|---|---|
+| Teljes lánc | 9 p 30 mp | 3 p 43 mp | 3 p 30 mp |
+| E2E-szakasz (szerverindítástól) | ~468 mp | ~140 mp | ~141 mp, ebből build 26 mp |
+| Munkáltatói asztali / mobil / Karrieriránytű | ~214 / ~195 / ~53 mp | 50 / 42 / 48 mp | 18 / 62 / 35 mp |
+| Szervernapló | 279 008 sor (19 MB) | 489 sor | 168 sor |
+| „should be awaited” / `createCookiesAccessError` | 45 810 / 22 905 | **0 / 0** | 0 / 0 (prod nem ír ilyet – nem bizonyító) |
+| Eseménykezelő-renderhiba | 4 | 0 | 0 |
+| `GET /` 500 (PGRST205, tesztkörnyezet) | 53 | 51 | 0 |
+
+A Windows-számok (asztali ~18 p, mobil ~19 p, teljes ~46 p) a felhasználó mérése; **a javítás utáni Windows-idő NOT_RUN**.
+
+**Eredmények (Linux, `cf65f4c`)**: E2E munkáltatói asztali 16/16, mobil 16/16 (prod és dev módban is); Karrieriránytű PASS;
+régi URL-ek PASS; PostgREST/RLS, hotfix API, release-paritás, F1/F2, szintetikus referencia PASS; SQL-jogosultsági tesztek
+**9/9 csomag, 273 ellenőrzés PASS PG 17-en** (a postgres:16 letöltése Docker Hub 429 miatt BLOCKED); Karrier unit 554/554;
+tsc 0, lint 0 hiba, build PASS; production audit 0 critical, 0 high, 3 moderate, 4 low.
+
+**`security/next15-standalone` (`4b241d7`)**: ugyanaz a közös async javítás Karrier-funkció nélkül; tsc/lint/build PASS; teljes
+tesztkészlet 3615/3623 – a 8 hiba név szerint azonos a production-alapvonallal (65ab770); audit 0 critical, 0 high.
+Böngészős Auth/OAuth/Útvonal/Család/Közösség/Akadémia E2E: **BLOCKED** – a helyi teszt-DB-ben nincsenek ezeknek a moduloknak
+a sémái (lásd PGRST205), production/Család-tesztprojekt használata tilos.
+
+**Bizonyítékok**: `evidence.win-parity` és `evidence.backup-selftest` a felhasználó a33ac8e-n közölt 10/10 és 12/12 eredményével
+frissítve (hatókörük a33ac8e óta változatlan → újrahasznosítható). `tests.browser_e2e`: az E2E-hatókör változott → Windows-futtatás
+szükséges. Funkcionális audit: a fenti E2E- és unitkészlet fedi; PDF/megosztás/fióktörlés böngészős végig-próbája nem készült.
 
 ## 1. Szakaszok és döntés
 

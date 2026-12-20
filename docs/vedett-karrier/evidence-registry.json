@@ -4,8 +4,9 @@
   "evidence": [
     {
       "id": "win-parity", "class": "ALT-DOCKER-PARITY", "hosted": false,
-      "commit": "ba6bd01d0b88fb2a2f61e112ddfa334e0087e657", "date": "2026-12-17", "result": "PASS 10/10, 0 FAIL, 0 SKIP",
-      "attested_by": "tulajdonos – natív Windows (PS 5.1, Supabase CLI 3.6.0, PG 17.6.1.127)",
+      "commit": "a33ac8e4f0f39cd2fe6ecb8c556dda1917a548d9", "date": "2026-12-20", "result": "PASS 10/10",
+      "attested_by": "tulajdonos – natív Windows PS 5.1, a33ac8e readiness -E2E futás (vk-e2e-diag-a33ac8e közlés)",
+      "previous": { "commit": "ba6bd01d0b88fb2a2f61e112ddfa334e0087e657", "date": "2026-12-17", "result": "PASS 10/10, 0 FAIL, 0 SKIP" },
       "scope": ["supabase/migrations", "supabase/deploy", "supabase/test-env", "scripts/vk-release/preflight-lib.mjs", "scripts/vk-release/preflight-readonly.mjs",
                 "scripts/vk-release/release-state.mjs", "scripts/vk-release/build-karrier-single-tx.mjs", "scripts/vk-test-env/run-parity-windows.ps1",
                 "scripts/vk-test-env/release-parity-test.mjs", "scripts/vk-test-env/apply-db.mjs", "scripts/vk-test-env/create-test-users.mjs",
@@ -13,9 +14,11 @@
     },
     {
       "id": "backup-selftest", "class": "SELFTEST", "hosted": false, "production_evidence": false,
-      "commit": "8f3a4ed188d734876a4469e2e65a367be4cf706f", "date": "2026-12-17T12:20:14Z", "result": "PASS 12/12",
-      "backup_id": "vk-selftest-20261217-131929", "manifest_sha256": "b6a2b48c8aef790fba49a5848defcc78724d46257acfccfb1663e103af5cc342",
-      "attested_by": "tulajdonos – natív Windows (PS 5.1)",
+      "commit": "a33ac8e4f0f39cd2fe6ecb8c556dda1917a548d9", "date": "2026-12-20", "result": "PASS 12/12",
+      "backup_id": null, "manifest_sha256": null, "backup_id_note": "a felhasználói közlés nem tartalmazta – nem pótoljuk",
+      "attested_by": "tulajdonos – natív Windows PS 5.1, a33ac8e readiness futás (vk-e2e-diag-a33ac8e közlés)",
+      "previous": { "commit": "8f3a4ed188d734876a4469e2e65a367be4cf706f", "date": "2026-12-17T12:20:14Z", "result": "PASS 12/12",
+                    "backup_id": "vk-selftest-20261217-131929", "manifest_sha256": "b6a2b48c8aef790fba49a5848defcc78724d46257acfccfb1663e103af5cc342" },
       "scope": ["scripts/vk-backup", ".gitattributes"],
       "scope_note": "A teljes lánc (mag, Karrier-futtató, ellenőrző, szintetikus séma és jogosultsági invariánsok) a scripts/vk-backup alatt van; a Docker-image verziója a futtatóban rögzített. A .gitattributes a Windows-checkout bájtjait (sorvég) határozza meg, ezért része a hatókörnek."
     },
