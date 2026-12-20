@@ -33,7 +33,7 @@ const METHOD_LABELS: Record<string, string> = {
 
 export default async function EmployerOpportunityDetailPage(props: Props) {
   const params = await props.params;
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(buildLoginRedirect(`/vedett-karrier/munkaltato/lehetosegek/${params.id}`))
 

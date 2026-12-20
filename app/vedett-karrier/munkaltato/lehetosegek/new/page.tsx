@@ -30,7 +30,7 @@ interface Props {
 
 export default async function NewOpportunityPage(props: Props) {
   const searchParams = await props.searchParams;
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
     // jobRoleId query paramétert is megőrizzük a return target-ben

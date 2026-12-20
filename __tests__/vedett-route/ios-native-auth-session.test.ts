@@ -156,7 +156,7 @@ describe("iOS ASWebAuthenticationSession út", () => {
     assert.equal(e.oauthArgs.length, 1, "a callback után nincs új signInWithOAuth (a verifier nem íródik felül)");
     // Az iOS út callbackje ugyanazzal a szerveroldali (sütis) klienssel cserél kódot.
     const route = readFileSync("app/vedett-utvonal/auth/callback/route.ts", "utf8");
-    assert.match(route, /const supabase = createClient\(\);/);
+    assert.match(route, /const supabase = await createClient\(\);/);
     assert.match(route, /exchangeCodeForSession: \(code\) => supabase\.auth\.exchangeCodeForSession\(code\)/);
   });
 

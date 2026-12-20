@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function JobRoleEditPage(props: Props) {
   const params = await props.params;
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(`/belepes?next=/vedett-karrier/munkaltato/munkakorok/${params.id}/szerkesztes`)
 

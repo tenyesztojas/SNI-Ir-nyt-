@@ -15,7 +15,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const target = await handleNativeOAuthCallback(request.url, {
     // A szerveroldali kliens a kérés sütijeiből olvassa a PKCE code_verifiert,
     // és a session-sütiket a válaszra írja (ugyanaz, mint a /auth/callback-ben).

@@ -96,7 +96,7 @@ describe("AppDownloadBadges komponens", () => {
 
   test("natív appon belül nem jelenik meg", () => {
     assert.match(c, /VedettUtvonalNative/);
-    assert.match(c, /if \(isNativeAppRequest\(\)\) return null;/);
+    assert.match(c, /if \(await isNativeAppRequest\(\)\) return null;/);
   });
 });
 

@@ -22,7 +22,7 @@ interface Props {
 
 export async function generateMetadata(props: Props) {
   const params = await props.params;
-  const supabase = createClient()
+  const supabase = await createClient()
   const role = await getJobRoleById(params.id).catch(() => null)
   return {
     title: role ? `${role.title_hu} – Munkakör-Térkép` : 'Munkakör-Térkép – Védett Karrier',
@@ -48,7 +48,7 @@ function getValueLabel(sub: VkmmSubDimension, row: JobRoleEnvValueRow): string |
 
 export default async function JobRoleMapPage(props: Props) {
   const params = await props.params;
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
   const role = await getJobRoleById(params.id)

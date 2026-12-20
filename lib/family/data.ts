@@ -197,7 +197,7 @@ export async function getPendingGuardianInvitationsForUser(
   }
   const emailNormalized = email.trim().toLowerCase();
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("family_guardian_invitations")
     .select("id, family_id, created_at, families(name)")
@@ -245,7 +245,7 @@ export async function hasAnyFamilyAccessSignal(
   userId: string,
   email: string | undefined | null
 ): Promise<boolean> {
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const membershipCheck = supabase
     .from("family_members")
@@ -294,7 +294,7 @@ export async function hasAnyFamilyAccessSignal(
 export async function getMyFamilies(
   userId: string
 ): Promise<{ families: FamilyView[]; error?: string }> {
-  const supabase = createClient();
+  const supabase = await createClient();
 
   // A user aktív family tagságai — ez dönti el, mely családok
   // jelennek meg EZEN a személyes oldalon (szándékosan NEM az admin
@@ -772,7 +772,7 @@ export async function getMyFamilies(
 export async function getLinkedChildSelfView(
   userId: string
 ): Promise<{ child: FamilyChildView | null; error?: string }> {
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const { data: accountRow, error: accountError } = await supabase
     .from("child_accounts")
@@ -901,7 +901,7 @@ export async function previewChildAccountInvitation(
     return { preview: null };
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .rpc("preview_child_account_invitation", { p_token: trimmed })
     .maybeSingle();
