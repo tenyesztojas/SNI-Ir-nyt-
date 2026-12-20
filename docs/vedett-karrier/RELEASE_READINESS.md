@@ -1,4 +1,4 @@
-# Védett Karrier – release readiness (2026-12-17, release candidate)
+# Védett Karrier – release readiness (2026-12-20, release candidate)
 
 Géppel olvasható, mindig friss állapot: `scripts/vk-release/readiness.mjs` (Windows: `scripts/vk-release/readiness.ps1 [-E2E]`) →
 `.vk-release/readiness.json`. Ez a dokumentum pillanatkép. **A Karrier jelenleg nem élesíthető: A, B és C szakasz NO-GO.**
@@ -18,30 +18,44 @@ A függőségi kapu (`deps.audit_production`) mostantól **mindhárom** szakaszt
 Az A-technical alternatív bizonyíték csak akkor fogadható el, ha a readiness-jelentésben a kötelező ellenőrzések (függőség, unit, build,
 E2E, mentés, preflight, titokkeresés, deploy-data) mind PASS ugyanerre a commitra; egy kézzel átírt „GO” elutasításra kerül.
 
-## 2. Ellenőrzések az RC-n (ebben a munkamenetben, Linux konténer)
+## 2. Ellenőrzések (2026-12-20, Linux konténer; a Windows-futtatás a felhasználónál)
 
-| Ellenőrzés | Eredmény |
-|---|---|
-| Karrier unit | **529/529** (TAP-összesítőből; 0 skipped/cancelled) |
-| Védett Útvonal | 3146/3154 – a 8 hiba **azonos** a production `65ab770` 8 hibájával (név szerint összevetve) |
-| Védett Család / security / hooks / rest-points | 32/32 · 18/18 · 5/5 · 27/27 |
-| TypeScript · lint · production build | 0 hiba · 0 hiba (26 korábbi figyelmeztetés) · PASS |
-| npm audit (production / teljes) | 0 critical, 0 high / 0 critical, 0 high |
-| Readiness negatív tesztek (megkerülés, fail-closed, tesztfuttató, E2E-bizonyíték) | 16/16 |
-| PowerShell-szkriptek (readiness, E2E, ZIP-import, paritás) | szintaxis OK (pwsh 7.5 parser) – **a Windows PS 5.1 futtatás: NOT_RUN** |
-| Böngészős E2E (asztali + mobil) | **NOT_RUN** – csak a Windows gépen futtatható (helyi Docker) |
-| Korábbi bizonyítékok | Windows-paritás `ba6bd01` 10/10 és mentési önteszt `8f3a4ed` 12/12 – **érvényes** (hatókörük nem változott) |
+Bizonyítékkategória: **LOCAL-DOCKER** (helyi Supabase-stack Docker Hub image-ekből, PG 17.6.1.127) – nem hosztolt, nem production.
 
-A Windows-futtatás `tests.karrier_unit: pass ? / fail ?` hibájának oka: a Node 23+ nem-TTY kimeneten is a `spec` riportert használja,
-így nem volt TAP-összesítő. Javítás: explicit `--test-reporter=tap`, pontos számok, hibaosztályok; nulla futott teszt sosem PASS.
-A JSON UTF-8 BOM-mal készül, a PowerShell-konzol UTF-8-ra áll.
+| Ellenőrzés | Eredmény | Megjegyzés |
+|---|---|---|
+| Teljes helyi lánc (`run-local-docker.sh --parity`) | **PASS** minden lépés, kivéve SQL-jogosultsági tesztek | SQL: **BLOCKED** – Docker Hub 429 (postgres:16 letöltés); a 46/46 korábbi eredményt a változások nem érintik |
+| Release-paritás (valódi release-fájl, nem superuser, ROLLBACK, hibainjektálás) | PASS | a bash-ág szintetikus auth-csonkjának hibája javítva (NOT NULL display_name) |
+| PostgREST/RLS · hotfix API · referencia-import (szintetikus) · régi URL-ek | 32/32 · 9/9 · 13/13 · 19/19 | |
+| Karrier unit | **534/534** (LF) és **529/529 CRLF-checkouttal** (Windows `core.autocrlf=true` emulációja a javítások előtt 523/529) | lásd 3. pont |
+| Böngészős E2E munkáltatói (asztali / mobil) | **16/16 · 16/16** | Playwright 1.66.0 + Chromium; a UI-javítások után újrafuttatva |
+| Karrieriránytű E2E (asztali + mobil) | **24/24** | |
+| Akadálymentesség (axe, WCAG 2.1 AA, 12 oldal × 2 nézet) | Karrier-saját elemek: **0 serious/critical** | a közös lábléc, fejléc-CTA és belépőoldal hibái maradtak (más modul) – 6. pont |
+| TypeScript · lint · production build | 0 · 0 hiba · PASS | |
+| npm audit (production / teljes) | 0 critical, 0 high / 0 critical, 0 high | változatlan |
+| Windows PS 5.1 futtatás | **NOT_RUN** | parser-ellenőrzés (pwsh 7.5) és a módosított PS-függvények logikai próbája PASS |
+| Hosztolt teszt | **NOT_SATISFIED** | |
 
-## 3. E munkamenet változásai
+## 3. Windows-eltérések oka és javítás (2026-12-20)
 
-Next.js 15.5.31 (hatáselemzés: `NEXT15_MIGRATION_IMPACT.md`), maplibre-gl 5.24.2, zod 4.6.7, adm-zip 0.6.1, postcss 8.5.35,
-nem-major audit-javítások (`docs/security/DEPENDENCY_AUDIT_BACKLOG.md`); 7 lint-hiba javítva a szabály kikapcsolása nélkül; fail-closed
-függőségi kapu; Windows tesztfuttató és UTF-8; natív Windows E2E-futtató (`scripts/vk-test-env/run-e2e-windows.ps1`); v0.5
-referencia-ZIP importáló (`scripts/vk-test-env/import-reference-zip.ps1`).
+- **9 Windows unit-hiba:** 6 közvetlenül reprodukálva Linuxon CRLF-checkouttal (`core.autocrlf=true`): forrásszöveg-ellenőrző tesztek
+  `\n`-re illesztettek, és a hash-rögzített eredeti mentőszkriptek Windows-checkouton nem voltak bájtazonosak. 1 további: `grep` hívás
+  `cmd.exe` alatt (Windowson nincs). Javítás: `.gitattributes` `eol=lf` a hash-védett fájlokra, sorvég-normalizált tesztolvasás,
+  Node-alapú bejárás. Ha a következő Windows-futtatás is hibát mutat, a `.vk-test-env/diag/karrier-unit.json` (maszkolt) pontosan
+  megnevezi a bukó teszteket – a fennmaradó eltérésre nem állítunk okot bizonyíték nélkül.
+- **Asztali E2E Windows-hiba:** Linuxon ugyanaz a lánc PASS, így a hiba platform- vagy futtatófüggő; a konkrét ok Windows-napló nélkül
+  nem bizonyított. Javítva: a `readiness.ps1` eddig a gyermekfolyamat teljes kimenetét elnyelte (nincs élő visszajelzés, hibás kilépési-
+  kód értékelés); a független csoportok (mobil, régi URL, Karrieriránytű) már nem maradnak ki; útvonal-bemelegítés a Windows `next dev`
+  lassú első fordítása miatt; hibánként URL, HTTP-státusz, hibaüzenet, konzol-/oldalhiba, hibás kérések, képernyőkép; maszkolt ZIP.
+- **Bizonyítékok:** E2E hatókör-alapú kulcs (`scripts/vk-release/evidence-scope.mjs`) – csak dokumentációs commit nem érvényteleníti;
+  `e2eEvidence` hibája (az első táblázatsort kihagyta) javítva. A mentési önteszt hatóköre kiegészült a `.gitattributes`-szal, mert a
+  Windows-checkout bájtjai megváltoztak → a readiness az öntesztet **automatikusan újrafuttatja** (SELFTEST, nem production-bizonyíték).
+  A Windows-paritás (`ba6bd01`, 10/10) érvényes marad: a hatóköri fájlok nem változtak, a release-fájl olvasása sorvég-független.
+- **L0 javítva:** az F1 **nem** visz át régi munkáltatói adatot (tételesen: `OWNER_DECISION_PACKAGE.md`).
+- **Next.js-biztonsági frissítés leválasztható:** `security/next15-standalone` ág a production `65ab770`-ből (Next 15.5.31, maplibre 5,
+  zod 4, adm-zip, postcss, audit fix; Karrier-DB-release nélkül): ci/tsc/lint/build PASS, audit 0 critical/high, teljes tesztkészlet
+  3614/3623 – a 9-ből 8 a production ismert hibája, 1 (MapLibre 5 dasharray) az RC-vel azonos módon javítva. Böngészős E2E ezen az ágon:
+  NOT_RUN. Csak előkészítés; push/deploy nem történt.
 
 ## 4. Célzott biztonsági audit – eredmény
 
@@ -70,3 +84,7 @@ Lásd `OWNER_DECISION_PACKAGE.md` – egyetlen lista a tulajdonosi, jogi, szakma
 Egyik sincs megadva; a rendszer egyiket sem tekinti automatikusan teljesültnek.
 
 Új infrastruktúraköltség: **0 Ft**.
+
+## 7. Közös komponensek hibái
+
+A Karrier oldalain is megjelenő, de más modulhoz tartozó akadálymentességi hibák: `CROSS_MODULE_FINDINGS.md` (nem módosítva).
