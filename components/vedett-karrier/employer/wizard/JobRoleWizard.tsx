@@ -76,10 +76,10 @@ export default function JobRoleWizard({ role: initialRole, workplaces, allFamili
                 onClick={() => setCurrentStep(step)}
                 className={`flex-shrink-0 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                   step === currentStep
-                    ? 'bg-sni-brand-teal text-white'
+                    ? 'bg-sni-brand-teal text-gray-900'
                     : step < currentStep
                     ? 'bg-teal-50 text-teal-700'
-                    : 'bg-gray-100 text-gray-500'
+                    : 'bg-gray-100 text-gray-600'
                 }`}
                 aria-label={`${step}. lépés: ${WIZARD_STEP_LABELS[step]}`}
                 aria-current={step === currentStep ? 'step' : undefined}
@@ -157,7 +157,7 @@ export default function JobRoleWizard({ role: initialRole, workplaces, allFamili
             <button
               type="button"
               onClick={() => setCurrentStep(prev => Math.min(7, prev + 1))}
-              className="rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-white hover:opacity-90"
+              className="rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-gray-900 hover:opacity-90"
             >
               Következő →
             </button>

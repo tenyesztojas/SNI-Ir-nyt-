@@ -59,13 +59,13 @@ export default function JobRoleCard({ role, workplace }: Props) {
       <div className="flex gap-2 mt-1">
         <Link
           href={`/vedett-karrier/munkaltato/munkakorok/${role.id}/szerkesztes`}
-          className="flex-1 text-center rounded-full border border-sni-brand-teal px-3 py-1.5 text-xs font-semibold text-sni-brand-teal hover:bg-teal-50"
+          className="flex-1 text-center rounded-full border border-sni-brand-teal px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
         >
           Szerkesztés
         </Link>
         <Link
           href={`/vedett-karrier/munkaltato/munkakorok/${role.id}`}
-          className="flex-1 text-center rounded-full bg-sni-brand-teal px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+          className="flex-1 text-center rounded-full bg-sni-brand-teal px-3 py-1.5 text-xs font-semibold text-gray-900 hover:opacity-90"
         >
           Munkakör-Térkép
         </Link>

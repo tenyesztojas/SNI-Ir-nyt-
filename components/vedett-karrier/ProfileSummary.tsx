@@ -53,7 +53,7 @@ export default function ProfileSummary({ summary, onBack }: Props) {
           <button
             type="button"
             onClick={onBack}
-            className="mt-4 rounded-full bg-sni-brand-teal px-6 py-2 text-sm font-semibold text-white hover:opacity-90 focus-visible:ring-2 focus-visible:ring-sni-brand-teal"
+            className="mt-4 rounded-full bg-sni-brand-teal px-6 py-2 text-sm font-semibold text-gray-900 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-sni-brand-teal"
           >
             Vissza a kitöltéshez
           </button>

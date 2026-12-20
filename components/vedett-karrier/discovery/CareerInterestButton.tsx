@@ -68,7 +68,7 @@ export default function CareerInterestButton({ familySlug, familyName, currentIn
         <button
           type="button"
           onClick={() => setShowPanel(v => !v)}
-          className="rounded-full border border-sni-brand-teal px-4 py-1.5 text-xs font-semibold text-sni-brand-teal hover:bg-teal-50"
+          className="rounded-full border border-sni-brand-teal px-4 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
         >
           {interest ? 'Módosítás' : 'Megjelölés'}
         </button>
@@ -94,7 +94,7 @@ export default function CareerInterestButton({ familySlug, familyName, currentIn
                     className="sr-only"
                   />
                   <span className={`inline-block rounded-full border px-3 py-1 text-xs font-medium ${
-                    level === opt.value ? 'border-sni-brand-teal bg-sni-brand-teal text-white' : 'border-gray-200 text-gray-600 hover:border-gray-400'
+                    level === opt.value ? 'border-sni-brand-teal bg-sni-brand-teal text-gray-900' : 'border-gray-200 text-gray-600 hover:border-gray-400'
                   }`}>
                     {opt.label}
                   </span>
@@ -120,7 +120,7 @@ export default function CareerInterestButton({ familySlug, familyName, currentIn
               type="button"
               onClick={handleSave}
               disabled={isPending}
-              className="rounded-full bg-sni-brand-teal px-5 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+              className="rounded-full bg-sni-brand-teal px-5 py-1.5 text-xs font-semibold text-gray-900 hover:opacity-90 disabled:opacity-60"
             >
               {isPending ? 'Mentés…' : 'Mentés'}
             </button>

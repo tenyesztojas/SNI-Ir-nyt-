@@ -39,7 +39,7 @@ export default function BooleanInput({
             key={String(val)}
             className={`cursor-pointer flex-1 flex items-center justify-center rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
               selected
-                ? 'border-sni-brand-teal bg-teal-50 text-sni-brand-teal'
+                ? 'border-sni-brand-teal bg-teal-50 text-teal-700'
                 : 'border-gray-200 text-gray-700 hover:border-gray-300'
             } ${disabled ? 'opacity-60 pointer-events-none' : ''}`}
           >

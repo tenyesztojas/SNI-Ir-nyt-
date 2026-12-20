@@ -4,7 +4,7 @@ import { useFormState, useFormStatus } from 'react-dom'
 import { acceptKarrierTerms, givePersonalizationConsent, withdrawPersonalizationConsent } from './actions'
 
 type State = { error: string } | null
-const BTN = 'mt-3 rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60'
+const BTN = 'mt-3 rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60'
 
 function Submit({ label }: { label: string }) {
   const { pending } = useFormStatus()

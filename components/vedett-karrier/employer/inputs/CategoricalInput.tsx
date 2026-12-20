@@ -28,7 +28,7 @@ export default function CategoricalInput({ code, value, options, labels, onChang
               key={opt}
               className={`cursor-pointer inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm transition-colors ${
                 selected
-                  ? 'border-sni-brand-teal bg-sni-brand-teal text-white'
+                  ? 'border-sni-brand-teal bg-sni-brand-teal text-gray-900'
                   : 'border-gray-200 text-gray-700 hover:border-gray-400'
               } ${disabled ? 'opacity-60 pointer-events-none' : ''}`}
             >

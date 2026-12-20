@@ -128,7 +128,7 @@ export default function SkillMapClient({ allSkills, initialUserSkills }: Props) 
         {selectedCount > 0 && (
           <a
             href="/vedett-karrier/karrieriranytu"
-            className="text-xs text-sni-brand-teal hover:underline"
+            className="text-xs text-teal-700 hover:underline"
           >
             Karrieriránytű megtekintése →
           </a>
@@ -154,8 +154,8 @@ export default function SkillMapClient({ allSkills, initialUserSkills }: Props) 
             onClick={() => setActiveCategory(cat)}
             className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
               activeCategory === cat
-                ? 'bg-sni-brand-teal text-white'
-                : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                ? 'bg-sni-brand-teal text-gray-900'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             }`}
           >
             {cat === 'all' ? 'Összes' : CATEGORY_LABELS[cat] ?? cat}
@@ -241,7 +241,7 @@ export default function SkillMapClient({ allSkills, initialUserSkills }: Props) 
                             />
                             <span className={`inline-block rounded-full border px-3 py-1 text-xs font-medium ${
                               editProficiency === level
-                                ? 'border-sni-brand-teal bg-sni-brand-teal text-white'
+                                ? 'border-sni-brand-teal bg-sni-brand-teal text-gray-900'
                                 : 'border-gray-200 text-gray-600 hover:border-gray-400'
                             }`}>
                               {PROFICIENCY_LABELS[level]}
@@ -281,7 +281,7 @@ export default function SkillMapClient({ allSkills, initialUserSkills }: Props) 
                       type="button"
                       onClick={() => handleSave(skill.code)}
                       disabled={isPending}
-                      className="rounded-full bg-sni-brand-teal px-5 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                      className="rounded-full bg-sni-brand-teal px-5 py-1.5 text-xs font-semibold text-gray-900 hover:opacity-90 disabled:opacity-60"
                     >
                       {isPending ? 'Mentés…' : 'Mentés'}
                     </button>

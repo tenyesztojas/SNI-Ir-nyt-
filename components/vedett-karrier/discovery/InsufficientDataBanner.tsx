@@ -24,13 +24,13 @@ export default function InsufficientDataBanner({ allFamilies }: Props) {
         <div className="flex gap-3">
           <Link
             href="/vedett-karrier/munkaprofil"
-            className="rounded-full bg-sni-brand-teal px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+            className="rounded-full bg-sni-brand-teal px-4 py-2 text-xs font-semibold text-gray-900 hover:opacity-90"
           >
             Munkaprofil kitöltése
           </Link>
           <Link
             href="/vedett-karrier/kepessegek"
-            className="rounded-full border border-sni-brand-teal px-4 py-2 text-xs font-semibold text-sni-brand-teal hover:bg-teal-50"
+            className="rounded-full border border-sni-brand-teal px-4 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50"
           >
             Képességtérkép kitöltése
           </Link>
@@ -54,7 +54,7 @@ export default function InsufficientDataBanner({ allFamilies }: Props) {
         ))}
       </div>
       <div className="mt-4">
-        <Link href="/vedett-karrier/munkakorcsaladok" className="text-sm text-sni-brand-teal hover:underline">
+        <Link href="/vedett-karrier/munkakorcsaladok" className="text-sm text-teal-700 hover:underline">
           Összes munkakörtípus →
         </Link>
       </div>

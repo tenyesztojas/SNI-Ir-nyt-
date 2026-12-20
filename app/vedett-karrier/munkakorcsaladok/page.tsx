@@ -72,7 +72,7 @@ export default async function MunkakorcsaladokPage() {
                   href={`/vedett-karrier/munkakorcsaladok/${family.slug}`}
                   className="block rounded-xl border border-gray-200 bg-white p-4 hover:border-sni-brand-teal hover:shadow-sm transition-all group"
                 >
-                  <h3 className="font-semibold text-gray-800 text-sm group-hover:text-sni-brand-teal transition-colors">
+                  <h3 className="font-semibold text-gray-800 text-sm group-hover:text-teal-700 transition-colors">
                     {family.name_hu}
                   </h3>
                   <p className="mt-1 text-xs text-gray-500 line-clamp-2">

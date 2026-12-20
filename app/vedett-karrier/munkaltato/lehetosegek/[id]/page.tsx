@@ -61,7 +61,7 @@ export default async function EmployerOpportunityDetailPage(props: Props) {
         <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
           opp.status === 'active'  ? 'bg-teal-50 text-teal-700' :
           opp.status === 'draft'  ? 'bg-amber-100 text-amber-700' :
-                                    'bg-gray-100 text-gray-500'
+                                    'bg-gray-100 text-gray-600'
         }`}>
           {statusLabel}
         </span>

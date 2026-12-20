@@ -76,7 +76,7 @@ const STATUS_CONFIG: Record<StatusKey, { label: string; badge: string; dot: stri
   },
   UNKNOWN: {
     label: 'Erről még nincs elég adat',
-    badge: 'bg-gray-100 text-gray-500 border-gray-200',
+    badge: 'bg-gray-100 text-gray-600 border-gray-200',
     dot:   'bg-gray-300',
   },
 }
@@ -154,7 +154,7 @@ export default async function KompatibilitasPage(props: Props) {
             </p>
             <Link
               href="/vedett-karrier/munkaprofil"
-              className="inline-block rounded-full bg-sni-brand-teal px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+              className="inline-block rounded-full bg-sni-brand-teal px-6 py-2.5 text-sm font-semibold text-gray-900 hover:opacity-90"
             >
               Munkaprofil kitöltése →
             </Link>
@@ -287,7 +287,7 @@ export default async function KompatibilitasPage(props: Props) {
                 href={`/vedett-karrier/kompatibilitas/${params.jobRoleId}${key === 'all' ? '' : `?filter=${key}`}`}
                 className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                   filter === key
-                    ? 'bg-sni-brand-teal text-white border-sni-brand-teal'
+                    ? 'bg-sni-brand-teal text-gray-900 border-sni-brand-teal'
                     : 'bg-white text-gray-600 border-gray-200 hover:border-sni-brand-teal'
                 }`}
               >
@@ -305,7 +305,7 @@ export default async function KompatibilitasPage(props: Props) {
             </p>
             <Link
               href="/vedett-karrier/munkaprofil"
-              className="inline-block mt-4 rounded-full bg-sni-brand-teal px-6 py-2 text-sm font-semibold text-white hover:opacity-90"
+              className="inline-block mt-4 rounded-full bg-sni-brand-teal px-6 py-2 text-sm font-semibold text-gray-900 hover:opacity-90"
             >
               Munkaprofil kitöltése →
             </Link>

@@ -48,7 +48,7 @@ export default function ImportanceSelect({ value, onChange, disabled, name }: Pr
               <span
                 className={`inline-block rounded-full border px-4 py-1.5 text-xs font-medium transition-colors ${
                   value === opt.value
-                    ? 'border-sni-brand-teal bg-sni-brand-teal text-white'
+                    ? 'border-sni-brand-teal bg-sni-brand-teal text-gray-900'
                     : 'border-gray-200 bg-white text-gray-600 hover:border-gray-400'
                 } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
               >

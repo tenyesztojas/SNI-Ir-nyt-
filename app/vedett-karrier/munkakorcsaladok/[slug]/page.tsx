@@ -130,7 +130,7 @@ export default async function FamilyDetailPage(props: Props) {
           <p className="mt-1">
             Szeretnéd megnézni, milyen készségeid vannak ehhez a munkához?{' '}
             Töltsd ki a{' '}
-            <a href="/vedett-karrier/kepessegek" className="text-sni-brand-teal hover:underline">
+            <a href="/vedett-karrier/kepessegek" className="text-teal-700 hover:underline">
               Képességtérképet
             </a>.
           </p>

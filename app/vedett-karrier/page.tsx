@@ -136,10 +136,10 @@ export default function VedettKarrierLanding() {
               <div className="mb-3 flex h-8 w-8 items-center justify-center rounded-full bg-sni-brand-teal text-sm font-bold text-sni-brand-navy">
                 {step.num}
               </div>
-              <h3 className="font-bold text-gray-800 group-hover:text-sni-brand-teal transition-colors">
+              <h3 className="font-bold text-gray-800 group-hover:text-teal-700 transition-colors">
                 {step.title}
               </h3>
-              <p className="mt-0.5 text-xs font-semibold text-sni-brand-teal">
+              <p className="mt-0.5 text-xs font-semibold text-teal-700">
                 {step.subtitle}
               </p>
               <p className="mt-1 text-xs text-gray-500 leading-relaxed">
@@ -158,7 +158,7 @@ export default function VedettKarrierLanding() {
           </h2>
           <Link
             href="/vedett-karrier/lehetosegek"
-            className="text-sm text-sni-brand-teal hover:underline"
+            className="text-sm text-teal-700 hover:underline"
           >
             Összes lehetőség →
           </Link>

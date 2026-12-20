@@ -73,7 +73,7 @@ export default function VkWorkplaceForm() {
       <button
         type="submit"
         disabled={isPending}
-        className="rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+        className="rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-gray-900 hover:opacity-90 disabled:opacity-50"
       >
         {isPending ? 'Mentés…' : '+ Telephely hozzáadása'}
       </button>

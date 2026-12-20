@@ -19,7 +19,7 @@ export default function VedettmunkaMegszuntPage() {
         és munkalehetőségek.
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
-        <Link href="/vedett-karrier" className="rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-white">
+        <Link href="/vedett-karrier" className="rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-gray-900">
           Tovább a Védett Karrierhez
         </Link>
         <Link href="/kapcsolat" className="rounded-full border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-700">

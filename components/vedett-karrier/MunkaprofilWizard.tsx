@@ -285,10 +285,10 @@ export default function MunkaprofilWizard({ initData }: Props) {
               }}
               className={`rounded-full px-2 py-0.5 text-xs transition-colors ${
                 i === currentDimIdx
-                  ? 'bg-sni-brand-teal text-white'
-                  : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                  ? 'bg-sni-brand-teal text-gray-900'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
-              aria-label={d.name_hu}
+              aria-label={`${i + 1}. ${d.name_hu}`}
               aria-current={i === currentDimIdx ? 'step' : undefined}
             >
               {i + 1}
@@ -339,7 +339,7 @@ export default function MunkaprofilWizard({ initData }: Props) {
             type="button"
             onClick={handleExplicitSave}
             disabled={isSaving || !hasDirty}
-            className="rounded-full border border-sni-brand-teal px-5 py-2 text-sm text-sni-brand-teal hover:bg-teal-50 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-sni-brand-teal"
+            className="rounded-full border border-sni-brand-teal px-5 py-2 text-sm text-teal-700 hover:bg-teal-50 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-sni-brand-teal"
             aria-label="Mentés és folytatás"
           >
             {isSaving ? 'Mentés…' : 'Mentés'}
@@ -357,7 +357,7 @@ export default function MunkaprofilWizard({ initData }: Props) {
             type="button"
             onClick={goToNext}
             disabled={isSaving}
-            className="rounded-full bg-sni-brand-teal px-6 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-sni-brand-teal"
+            className="rounded-full bg-sni-brand-teal px-6 py-2 text-sm font-semibold text-gray-900 hover:opacity-90 disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-sni-brand-teal"
             aria-label={isLast ? 'Összefoglaló megtekintése' : 'Következő rész'}
           >
             {isLast ? 'Összefoglaló →' : 'Következő →'}

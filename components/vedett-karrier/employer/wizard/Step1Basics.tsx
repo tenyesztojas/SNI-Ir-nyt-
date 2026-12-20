@@ -199,7 +199,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
           <button
             type="button"
             onClick={addTask}
-            className="mt-2 text-xs text-sni-brand-teal hover:underline"
+            className="mt-2 text-xs text-teal-700 hover:underline"
           >
             + Feladat hozzáadása
           </button>
@@ -222,7 +222,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
               />
               <span className={`inline-block rounded-full border px-4 py-2 text-xs font-medium transition-colors ${
                 employmentType === et.value
-                  ? 'border-sni-brand-teal bg-sni-brand-teal text-white'
+                  ? 'border-sni-brand-teal bg-sni-brand-teal text-gray-900'
                   : 'border-gray-200 text-gray-600 hover:border-gray-400'
               }`}>
                 {et.label}
@@ -239,7 +239,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
           type="button"
           onClick={() => handleSave(false)}
           disabled={isPending || !title.trim()}
-          className="rounded-full border border-sni-brand-teal px-5 py-2 text-sm font-semibold text-sni-brand-teal hover:bg-teal-50 disabled:opacity-50"
+          className="rounded-full border border-sni-brand-teal px-5 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50"
         >
           {isPending ? 'Mentés…' : saved ? '✓ Mentve' : 'Mentés'}
         </button>
@@ -247,7 +247,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
           type="button"
           onClick={() => handleSave(true)}
           disabled={isPending || !title.trim() || !familySlug}
-          className="rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+          className="rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-gray-900 hover:opacity-90 disabled:opacity-50"
         >
           Mentés és tovább →
         </button>

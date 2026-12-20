@@ -118,7 +118,7 @@ export default function StepDimensions({
           <button
             type="button"
             onClick={onNext}
-            className="ml-auto rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-white hover:opacity-90"
+            className="ml-auto rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-gray-900 hover:opacity-90"
           >
             Következő →
           </button>

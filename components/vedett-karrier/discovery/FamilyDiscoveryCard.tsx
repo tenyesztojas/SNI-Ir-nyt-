@@ -88,7 +88,7 @@ export default function FamilyDiscoveryCard({ result }: Props) {
 
       <Link
         href={`/vedett-karrier/munkakorcsaladok/${family.slug}`}
-        className="inline-block rounded-full bg-sni-brand-teal px-5 py-2 text-xs font-semibold text-white hover:opacity-90 transition-opacity"
+        className="inline-block rounded-full bg-sni-brand-teal px-5 py-2 text-xs font-semibold text-gray-900 hover:opacity-90 transition-opacity"
       >
         Megnézem →
       </Link>

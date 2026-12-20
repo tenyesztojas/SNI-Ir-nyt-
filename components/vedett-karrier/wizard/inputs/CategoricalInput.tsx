@@ -66,11 +66,11 @@ export default function CategoricalInput({ options, labels, value, onChange, dis
                 onClick={() => togglePreferred(opt)}
                 disabled={disabled}
                 aria-pressed={isPref}
-                aria-label={`${label}: szeretném ${isPref ? 'igen' : 'nem'}`}
+                aria-label={`Szeretném: ${label}`}
                 className={`rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-sni-brand-teal ${
                   isPref
-                    ? 'bg-sni-brand-teal text-white'
-                    : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                    ? 'bg-sni-brand-teal text-gray-900'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
               >
                 Szeretném
@@ -81,14 +81,14 @@ export default function CategoricalInput({ options, labels, value, onChange, dis
                 onClick={() => toggleAcceptable(opt)}
                 disabled={disabled}
                 aria-pressed={isAcc}
-                aria-label={`${label}: elfogadható ${isAcc ? 'igen' : 'nem'}`}
+                aria-label={`Elfogadható: ${label}`}
                 className={`rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-sni-brand-teal ${
                   isAcc
                     ? 'bg-blue-100 text-blue-700'
-                    : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
               >
-                OK
+                Elfogadható
               </button>
             </div>
           )

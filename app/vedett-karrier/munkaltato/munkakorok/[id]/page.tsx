@@ -105,7 +105,7 @@ export default async function JobRoleMapPage(props: Props) {
           <div className="mb-6 flex flex-wrap gap-3">
             <Link
               href={`/vedett-karrier/munkaltato/munkakorok/${role.id}/szerkesztes`}
-              className="inline-block rounded-full border border-sni-brand-teal px-4 py-1.5 text-xs font-semibold text-sni-brand-teal hover:bg-teal-50"
+              className="inline-block rounded-full border border-sni-brand-teal px-4 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
             >
               ← Szerkesztés folytatása
             </Link>

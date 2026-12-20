@@ -117,7 +117,7 @@ export default function VkEmployerRegistrationForm({ mode, initial }: Props) {
       <button
         type="submit"
         disabled={isPending}
-        className="w-full rounded-full bg-sni-brand-teal py-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+        className="w-full rounded-full bg-sni-brand-teal py-3 text-sm font-semibold text-gray-900 hover:opacity-90 disabled:opacity-50"
       >
         {isPending
           ? 'Küldés…'

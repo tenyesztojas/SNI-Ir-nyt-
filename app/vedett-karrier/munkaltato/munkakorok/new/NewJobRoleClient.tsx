@@ -64,7 +64,7 @@ export default function NewJobRoleClient() {
             type="button"
             onClick={handleCreate}
             disabled={isPending || !title.trim()}
-            className="w-full rounded-full bg-sni-brand-teal py-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+            className="w-full rounded-full bg-sni-brand-teal py-3 text-sm font-semibold text-gray-900 hover:opacity-90 disabled:opacity-50"
           >
             {isPending ? 'Létrehozás…' : 'Munkakör létrehozása és feltérképezés indítása →'}
           </button>

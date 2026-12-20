@@ -144,7 +144,7 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
           type="button"
           onClick={handleSave}
           disabled={isPending || getCurrentValue() === null}
-          className="rounded-full bg-sni-brand-teal px-5 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
+          className="rounded-full bg-sni-brand-teal px-5 py-2 text-xs font-semibold text-gray-900 hover:opacity-90 disabled:opacity-50 transition-opacity"
         >
           {isPending ? 'Mentés…' : saved ? '✓ Mentve' : 'Mentés'}
         </button>

@@ -37,7 +37,7 @@ export default async function EmployerDashboardPage() {
           {isEmployerRegistrationOpen() ? (
             <Link
               href="/vedett-karrier/munkaltato/regisztracio"
-              className="inline-block rounded-full bg-sni-brand-teal px-6 py-3 text-sm font-semibold text-white hover:opacity-90"
+              className="inline-block rounded-full bg-sni-brand-teal px-6 py-3 text-sm font-semibold text-gray-900 hover:opacity-90"
             >
               Munkáltatói regisztráció
             </Link>
@@ -136,7 +136,7 @@ export default async function EmployerDashboardPage() {
               <h2 className="text-lg font-bold text-gray-800">Munkaköreim</h2>
               <Link
                 href="/vedett-karrier/munkaltato/munkakorok/new"
-                className="rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-white hover:opacity-90"
+                className="rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-gray-900 hover:opacity-90"
               >
                 + Új munkakör feltérképezése
               </Link>
@@ -151,7 +151,7 @@ export default async function EmployerDashboardPage() {
                 </p>
                 <Link
                   href="/vedett-karrier/munkaltato/munkakorok/new"
-                  className="inline-block rounded-full bg-sni-brand-teal px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+                  className="inline-block rounded-full bg-sni-brand-teal px-6 py-2.5 text-sm font-semibold text-gray-900 hover:opacity-90"
                 >
                   Munkakör feltérképezése
                 </Link>

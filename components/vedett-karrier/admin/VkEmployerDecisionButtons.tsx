@@ -75,7 +75,7 @@ export default function VkEmployerDecisionButtons({
             onClick={() => (statusRequiresReason(target) && selected !== target ? setSelected(target) : submit(target))}
             className={
               target === 'approved'
-                ? 'rounded-full bg-sni-brand-teal px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50'
+                ? 'rounded-full bg-sni-brand-teal px-4 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50'
                 : 'rounded-full border border-red-300 px-4 py-1.5 text-xs font-semibold text-red-700 disabled:opacity-50'
             }
           >
