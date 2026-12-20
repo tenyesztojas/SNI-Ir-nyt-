@@ -21,7 +21,13 @@ $PrevEnc = [Console]::OutputEncoding; [Console]::OutputEncoding = [Text.Encoding
 $Dl = Join-Path $env:USERPROFILE 'Downloads'
 $Branch = 'release/karrier-rc-next15'; $SecBranch = 'security/next15-standalone'
 function Say([string]$m, [string]$c = 'Gray') { Write-Host ("[{0}] {1}" -f (Get-Date).ToString('HH:mm:ss'), $m) -ForegroundColor $c }
-function Git { $o = & git @args 2>&1; if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' '): $o" }; $o }
+# NB: a függvény neve nem lehet „Git”: PowerShellben a függvény elfedné a git parancsot (végtelen rekurzió)
+# PS 5.1: Stop mellett a natív stderr (pl. fetch-állapot) 2>&1-gyel kivételt dobna – itt a kilépési kód dönt
+function GitOk {
+  $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { $o = @(& git @args 2>&1 | ForEach-Object { "$_" }) } finally { $ErrorActionPreference = $prev }
+  if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' '): $($o -join ' ')" }; $o
+}
 function Is-Repo([string]$p) { $p -and (Test-Path (Join-Path $p '.git')) -and (Test-Path (Join-Path $p 'scripts\vk-release\readiness.ps1')) }
 
 try {
@@ -54,33 +60,33 @@ try {
   Say "Bundle: $([IO.Path]::GetFileName($Bundle)) · SHA256: PASS" Green
 
   # ---- tisztaság, kiinduló commit, cél ----
-  if (Git status --porcelain) { throw 'a munkakönyvtár nem tiszta – STOP (semmit nem módosítottam)' }
-  $cur = (Git symbolic-ref --short HEAD).Trim()
+  if (GitOk status --porcelain) { throw 'a munkakönyvtár nem tiszta – STOP (semmit nem módosítottam)' }
+  $cur = (GitOk symbolic-ref --short HEAD).Trim()
   if ($cur -ne $Branch) { throw "a kivett ág '$cur', várt: $Branch – STOP" }
-  [void](Git bundle verify $Bundle)
-  $heads = @(Git bundle list-heads $Bundle)
+  [void](GitOk bundle verify $Bundle)
+  $heads = @(GitOk bundle list-heads $Bundle)
   $to = (($heads | Where-Object { $_ -match " refs/heads/$([regex]::Escape($Branch))$" }) -split ' ')[0]
   $sec = (($heads | Where-Object { $_ -match " refs/heads/$([regex]::Escape($SecBranch))$" }) -split ' ')[0]
   if (-not $to) { throw "a bundle nem tartalmazza: $Branch" }
-  $from = (Git rev-parse HEAD).Trim()
+  $from = (GitOk rev-parse HEAD).Trim()
   if ($from -eq $to) { Say "Már telepítve: $to" }
   else {
-    [void](Git fetch -q $Bundle "refs/heads/${Branch}:refs/remotes/vkb/rc" --tags)
+    [void](GitOk fetch -q $Bundle "refs/heads/${Branch}:refs/remotes/vkb/rc" --tags)
     & git merge-base --is-ancestor $from $to; if ($LASTEXITCODE -ne 0) { throw "a jelenlegi HEAD ($from) nem őse a célnak ($to) – nincs fast-forward, STOP" }
-    [void](Git merge --ff-only -q vkb/rc)
+    [void](GitOk merge --ff-only -q vkb/rc)
     Say "Fast-forward: $($from.Substring(0,7)) → $($to.Substring(0,7)) PASS" Green
   }
   if ($sec) {
-    [void](Git fetch -q $Bundle "refs/heads/${SecBranch}:refs/remotes/vkb/sec")
-    $old = (& git rev-parse -q --verify "refs/heads/$SecBranch" 2>$null)
-    if (-not $old) { [void](Git branch $SecBranch $sec) }
-    else { & git merge-base --is-ancestor $old $sec; if ($LASTEXITCODE -eq 0) { [void](Git branch -f $SecBranch $sec) } else { Say "$SecBranch nem fast-forward – változatlanul hagyva" Yellow } }
+    [void](GitOk fetch -q $Bundle "refs/heads/${SecBranch}:refs/remotes/vkb/sec")
+    $old = (& git for-each-ref --format='%(objectname)' "refs/heads/$SecBranch")
+    if (-not $old) { [void](GitOk branch $SecBranch $sec) }
+    else { & git merge-base --is-ancestor $old $sec; if ($LASTEXITCODE -eq 0) { [void](GitOk branch -f $SecBranch $sec) } else { Say "$SecBranch nem fast-forward – változatlanul hagyva" Yellow } }
   }
   # ---- eol=lf rögzített fájlok: a már kint lévő CRLF-példányok újrakivétele (csak ezek a fájlok) ----
   $fix = @(& git ls-files --eol | Where-Object { $_ -match '^i/lf\s+w/crlf\s+attr/\S*eol=lf' } | ForEach-Object { ($_ -split "`t", 2)[1] })
-  if ($fix.Count) { foreach ($f in $fix) { Remove-Item -Force -LiteralPath $f }; [void](Git checkout -- @fix); Say "eol=lf újrakivétel: $($fix.Count) fájl" }
+  if ($fix.Count) { foreach ($f in $fix) { Remove-Item -Force -LiteralPath $f }; [void](GitOk checkout -- @fix); Say "eol=lf újrakivétel: $($fix.Count) fájl" }
   if ((Get-FileHash scripts\vk-backup\backup-and-restore-test.ps1 -Algorithm SHA256).Hash -ne '5CFCB7D973E9C39D74085EADCE1E5CA4EE92F49B49147E177F7FC936BEC203BB') { throw 'az eredeti mentőszkript nem bájtazonos – STOP' }
-  if (Git status --porcelain) { throw 'a munkakönyvtár a frissítés után nem tiszta – STOP' }
+  if (GitOk status --porcelain) { throw 'a munkakönyvtár a frissítés után nem tiszta – STOP' }
 
   # ---- függőségek ----
   $lockChanged = ($from -ne $to) -and [bool](& git diff --name-only $from $to -- package.json package-lock.json)
