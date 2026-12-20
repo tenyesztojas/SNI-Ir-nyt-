@@ -93,7 +93,7 @@ export default async function OpportunityDetailPage(props: Props) {
   // 404 ha nem létezik, lezárt, vagy piszkozat
   if (!opp || opp.status !== 'active') notFound()
 
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
   const role = await getJobRoleById(opp.job_role_id).catch(() => null)

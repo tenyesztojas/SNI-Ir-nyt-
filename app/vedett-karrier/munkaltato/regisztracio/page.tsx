@@ -16,7 +16,7 @@ import { EMPLOYER_REGISTRATION_CLOSED_MESSAGE, isEmployerRegistrationOpen } from
 export const metadata = { title: 'Munkáltatói regisztráció – Védett Karrier' }
 
 export default async function VkEmployerRegistrationPage() {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/belepes?next=/vedett-karrier/munkaltato/regisztracio')
 

@@ -24,7 +24,7 @@ export async function registerVkEmployer(rawInput: unknown): Promise<ActionResul
   // F5: a feltételek (VK-ASZF aktuális verziója) kifejezett elfogadása szerveroldalon ellenőrizve és naplózva
   const { terms_accepted, ...raw } = (rawInput ?? {}) as Record<string, unknown>
   if (terms_accepted !== true) return { ok: false, error: 'A regisztrációhoz fogadd el a feltételeket.' }
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Nincs bejelentkezett felhasználó.' }
 
@@ -57,7 +57,7 @@ export async function registerVkEmployer(rawInput: unknown): Promise<ActionResul
 /** Elutasított regisztráció javítása és újrabeküldése (rejected → pending). */
 export async function resubmitVkEmployer(raw: unknown): Promise<ActionResult> {
   if (!isEmployerRegistrationOpen()) return { ok: false, error: EMPLOYER_REGISTRATION_CLOSED_MESSAGE }
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Nincs bejelentkezett felhasználó.' }
 

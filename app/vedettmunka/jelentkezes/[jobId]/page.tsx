@@ -15,7 +15,7 @@ export default async function JelentkezesPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/belepes?next=/vedettmunka/jelentkezes/${params.jobId}`);
 

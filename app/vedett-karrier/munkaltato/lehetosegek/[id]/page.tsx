@@ -14,6 +14,7 @@ import { getEmployerByUserId, isEmployerApproved } from '../../../../../lib/vede
 import { getOpportunityByIdForEmployer } from '../../../../../lib/vedett-karrier/opportunity/data'
 import { activateJobOpportunity, closeJobOpportunity } from '../../../../../lib/vedett-karrier/opportunity/actions'
 import { buildLoginRedirect } from '../../../../../lib/vedett-karrier/returnTo'
+import { ConfirmSubmitButton } from '@/components/vedett-karrier/employer/ConfirmSubmitButton'
 
 interface Props {
   params: Promise<{ id: string }>
@@ -33,7 +34,7 @@ const METHOD_LABELS: Record<string, string> = {
 
 export default async function EmployerOpportunityDetailPage(props: Props) {
   const params = await props.params;
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(buildLoginRedirect(`/vedett-karrier/munkaltato/lehetosegek/${params.id}`))
 
@@ -123,15 +124,12 @@ export default async function EmployerOpportunityDetailPage(props: Props) {
             await closeJobOpportunity(params.id)
             redirect(`/vedett-karrier/munkaltato/lehetosegek/${params.id}`)
           }}>
-            <button
-              type="submit"
+            <ConfirmSubmitButton
+              message="Biztosan lezárod ezt a lehetőséget? Ez nem vonható vissza."
               className="px-4 py-2 border border-red-300 text-red-600 text-sm font-medium rounded hover:bg-red-50"
-              onClick={(e) => {
-                if (!confirm('Biztosan lezárod ezt a lehetőséget? Ez nem vonható vissza.')) e.preventDefault()
-              }}
             >
               Lehetőség lezárása
-            </button>
+            </ConfirmSubmitButton>
           </form>
         )}
 

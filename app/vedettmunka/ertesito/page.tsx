@@ -12,7 +12,7 @@ export default async function ErtesitoPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/belepes?next=/vedettmunka/ertesito");
 

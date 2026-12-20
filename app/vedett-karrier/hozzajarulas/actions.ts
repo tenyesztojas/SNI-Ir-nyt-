@@ -7,7 +7,7 @@ import { sanitizeReturnTo } from '@/lib/vedett-karrier/returnTo'
 
 type State = { error: string } | null
 
-async function record(supabase: ReturnType<typeof createClient>, type: string) {
+async function record(supabase: Awaited<ReturnType<typeof createClient>>, type: string) {
   const { error } = await supabase.rpc('vk_record_legal_event', { p_event_type: type })
   if (error) throw new Error(error.message)
 }
@@ -15,7 +15,7 @@ async function record(supabase: ReturnType<typeof createClient>, type: string) {
 export async function acceptKarrierTerms(_prev: State, formData: FormData): Promise<State> {
   if (!isKarrierPersonalOpen()) return { error: 'A funkció még nem érhető el.' }
   if (formData.get('terms_18') !== 'on') return { error: 'A továbblépéshez jelöld be a nyilatkozatot.' }
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Bejelentkezés szükséges.' }
   try {
@@ -29,7 +29,7 @@ export async function acceptKarrierTerms(_prev: State, formData: FormData): Prom
 export async function givePersonalizationConsent(_prev: State, formData: FormData): Promise<State> {
   if (!isKarrierPersonalOpen()) return { error: 'A funkció még nem érhető el.' }
   if (formData.get('personalization') !== 'on') return { error: 'A személyre szabáshoz jelöld be a hozzájárulást.' }
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Bejelentkezés szükséges.' }
   try { await record(supabase, 'personalization_consent_given') } catch { return { error: 'Nem sikerült rögzíteni. Próbáld újra.' } }
@@ -37,7 +37,7 @@ export async function givePersonalizationConsent(_prev: State, formData: FormDat
 }
 
 export async function withdrawPersonalizationConsent(_prev: State, _formData: FormData): Promise<State> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Bejelentkezés szükséges.' }
   const { error } = await supabase.rpc('vk_withdraw_personalization')

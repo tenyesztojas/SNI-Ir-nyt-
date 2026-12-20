@@ -124,7 +124,7 @@ function getExplanation(key: string): string {
 export default async function KompatibilitasPage(props: Props) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(`/belepes?next=/vedett-karrier/kompatibilitas/${params.jobRoleId}`)
   await requireKarrierPersonalization(user.id, `/vedett-karrier/kompatibilitas/${params.jobRoleId}`)   // F5: hozzájárulás nélkül nincs személyre szabott adat

@@ -49,7 +49,7 @@ export function hasVedettRouteBetaAccess(profile: { role?: string | null; pilotA
  * kapcsolva (különben soha nem lehetne látni, MIÉRT nem működik a funkció).
  */
 export async function requireVedettRouteAdmin(): Promise<VedettRouteAuthResult> {
-  const supabase = createServerSupabase();
+  const supabase = await createServerSupabase();
   const {
     data: { user },
   } = await supabase.auth.getUser();

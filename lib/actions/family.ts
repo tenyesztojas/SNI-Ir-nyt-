@@ -75,7 +75,7 @@ export async function createFamilyAction(
   const nameRaw = String(formData.get("name") ?? "").trim();
   const name = nameRaw.length > 0 ? nameRaw : null;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   // KIZÁRÓLAG a meglévő create_family_with_owner(text) RPC — nincs
   // kliensoldali/szerver akcióbeli direkt INSERT a families táblára.
   const { data, error } = await supabase.rpc("create_family_with_owner", {
@@ -115,7 +115,7 @@ export async function addChildAction(
   const birthYearResult = parseBirthYear(birthYearRaw);
   if ("error" in birthYearResult) return { error: birthYearResult.error };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   // KIZÁRÓLAG a meglévő create_child_profile_for_family(uuid,text,integer)
   // RPC — nincs kliensoldali/szerver akcióbeli direkt INSERT a
   // child_profiles vagy family_children táblára.
@@ -173,7 +173,7 @@ export async function updateChildAction(
   // a PostgREST UPDATE NEM hibát ad, hanem csendben 0 sort módosít —
   // ezért a .select("id")-t explicit ellenőrizzük, hogy ezt észleljük
   // és ne mutassunk hamis sikert.
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("child_profiles")
     .update({ first_name: firstName, birth_year: birthYearResult.value })
@@ -214,7 +214,7 @@ export async function inviteGuardianAction(
   if (!familyId) return { error: "Hiányzó család azonosító." };
   if (!emailRaw) return { error: "Az e-mail-cím megadása kötelező." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   // KIZÁRÓLAG a meglévő invite_family_guardian(uuid,text) RPC — nincs
   // kliensoldali/szerver akcióbeli direkt INSERT a
   // family_guardian_invitations táblára. Az RPC saját maga ellenőrzi
@@ -250,7 +250,7 @@ export async function revokeGuardianInvitationAction(
   const invitationId = String(formData.get("invitationId") ?? "").trim();
   if (!invitationId) return { error: "Hiányzó meghívás azonosító." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   // KIZÁRÓLAG a meglévő revoke_family_guardian_invitation(uuid) RPC —
   // nincs kliensoldali/szerver akcióbeli direkt UPDATE a
   // family_guardian_invitations táblára. Az RPC saját maga ellenőrzi,
@@ -331,7 +331,7 @@ export async function updateGuardianChildScheduleAccessAction(
     canManageSchedule = false;
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
 
   // A jövőbeli (journey/GPS) flagek megőrzése — lásd a fenti megjegyzést.
   const { data: existingRow, error: existingRowError } = await supabase
@@ -400,7 +400,7 @@ export async function acceptGuardianInvitationAction(
   const invitationId = String(formData.get("invitationId") ?? "").trim();
   if (!invitationId) return { error: "Hiányzó meghívás azonosító." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.rpc("accept_family_guardian_invitation", {
     p_invitation_id: invitationId,
   });
@@ -429,7 +429,7 @@ export async function declineGuardianInvitationAction(
   const invitationId = String(formData.get("invitationId") ?? "").trim();
   if (!invitationId) return { error: "Hiányzó meghívás azonosító." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.rpc("decline_family_guardian_invitation", {
     p_invitation_id: invitationId,
   });
@@ -495,7 +495,7 @@ export async function createChildScheduleItemAction(
     return { error: "Ismétlődő napirendi elemhez legalább egy nap kiválasztása kötelező." };
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   // KIZÁRÓLAG a meglévő create_child_schedule_item(...) RPC — nincs
   // kliensoldali/szerver akcióbeli direkt INSERT a
   // child_schedule_items táblára. Az RPC saját maga ellenőrzi az
@@ -578,7 +578,7 @@ export async function updateChildScheduleItemAction(
     return { error: "Ismétlődő napirendi elemhez legalább egy nap kiválasztása kötelező." };
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   // KIZÁRÓLAG a meglévő update_child_schedule_item(...) RPC — ugyanaz
   // az elv, mint a create actionnél: a jogosultság-ellenőrzés és a
   // schedule-specifikus validáció teljes egészében az RPC-ben történik.
@@ -637,7 +637,7 @@ export async function deleteChildScheduleItemAction(
   // FONTOS: ha RLS blokkolja, a DELETE NEM hibát ad, hanem csendben 0
   // sort érint — ezért a .select("id")-t explicit ellenőrizzük
   // (ugyanaz a minta, mint updateChildAction-ben).
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("child_schedule_items")
     .delete()
@@ -688,7 +688,7 @@ export async function createChildAccountInvitationAction(
   const childId = String(formData.get("childId") ?? "").trim();
   if (!childId) return { error: "Hiányzó gyermek azonosító." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   // KIZÁRÓLAG a meglévő create_child_account_invitation(uuid, integer)
   // RPC — nincs kliensoldali/szerver akcióbeli direkt INSERT a
   // child_account_invitations táblára. Az RPC saját maga ellenőrzi az
@@ -740,7 +740,7 @@ export async function revokeChildAccountInvitationAction(
   const invitationId = String(formData.get("invitationId") ?? "").trim();
   if (!invitationId) return { error: "Hiányzó meghívás azonosító." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   // KIZÁRÓLAG a meglévő revoke_child_account_invitation(uuid) RPC — az
   // RPC saját maga ellenőrzi, hogy a hívó a meghívás mögötti child
   // family aktív ownerje-e, és hogy a meghívó még pending státuszú.
@@ -781,7 +781,7 @@ export async function revokeChildAccountAction(
   const childId = String(formData.get("childId") ?? "").trim();
   if (!childId) return { error: "Hiányzó gyermek azonosító." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   // KIZÁRÓLAG a meglévő revoke_child_account(uuid) RPC — az RPC saját
   // maga ellenőrzi, hogy a hívó a child family aktív ownerje-e.
   const { error } = await supabase.rpc("revoke_child_account", {
@@ -822,7 +822,7 @@ export async function acceptChildAccountInvitationAction(
   const token = String(formData.get("token") ?? "").trim();
   if (!token) return { error: "Hiányzó vagy érvénytelen meghívó link." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.rpc("accept_child_account_invitation", {
     p_token: token,
   });

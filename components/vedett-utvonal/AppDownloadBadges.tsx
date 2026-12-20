@@ -13,13 +13,14 @@
 //   vu_native süti jelölő, mint app/layout.tsx isNativeApp) nem jelenik meg.
 //   Csak megjelenítési döntés, semmilyen jogosultság nem függ tőle.
 
-import { cookies, headers } from "@/lib/next-compat/sync-request";
+import { cookies, headers } from "next/headers";
 import { getVedettAppStoreLinks, type StoreLink } from "@/lib/vedett-route/appStoreLinks";
 
-function isNativeAppRequest(): boolean {
+async function isNativeAppRequest(): Promise<boolean> {
+  const [h, c] = await Promise.all([headers(), cookies()]);
   return (
-    (headers().get("user-agent") ?? "").includes("VedettUtvonalNative") ||
-    cookies().get("vu_native")?.value === "1"
+    (h.get("user-agent") ?? "").includes("VedettUtvonalNative") ||
+    c.get("vu_native")?.value === "1"
   );
 }
 
@@ -49,14 +50,14 @@ function StoreBadge({ link, testId }: { link: StoreLink; testId: string }) {
   );
 }
 
-export default function AppDownloadBadges({
+export default async function AppDownloadBadges({
   className = "",
   testId = "app-download-badges",
 }: {
   className?: string;
   testId?: string;
 }) {
-  if (isNativeAppRequest()) return null;
+  if (await isNativeAppRequest()) return null;
   const { googlePlay, appStore } = getVedettAppStoreLinks();
   return (
     <div className={`flex flex-wrap items-center gap-3 ${className}`} data-testid={testId}>

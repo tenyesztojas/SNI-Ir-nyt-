@@ -24,7 +24,7 @@ export interface VkEmployerStatusEvent {
 
 /** Igaz, ha a bejelentkezett felhasználó admin (profiles.role). Hiba esetén hamis. */
 export async function isCurrentUserAdmin(): Promise<{ userId: string | null; isAdmin: boolean }> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { userId: null, isAdmin: false }
   const { data, error } = await supabase
@@ -37,7 +37,7 @@ export async function isCurrentUserAdmin(): Promise<{ userId: string | null; isA
 }
 
 export async function listVkEmployersForAdmin(): Promise<EmployerRow[]> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data, error } = await supabase
     .from('vk_employers')
     .select('id, owner_user_id, organization_name, contact_email, website_url, status, status_reason, status_changed_at, created_at, updated_at')
@@ -47,7 +47,7 @@ export async function listVkEmployersForAdmin(): Promise<EmployerRow[]> {
 }
 
 export async function listVkEmployerStatusEvents(limit = 100): Promise<VkEmployerStatusEvent[]> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data, error } = await supabase
     .from('vk_employer_status_events')
     .select('id, employer_id, actor_user_id, actor_kind, from_status, to_status, reason, created_at')

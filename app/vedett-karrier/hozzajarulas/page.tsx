@@ -15,7 +15,7 @@ export const metadata = { title: 'Hozzájárulás – Védett Karrier', robots: 
 
 export default async function HozzajarulasPage(props: { searchParams: Promise<{ next?: string; visszavonva?: string }> }) {
   const searchParams = await props.searchParams;
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   const next = sanitizeReturnTo(searchParams.next ?? '')
   if (!user) redirect(`/belepes?next=${encodeURIComponent(`/vedett-karrier/hozzajarulas?next=${next}`)}`)

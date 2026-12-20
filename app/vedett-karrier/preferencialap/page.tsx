@@ -30,7 +30,7 @@ export const metadata = {
 }
 
 export default async function PreferencialapPage() {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/belepes?next=/vedett-karrier/preferencialap')
   await requireKarrierPersonalization(user.id, '/vedett-karrier/preferencialap')   // F5: hozzájárulás nélkül nincs személyre szabott adat

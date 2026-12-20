@@ -17,7 +17,7 @@ import type { PreferenceDocumentRow } from '../types/preferencialap'
 export async function getPreferenceDocumentsByUser(
   userId: string,
 ): Promise<PreferenceDocumentRow[]> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data, error } = await supabase
     .from('work_preference_documents')
     .select('*')
@@ -34,7 +34,7 @@ export async function getPreferenceDocumentById(
   id: string,
   userId: string,
 ): Promise<PreferenceDocumentRow | null> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data, error } = await supabase
     .from('work_preference_documents')
     .select('*')
@@ -64,7 +64,7 @@ export async function getSharedPreferenceDocument(
   shareToken: string,
 ): Promise<SharedPreferenceDocument | null> {
   if (!/^[0-9a-f-]{36}$/i.test(shareToken)) return null
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: rows, error } = await supabase.rpc('vk_get_shared_preference_document', { p_token: shareToken })
   if (error) throw new Error('getSharedPreferenceDocument: lekérdezési hiba')
   const data = Array.isArray(rows) ? rows[0] : null
@@ -84,7 +84,7 @@ export async function upsertPreferenceDocument(input: {
   selectedDimensionCodes:    string[]
   generatedTextHu:           string
 }): Promise<PreferenceDocumentRow> {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const payload = {
     user_id:                  input.userId,
@@ -131,7 +131,7 @@ export async function sharePreferenceDocument(
   id: string,
   _userId: string,
 ): Promise<{ shareToken: string; shareExpiresAt: string }> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data, error } = await supabase.rpc('vk_share_preference_document', { p_document_id: id })
   if (error || !data) throw new Error(`sharePreferenceDocument: ${error?.message ?? 'nincs válasz'}`)
   return { shareToken: data.share_token, shareExpiresAt: data.share_expires_at }
@@ -142,7 +142,7 @@ export async function unsharePreferenceDocument(
   id: string,
   _userId: string,
 ): Promise<void> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { error } = await supabase.rpc('vk_revoke_preference_share', { p_document_id: id })
   if (error) throw new Error(`unsharePreferenceDocument: ${error.message}`)
 }
@@ -152,7 +152,7 @@ export async function deletePreferenceDocument(
   id: string,
   userId: string,
 ): Promise<void> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { error } = await supabase
     .from('work_preference_documents')
     .delete()

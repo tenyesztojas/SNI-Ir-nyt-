@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { cookies } from "@/lib/next-compat/sync-request";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { interpretDeleteOwnAccountRpc, interpretDeletionStateRpc } from "@/lib/account/deletionState";
 
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 // / admin.deleteUser ebben az útvonalban nincs.
 
 export async function GET() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -27,7 +27,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -56,6 +56,6 @@ export async function POST(request: Request) {
   try {
     await supabase.auth.signOut();
   } catch {}
-  cookies().set({ name: "vu_signed_out", value: "1", path: "/", maxAge: 60, sameSite: "lax" });
+  (await cookies()).set({ name: "vu_signed_out", value: "1", path: "/", maxAge: 60, sameSite: "lax" });
   return NextResponse.json({ ok: true });
 }

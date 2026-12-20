@@ -15,7 +15,7 @@ const resend = getResend();
 
 export async function registerEmployer(formData: FormData) {
   assertLegacyVedettmunkaOpen(); // F2: a régi VédettMunka megszűnt (fail-closed)
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Nincs bejelentkezve.");
 
@@ -106,7 +106,7 @@ export async function registerEmployer(formData: FormData) {
 
 export async function submitJobPost(formData: FormData) {
   assertLegacyVedettmunkaOpen(); // F2: a régi VédettMunka megszűnt (fail-closed)
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Nincs bejelentkezve.");
 
@@ -191,7 +191,7 @@ export async function submitJobPostWizard(
 ): Promise<{ ok: boolean; error?: string }> {
   assertLegacyVedettmunkaOpen(); // F2: a régi VédettMunka megszűnt (fail-closed)
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { ok: false, error: "Nincs bejelentkezve." };
 
@@ -288,7 +288,7 @@ export async function submitJobPostWizard(
 export async function saveWorkProfile(slugs: string[], notes: string): Promise<{ ok: boolean; error?: string }> {
   assertLegacyVedettmunkaOpen(); // F2: a régi VédettMunka megszűnt (fail-closed)
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { ok: false, error: "Nincs bejelentkezve." };
     await supabase.from("vm_work_profiles").upsert({
@@ -307,7 +307,7 @@ export async function saveWorkProfile(slugs: string[], notes: string): Promise<{
 
 export async function upsertJobAlert(formData: FormData) {
   assertLegacyVedettmunkaOpen(); // F2: a régi VédettMunka megszűnt (fail-closed)
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Nincs bejelentkezve.");
 
@@ -354,7 +354,7 @@ export async function upsertJobAlert(formData: FormData) {
 
 export async function quickToggleAlert(enable: boolean) {
   assertLegacyVedettmunkaOpen(); // F2: a régi VédettMunka megszűnt (fail-closed)
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Nincs bejelentkezve.");
 
@@ -397,7 +397,7 @@ export async function quickToggleAlert(enable: boolean) {
 
 export async function reportJob(formData: FormData) {
   assertLegacyVedettmunkaOpen(); // F2: a régi VédettMunka megszűnt (fail-closed)
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("A hirdetés jelzéséhez be kell lépni.");
 
@@ -437,7 +437,7 @@ async function writeAuditLog(
 // A lenti admin műveletek service_role klienssel írnak, ezért a hívó
 // admin szerepkörét itt, a szerveren kötelező ellenőrizni (fail-closed).
 async function requireAdminUser(): Promise<{ id: string }> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Nincs bejelentkezve.");
   const { data: profile } = await supabase

@@ -11,7 +11,7 @@ import NearbyPlacesPanel from "@/components/NearbyPlacesPanel";
 import AppDownloadBadges from "@/components/vedett-utvonal/AppDownloadBadges";
 
 export default async function HomePage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const [categories, places, programsResult, { user }, communityUnread] = await Promise.all([
     getCategories(),
     getApprovedPlaces(),

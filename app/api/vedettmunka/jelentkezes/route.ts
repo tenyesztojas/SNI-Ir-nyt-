@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   try {
     // Biztonság: csak bejelentkezett felhasználó küldhet jelentkezést; a naplóba a
     // munkamenet azonosítója kerül, nem a kliens által küldött user_id / employer_id.
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       return NextResponse.json({ error: "Bejelentkezés szükséges." }, { status: 401 });

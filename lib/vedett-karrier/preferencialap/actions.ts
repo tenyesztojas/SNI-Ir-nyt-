@@ -37,7 +37,7 @@ import type {
 export async function generateAndSavePreferenceDocument(
   input: SavePreferenceDocumentInput,
 ): Promise<PreferenceDocumentActionResult> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Bejelentkezés szükséges.' }
 
@@ -104,7 +104,7 @@ export async function shareDocument(
 ): Promise<{ ok: boolean; shareToken?: string; shareExpiresAt?: string; error?: string }> {
   // F5: minden új linkhez külön, kifejezett hozzájárulás (szerveroldalon is ellenőrizve)
   if (shareConsent !== true) return { ok: false, error: 'A megosztáshoz jelöld be a hozzájárulást.' }
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Bejelentkezés szükséges.' }
 
@@ -119,7 +119,7 @@ export async function shareDocument(
 export async function unshareDocument(
   documentId: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Bejelentkezés szükséges.' }
 
@@ -138,7 +138,7 @@ export async function unshareDocument(
 export async function deletePreferenceDocument(
   documentId: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Bejelentkezés szükséges.' }
 

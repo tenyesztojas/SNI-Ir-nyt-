@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { cookies, headers } from "@/lib/next-compat/sync-request";
+import { cookies, headers } from "next/headers";
 import { isPreviewDeployment, previewSiteUrl } from "@/lib/preview-isolation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +20,7 @@ export async function signInAction(
 
   if (!email || !password) return { error: "Add meg az emailt és a jelszót." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) return { error: "Hibás email vagy jelszó." };
@@ -52,7 +52,7 @@ export async function signUpAction(
   if (password.length < 6) return { error: "A jelszó legalább 6 karakter legyen." };
   if (joinCommunity && !communityCity) return { error: "A közösségi profilhoz add meg a települést." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   // VÉDETT ÚTVONAL ACCOUNT ACCESS (2026-10-03) — a regisztráció UGYANAZ a
   // meglévő supabase.auth.signUp (auth.users + handle_new_user trigger ->
   // public.profiles). Ha a Védett Útvonal-ból jön (next=/vedett-utvonal...),
@@ -63,7 +63,8 @@ export async function signUpAction(
   // Preview-ban a megerősítő link NEM az éles domainre (NEXT_PUBLIC_SITE_URL / vedettsarok.hu) mutat, hanem a Preview saját hosztjára.
   let siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://vedettsarok.hu";
   if (isPreviewDeployment()) {
-    const pv = previewSiteUrl(headers().get("x-forwarded-host") ?? headers().get("host"));
+    const h = await headers();
+    const pv = previewSiteUrl(h.get("x-forwarded-host") ?? h.get("host"));
     if (!pv) return { error: "Preview-környezetben a regisztráció nem érhető el (izoláció)." };
     siteUrl = pv;
   }
@@ -155,7 +156,7 @@ export async function changePasswordAction(
   if (newPassword !== confirmPassword)
     return { error: "A két jelszó nem egyezik." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user?.email) return { error: "Nem vagy bejelentkezve." };
 
@@ -178,10 +179,10 @@ export async function changePasswordAction(
 // az alapértelmezett cél VÁLTOZATLANUL "/". A Védett Útvonal rejtett
 // next=/vedett-utvonal mezőt küld; safeReturnPath() nyílt redirect ellen véd.
 export async function signOutAction(formData?: FormData): Promise<void> {
-  const supabase = createClient();
+  const supabase = await createClient();
   await supabase.auth.signOut();
   // Jelző a kliensnek: töröld a készüléken tárolt navigációs sessiont (SignOutDataCleanup).
-  cookies().set({ name: "vu_signed_out", value: "1", path: "/", maxAge: 60, sameSite: "lax" });
+  (await cookies()).set({ name: "vu_signed_out", value: "1", path: "/", maxAge: 60, sameSite: "lax" });
   const nextPath = safeReturnPath(
     formData ? String(formData.get("next") ?? "") : "",
     "/"
@@ -196,7 +197,7 @@ export async function updateProfileAction(
   _prevState: ProfileActionState,
   formData: FormData
 ): Promise<ProfileActionState> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) return { error: "Nem vagy bejelentkezve." };
 

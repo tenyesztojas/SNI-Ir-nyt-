@@ -38,7 +38,7 @@ export async function adminSetVkEmployerStatus(raw: unknown): Promise<ActionResu
   const parsed = DecisionSchema.safeParse(raw)
   if (!parsed.success) return { ok: false, error: 'Érvénytelen kérés.' }
 
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: current, error: readError } = await supabase
     .from('vk_employers')
     .select('id, owner_user_id, status')

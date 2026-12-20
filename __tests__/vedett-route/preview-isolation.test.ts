@@ -89,14 +89,14 @@ describe("Auth-visszairányítás Preview-ban nem az éles domainre mutat", () =
   });
   test("a signUp server action Preview-ban a kérés hosztját használja, az éles ág érintetlen", () => {
     const a = read("lib/actions/auth.ts");
-    assert.match(a, /if \(isPreviewDeployment\(\)\) \{\s*const pv = previewSiteUrl\(/);
+    assert.match(a, /if \(isPreviewDeployment\(\)\) \{\s*const h = await headers\(\);\s*const pv = previewSiteUrl\(h\.get\("x-forwarded-host"\) \?\? h\.get\("host"\)\)/);
     assert.match(a, /let siteUrl = process\.env\.NEXT_PUBLIC_SITE_URL \?\? "https:\/\/vedettsarok\.hu";/);
   });
 });
 
 describe("Szerveroldali kliensgyárak és közvetlen SDK-példányosítások: adatbázis-művelet előtti kapu", () => {
   test("lib/supabase/server.ts + admin.ts: az első művelet az assertSupabaseEnvSafe()", () => {
-    assert.match(read("lib/supabase/server.ts"), /export function createClient\(\) \{\n  assertSupabaseEnvSafe\(\);/);
+    assert.match(read("lib/supabase/server.ts"), /export async function createClient\(\) \{\n  assertSupabaseEnvSafe\(\);/);
     assert.match(read("lib/supabase/admin.ts"), /export function createAdminClient\(\) \{\n  assertSupabaseEnvSafe\(\);/);
   });
   test("minden közvetlen @supabase/supabase-js példányosítás (service key) a kapu mögött van – nincs megkerülő útvonal", () => {

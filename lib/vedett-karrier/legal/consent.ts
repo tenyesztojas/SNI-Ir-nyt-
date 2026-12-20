@@ -9,7 +9,7 @@ export interface KarrierConsentStatus { open: boolean; access: boolean; personal
 
 export async function getKarrierConsentStatus(userId: string): Promise<KarrierConsentStatus> {
   if (!isKarrierPersonalOpen()) return { open: false, access: false, personalization: false }
-  const supabase = createClient()
+  const supabase = await createClient()
   const [a, p] = await Promise.all([
     supabase.rpc('vk_karrier_access_ok', { p_user: userId }),
     supabase.rpc('vk_personalization_active', { p_user: userId }),
