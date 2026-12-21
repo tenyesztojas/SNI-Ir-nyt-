@@ -5,6 +5,22 @@ Géppel olvasható, mindig friss állapot: `scripts/vk-release/readiness.mjs` (W
 
 Release candidate: ág `release/karrier-rc-next15` (a `995ad22`-ből; legutóbbi: lásd 0. pont). Production: `65ab770` (hotfix, PASS). Hosztolt kapu: **NOT_SATISFIED**.
 
+## 0000. Végleges RC (2026-12-22)
+
+- **Production:** GitHub `main` = Vercel production = **1f7170c** (platformbiztonsági release lezárva: postflight 20/20, tulajdonosi
+  Google-belépés és térképes útvonaltervezés OK; részletek: `docs/security/NEXT15_STANDALONE_RELEASE.md`).
+- **Karrier RC:** a `release/karrier-rc-next15` HEAD-je; az 1f7170c leszármazottja (merge, nincs rebase/force). Tartalmazza: strukturált
+  SKIP-kezelés, security-ág, Zod jitless CSP-javítás, CSP-ellenőrzés a Karrier E2E-ben (munkáltatói 16. ellenőrzés, Karrieriránytű
+  nézetenként), `-Production` tulajdonosi indítás a frissítőben.
+- **Linux teljes lánc (helyi Docker):** minden lépés PASS – paritás, F1/F2, PostgREST/RLS, SQL, unit, tsc, lint, build, E2E asztali/mobil
+  17/0/0, Karrieriránytű; CSP-sértés 0; referenciacsomag SKIP. Lefedettség-kapu a valódi kimeneten: **BLOCKED** (2 belső SKIP).
+- **Windows-szerű CRLF-checkout (0e9aa08-ról a frissítővel):** fast-forward PASS, npm ci, backup-core.sh hash helyes, unit 564/564,
+  munkakönyvtár tiszta.
+- **Bizonyítékok:** Windows-paritás 10/10 és mentési önteszt 12/12 érvényes (hatókör változatlan); az E2E-hatókör változott → a Windows
+  E2E a frissítővel újrafut.
+- **A/B/C:** A NO-GO (L0, D1, production mentés + preflight, Windows E2E az RC-n) · B NO-GO (+ L1–L5, D3, v0.5 referenciacsomag,
+  E2E-lefedettség) · C NO-GO.
+
 ## 000. Security release előkészítése és Karrier-összehangolás (2026-12-22)
 
 **Windows-bizonyíték (felhasználó, 2026-12-21, `0e9aa08`):** unit 556/556 · E2E 13/13 futtatói lépés · paritás 10/10 · mentési
