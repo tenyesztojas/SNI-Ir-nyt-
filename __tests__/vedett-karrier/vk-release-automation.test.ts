@@ -171,3 +171,27 @@ test('generált TypeScript-gyorsítótár nem követett és ignorált', () => {
   assert.match(readFileSync('.gitignore', 'utf8'), /^\*\.tsbuildinfo$/m)
   assert.equal(execSync('git ls-files -- "*.tsbuildinfo"', { encoding: 'utf8' }).trim(), '')
 })
+
+test('production mentés + preflight indító: csak olvas, titkot nem naplóz, kapukat ellenőriz', () => {
+  const s = readText('scripts/vk-release/prod-backup-preflight.ps1')
+  assert.ok(readFileSync('scripts/vk-release/prod-backup-preflight.ps1').subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf])), 'BOM kell (PS 5.1)')
+  // release-állapot: tiszta munkakönyvtár, nem main, a production main a HEAD őse
+  assert.match(s, /git' @\('status', '--porcelain'\)/); assert.match(s, /merge-base', '--is-ancestor', \$main, \$head/)
+  assert.match(s, /\^\(HEAD\|main\|master\|production\|prod\)\$/)
+  // tanúsítvány, eszközök, a mentőmag bájtazonossága
+  assert.match(s, /BEGIN CERTIFICATE/); assert.match(s, /8B5EA48E29E4A646EE8948DDACE6143647A5466BCDAD5549D897A97A5FC8CCD5/)
+  // a meglévő eszközöket hívja (nincs párhuzamos implementáció), a preflight READ-ONLY szkript
+  for (const f of ['backup-and-restore-test-karrier.ps1', 'verify-backup-evidence-karrier.ps1', 'preflight-readonly.mjs', 'readiness.ps1']) assert.ok(s.includes(f), f)
+  assert.match(s, /--phase=pre/); assert.doesNotMatch(s, /--phase=post|release\.sh|--execute|apply-db|psql/)
+  // titok: rejtett bekérés, környezetből törölve, nem kerül naplóba
+  assert.match(s, /Read-Host -AsSecureString/); assert.match(s, /ZeroFreeBSTR/); assert.match(s, /Remove-Item Env:VK_RELEASE_DB_URL/)
+  assert.doesNotMatch(s, /Say[^\n]*VK_RELEASE_DB_URL/); assert.doesNotMatch(s, /Add-Content[^\n]*\$env:/)
+  // a hatókör-dokumentum létezik és nem nevezi teljes DR-mentésnek
+  assert.match(readText('docs/vedett-karrier/MENTES-HATOKOR.md'), /nem teljes katasztrófa-helyreállítási \(DR\) mentés/)
+})
+test('frissítő: a v0.5 referenciacsomagot csak az eredeti ZIP-ből, a meglévő importálóval veszi át', () => {
+  const s = readText('scripts/vk-release/vk-update.ps1')
+  assert.match(s, /import-reference-zip\.ps1'\) -Zip \$refZip\[0\]\.FullName/)
+  assert.match(s, /\$refZip\.Count -eq 1/); assert.match(s, /\$refZip\.Count -gt 1\) \{ Say "Referenciacsomag: .* nem választok/)
+  assert.doesNotMatch(s, /reference-data-v1\.json'\s*\)\s*-Value|Set-Content[^\n]*reference/, 'referenciaadatot nem generálhat')
+})

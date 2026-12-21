@@ -118,6 +118,16 @@ try {
   Say "FRISSÍTÉS MEGÁLLT: $($_.Exception.Message)" Red
   [Console]::OutputEncoding = $PrevEnc; exit 2
 }
+# ---- v0.5 referenciacsomag: ha az EREDETI ZIP a Letöltésekben van és még nincs importálva, automatikus helyi import ----
+# (import-reference-zip.ps1: SHA256, séma/provenance, offline validálás, gitignore-olt cél; szakmai validálás külön kapu marad)
+$refZip = @(Get-ChildItem $Dl -Filter '*.zip' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'referen' })
+$refDst = Join-Path $RepoPath '.vk-test-env\reference\vk-reference-data-v1.json'
+if ($refZip.Count -eq 1 -and (-not (Test-Path $refDst) -or (Get-Item $refDst).LastWriteTime -lt $refZip[0].LastWriteTime)) {
+  Say "Referenciacsomag: $($refZip[0].Name) – helyi import" Cyan
+  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $RepoPath 'scripts\vk-test-env\import-reference-zip.ps1') -Zip $refZip[0].FullName
+  if ($LASTEXITCODE -ne 0) { Say "Referenciacsomag importja nem sikerült (kód $LASTEXITCODE) – a reference-kapu BLOCKED marad, a többi ellenőrzés fut" Yellow }
+} elseif ($refZip.Count -gt 1) { Say "Referenciacsomag: $($refZip.Count) *referen*.zip a Letöltésekben – nem választok; futtasd: scripts\vk-test-env\import-reference-zip.ps1 -Zip <fájl>" Yellow }
+elseif (-not (Test-Path $refDst)) { Say 'Referenciacsomag: nincs (vedett-karrier-referencia-v0.5.zip) – a Karrieriránytű képességleírás-ellenőrzése SKIP, a B/C kapu BLOCKED' }
 if ($NoReadiness) { Say 'Readiness kihagyva (-NoReadiness).'; [Console]::OutputEncoding = $PrevEnc; exit 0 }
 
 # ---- readiness: élő kimenet + 30 mp-es életjel; csak a saját gyermekfolyamat ----
