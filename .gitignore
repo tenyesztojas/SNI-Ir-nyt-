@@ -23,3 +23,4 @@ vps-accessibility-sidecar/dist-test/
 # Platform-regresszió helyi kimenetei (kulcs, napló, eredmény) – nem követett
 .platform-test/
 platform-results/
+*.tsbuildinfo

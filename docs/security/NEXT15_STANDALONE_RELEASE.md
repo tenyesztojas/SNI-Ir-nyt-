@@ -12,29 +12,47 @@ adatbázis-migráció és új Karrier-funkció**; a Karrier jogi élesítését�
 | Teljes unit-készlet | 3615/3623 – a 8 hiba név szerint azonos a production-alapvonallal (65ab770), új regresszió nincs |
 | Production függőségi audit | 0 critical, 0 high, 3 moderate, 4 low |
 | Platformséma (izolált, `run-platform-local.sh`) | a repó `schema.sql` + 54 migrációs fájl, 54/54 (függőségtudatos, 2 menet), PG 17.6.1.127 |
-| Böngészős platform-smoke (asztali + mobil, `next start`) | **32 PASS, 0 FAIL, 6 BLOCKED**; szervernapló: 0 × 5xx |
+| Böngészős platform-smoke (asztali + mobil, `next start`) | **34 PASS, 0 FAIL, 6 BLOCKED** (2026-12-22: +OAuth-indítás PKCE-vel); szervernapló: 0 × 5xx, 0 × „should be awaited” |
+| MapLibre 5.24.2 + éles CSP harness (`maplibre-csp-harness.mjs`, asztali + mobil) | **16 PASS, 0 FAIL**; negatív kontroll (nonce nélkül): 12 FAIL – a harness valóban jelez |
 
 Smoke-tételek: főoldal 200 (5xx/böngészőhiba nélkül) · CSP, X-Frame-Options, nosniff · belépés helyi GoTrue-val, auth-cookie
 (path=/, SameSite=Lax) · nem admin kizárva az adminból · admin eléri · érzékeny útvonal privát cache · Védett Útvonal munkafelület ·
 Védett Család oldal · Közösség, Akadémia, Helyek, Tudásbázis · session-frissítés lejárt (30 mp-es) access tokennel · kijelentkezés
 (cookie törlődik) · OAuth callback érvénytelen kóddal kezelt · Zod 4 magyar hibaüzenet (admin útvonal-API).
 
-**BLOCKED** (külső szolgáltató szükséges): valódi Google/GitHub/Apple OAuth · térképcsempék és útvonaltervező · a MapLibre-térkép
-böngészős renderelése (csak geokódolási/útvonal-válasz után jelenik meg; a MapLibre 5 kompatibilitást unit teszt fedi).
+**A hat korábbi BLOCKED tétel (3 × asztali + mobil) állapota 2026-12-22-én:**
+
+| Tétel | Helyben (0 Ft) | Ami marad |
+|---|---|---|
+| OAuth | **PASS**: a Google-gomb PKCE-s `/auth/v1/authorize` kérést indít (`provider=google`, `code_challenge`, S256, `redirect_to=/auth/callback`), a code-verifier süti létrejön; érvénytelen callback-kód kezelt | valódi Google-visszairányítás → **postflight** (a Google bejelentkező oldaláig, fiók nélkül); teljes belépés valódi fiókkal: tulajdonosi kézi próba |
+| MapLibre-renderelés | **PASS** (izolált harness): MapLibre 5 az éles CSP-vel (nonce + strict-dynamic), Web Worker, WebGL, az alkalmazás vezérlői | az alkalmazáson belüli térkép admin geokódolás után jelenik meg → tulajdonosi kézi próba adminként |
+| Térképcsempék / útvonaltervező | NOT_RUN: a külső hosztok ebből a környezetből nem érhetők el | **postflight**: style.json + TileJSON, letöltés az oldal CSP-je alatt |
+
+Mindhárom marad BLOCKED-ként a smoke-ban (nem minősül PASS-nak); a fenti helyi bizonyíték külön kategória (LOCAL-HARNESS).
 **NOT_RUN**: Windows-futtatás; hosztolt teszt; e-mail-küldés.
 
 Helyi kapcsolók (csak a tesztfolyamatban): `RATE_LIMIT_ENV=development`, `VEDETT_ROUTE_ENABLED=true`. A szintetikus fiókok
 `*.invalid` címűek; production- vagy Védett Család-tesztprojekt nem érintett.
 
-## Telepítés (külön tulajdonosi jóváhagyással – most NEM történik)
+## Telepítés (egyetlen tulajdonosi jóváhagyás után – most NEM történik)
 
-1. Tulajdonosi jóváhagyás a `security/next15-standalone` HEAD commitjára.
-2. Push → Vercel preview (a Preview izoláció a Család-tesztprojektre mutat) → preview-smoke.
-3. Fast-forward a `main`-re (nincs force push) → Vercel production → `get_runtime_errors` 30 percig.
-4. Adatbázis-változás **nincs**.
+Production most: GitHub `main` = Vercel production = `65ab770` (`dpl_2oArkCQvhz9fXoE8sY5dEJGr8LUB`, READY, rollback-jelölt).
+
+1. `bash scripts/platform-test/release-security.sh <sha>` – kapuk dry-runban: remote `main` = 65ab770, fast-forward, nincs
+   `supabase/` változás, tiszta munkakönyvtár, `git push --dry-run`.
+2. `… --execute` – **kizárólag** `<sha>:refs/heads/main` (nincs force push). **Nincs külön ág-push és Preview-deploy**:
+   a Preview környezet a Védett Család hosztolt tesztprojektjére mutat, amelyet ez a release nem használhat.
+3. Vercel: production deployment READY és `githubCommitSha` = `<sha>`; redundáns kézi deploy nem indul.
+4. `node scripts/platform-test/postflight-security.mjs --base https://vedettsarok.hu` (csak olvas; kilépési kód 1 = rollback-feltétel).
+5. Vercel `get_runtime_errors` 30 percig; tulajdonosi kézi próba: Google-belépés valódi fiókkal, adminként egy útvonal-keresés térképpel.
+6. Adatbázis-változás **nincs**.
 
 ## Rollback
 
-Adatbázis nélküli release, ezért a visszaállítás a Vercelben az előző production deployment (`65ab770`) visszaléptetése
-(Instant Rollback), majd `main` revert-commit (nincs force push). A rollback a 65ab770 ismert, Next 14-es sérülékenységeit
-visszahozza – ezért külön tulajdonosi döntés. STOP-feltétel: új 5xx a runtime-hibákban, belépési/OAuth hiba, CSP-sértés.
+STOP/rollback-feltétel: postflight kritikus FAIL · új 5xx a runtime-hibákban · belépés/OAuth hiba · CSP-sértés · térkép nem tölt be.
+
+1. Vercel **Instant Rollback** az előző production deploymentre (`dpl_2oArkCQvhz9fXoE8sY5dEJGr8LUB`, 65ab770) – azonnali, build nélkül.
+2. Fontos: Instant Rollback után a Vercel a további `main`-pusht **nem lépteti automatikusan** productionbe, amíg a rollbackot
+   vissza nem vonják. Ezért a Git-összehangolás: `git revert --no-commit 65ab770..<sha>` → egy revert-commit a `main`-re
+   (fast-forward, nincs force push), majd a Vercelben a rollback feloldása / az új deployment előléptetése, ha az READY.
+3. A rollback a 65ab770 ismert Next 14-sérülékenységeit visszahozza → az előre megadott jóváhagyás csak a fenti feltételekre szól.

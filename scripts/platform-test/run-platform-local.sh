@@ -58,4 +58,5 @@ C=.platform-test/credentials.local.json
 export PT_BASE_URL=http://localhost:$PORT PT_JWT_EXPIRY=$JWT
 for k in USER ADMIN; do export PT_${k}_EMAIL="$(node -p "require('./$C').PT_${k}_EMAIL")" PT_${k}_PASSWORD="$(node -p "require('./$C').PT_${k}_PASSWORD")"; done
 t "bongeszos smoke (asztali + mobil)" node scripts/platform-test/platform-smoke-e2e.mjs
+t "MapLibre + éles CSP harness (asztali + mobil)" node scripts/platform-test/maplibre-csp-harness.mjs
 echo "next start napló: 5xx=$(grep -c ' 500 ' "$LOGS/next-start.log" || true) · should-be-awaited=$(grep -c 'should be awaited' "$LOGS/next-start.log" || true)"

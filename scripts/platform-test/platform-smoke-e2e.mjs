@@ -61,7 +61,7 @@ for (const vp of ['desktop', 'mobile']) {
   })
   // A MapLibre-térkép csak külső geokódolás/útvonaltervezés eredménye után jelenik meg (VedettUtvonalWorkspace) → helyben nem
   // inicializálható; a MapLibre 5 kompatibilitást a unit teszt (vedett-route térkép-dasharray) fedi.
-  rec(vp, 'MapLibre-térkép böngészős inicializálása', 'BLOCKED', 'csak külső geokódolási/útvonal-válasz után renderel')
+  rec(vp, 'MapLibre-térkép az alkalmazáson belül (geokódolás után)', 'BLOCKED', 'admin geokódolás + külső szolgáltató kell; a MapLibre 5 + éles CSP inicializálást a maplibre-csp-harness.mjs igazolja')
   await check(vp, 'Védett Család oldal (bejelentkezve) HTTP 200, 5xx nélkül', async () => { const r = await page.goto(`${BASE}/csalad`); return r.status() === 200 || `HTTP ${r.status()}` })
   for (const [n, u] of [['Közösség', '/kozosseg'], ['Akadémia', '/akademia'], ['Helyek', '/helyek'], ['Tudásbázis', '/tudasbazis']]) {
     await check(vp, `${n} navigáció HTTP < 400`, async () => { const r = await page.goto(`${BASE}${u}`); return r.status() < 400 || `HTTP ${r.status()}` })
@@ -82,7 +82,28 @@ for (const vp of ['desktop', 'mobile']) {
   await check(vp, 'OAuth callback érvénytelen kóddal: kezelt átirányítás, nem 5xx', async () => {
     const r = await page.goto(`${BASE}/auth/callback?code=invalid-e2e-code`); return (r.status() < 500 && !serverErrors.some(e => e.includes('/auth/callback'))) || `HTTP ${r.status()}`
   })
-  rec(vp, 'OAuth valódi szolgáltatóval (Google/GitHub/Apple)', 'BLOCKED', 'külső szolgáltató és éles redirect_uri szükséges')
+  await check(vp, 'OAuth indítás (Google): PKCE + helyes redirect_to + code-verifier süti', async () => {
+    // a külső szolgáltatóhoz NEM megy ki: a GoTrue /authorize kérést a böngésző szintjén elfogjuk
+    const octx = await browser.newContext(opts), op = await octx.newPage(); let auth = null
+    await op.route('**/auth/v1/authorize**', r => { auth = r.request().url(); return r.fulfill({ status: 200, contentType: 'text/plain', body: 'intercepted' }) })
+    let gr = await op.goto(`${BASE}/belepes`)
+    for (let a = 0; gr?.status() === 429 && a < 2; a++) {   // a rate limitet nem lazítjuk: a szerver Retry-After idejét kivárjuk
+      const s = Math.min(70, Math.max(1, Number(gr.headers()['retry-after']) || 60)); console.log(`  rate limit (429, OAuth-indítás) – várakozás ${s} mp`)
+      await op.waitForTimeout(s * 1000); gr = await op.goto(`${BASE}/belepes`)
+    }
+    if (gr?.status() !== 200) { await octx.close(); return `GET /belepes HTTP ${gr?.status()}` }
+    const b = op.getByRole('button', { name: /google/i }).first()
+    await b.waitFor({ timeout: 20000 }).catch(() => {})   // a gomb csak hidratálás után jelenik meg (iOS-natív ellenőrzés)
+    if (!(await b.count())) { await octx.close(); return 'nincs Google-gomb a /belepes oldalon' }
+    await b.click(); await op.waitForTimeout(2500)
+    const ck = (await octx.cookies()).map(c => c.name); await octx.close()
+    if (!auth) return 'nem indult /auth/v1/authorize kérés'
+    const u = new URL(auth), rt = u.searchParams.get('redirect_to') ?? ''
+    const ok = u.searchParams.get('provider') === 'google' && !!u.searchParams.get('code_challenge') && /^s256$/i.test(u.searchParams.get('code_challenge_method') ?? '')
+      && rt.startsWith(`${BASE}/auth/callback`) && ck.some(n => /code-verifier/.test(n))
+    return ok || `authorize: provider=${u.searchParams.get('provider')} challenge=${!!u.searchParams.get('code_challenge')} redirect_to=${rt} sütik=${ck.join(',')}`
+  })
+  rec(vp, 'OAuth teljes kör valódi szolgáltatóval (Google/Facebook visszairányítás)', 'BLOCKED', 'külső szolgáltató és éles redirect_uri szükséges → production postflight')
 
   if (vp === 'desktop') {
     const actx = await browser.newContext(opts); const ap = await actx.newPage()
