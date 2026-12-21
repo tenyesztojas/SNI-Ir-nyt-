@@ -5,6 +5,27 @@ Géppel olvasható, mindig friss állapot: `scripts/vk-release/readiness.mjs` (W
 
 Release candidate: ág `release/karrier-rc-next15` (a `995ad22`-ből; legutóbbi: lásd 0. pont). Production: `65ab770` (hotfix, PASS). Hosztolt kapu: **NOT_SATISFIED**.
 
+## 000. Security release előkészítése és Karrier-összehangolás (2026-12-22)
+
+**Windows-bizonyíték (felhasználó, 2026-12-21, `0e9aa08`):** unit 556/556 · E2E 13/13 futtatói lépés · paritás 10/10 · mentési
+önteszt 12/12 · PostgREST/RLS · tsc, lint, build · audit 0 critical/0 high · readiness kilépési kód 0. A Windows-napló a
+Karrieriránytűnél belső SKIP-et írt, a jelentés mégis „Belső SKIP: nincs”-et → **hamis PASS** volt a `tests.e2e_functional_coverage`-ben.
+
+| Tétel | Eredmény |
+|---|---|
+| P0 lefedettség-kapu (`037e0cf`) | a readiness a friss `e2e-results/*/results.json`-t és a futásnaplókat értékeli; hiányzó/elavult/olvashatatlan adat BLOCKED; 8 pozitív/negatív eset. A valódi Linux-kimeneten: **BLOCKED** (discovery 2 SKIP) |
+| Security release-jelölt | `security/next15-standalone` `985429a` (kód = `81f2eac`; utána csak teszteszköz/dokumentáció). GitHub main = Vercel production = `65ab770`, READY; fast-forward; nincs `supabase/` változás; push dry-run PASS |
+| Platformregresszió (izolált, helyi) | smoke 34 PASS / 0 FAIL / 6 BLOCKED · MapLibre 5 + éles CSP harness 16/16 · teljes unit 8 hiba = 65ab770-alapvonal |
+| Production postflight-alapvonal (65ab770, csak olvas) | **20/20 PASS** (főoldal + fejlécek, fő útvonalak, védett oldalak, OAuth → Google, térképstílus és TileJSON, CSP alatti letöltés, kliensoldali hibák, asztali + mobil) |
+| Karrier-összehangolás | `release/karrier-rc-next15` = a security ág **merge**-e (nincs rebase/force); 5 ütközés feloldva (Karrier-logika: RC oldala; lockfile: security ágé – dompurify 3.5.2, ws 8.23.4). Teljes Linux-lánc PASS (paritás, F1/F2, RLS, SQL 25 mp, unit 558, tsc, lint, build, E2E asztali/mobil/Karrieriránytű); teljes készlet 3768/3776, a 8 hiba = alapvonal |
+| Migrációs sorrend | 6 új Karrier-migráció, mind a production utolsó verziója (`20261211000060`) után; meglévő migráció nem módosult; release-SQL manifest/hash és F1 atomi fájl naprakész |
+| Változó teszthatókörök | `e2e` (lockfile + `scripts/e2e`) → a Windows E2E újrafut; a Windows-paritás és a mentési önteszt bizonyítéka érvényes marad |
+| P4 | `scripts/vk-release/prod-backup-preflight.ps1` (egy parancs; nem futott – a security release és a végleges commit után); hatókör: `MENTES-HATOKOR.md` |
+| P5 | a frissítő a Letöltésekben lévő eredeti `vedett-karrier-referencia-v0.5.zip`-et automatikusan importálja (meglévő importálóval); a csomag még nincs meg |
+
+**Döntés:** security release – technikailag **GO**, tulajdonosi jóváhagyásra vár. Karrier A – **NO-GO** (L0, D1, production
+mentés + preflight, Windows E2E az új commiton). B – **NO-GO** (L1–L5, D3, referenciacsomag, E2E lefedettség). C – **NO-GO**.
+
 ## 00. Windows-eredmény (a43c68a) és technikai lezárás (2026-12-21)
 
 **Felhasználó által igazolt Windows-futás (a43c68a, PS 5.1, Node 24.17.0):** paritás 10/10 és mentési önteszt 12/12 (érvényes
