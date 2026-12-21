@@ -131,6 +131,13 @@ if ($refZip.Count -eq 1 -and (-not (Test-Path $refDst) -or (Get-Item $refDst).La
   if ($LASTEXITCODE -ne 0) { Say "Referenciacsomag importja nem sikerült (kód $LASTEXITCODE) – a reference-kapu BLOCKED marad, a többi ellenőrzés fut" Yellow }
 } elseif ($refZip.Count -gt 1) { Say "Referenciacsomag: $($refZip.Count) *referen*.zip a Letöltésekben – nem választok; futtasd: scripts\vk-test-env\import-reference-zip.ps1 -Zip <fájl>" Yellow }
 elseif (-not (Test-Path $refDst)) { Say 'Referenciacsomag: nincs (vedett-karrier-referencia-v0.5.zip) – a Karrieriránytű képességleírás-ellenőrzése SKIP, a B/C kapu BLOCKED' }
+# lefedettségi audit (offline, csak olvas; a kimenet a gitignore-olt .vk-test-env\reference\audit mappába kerül; nem kapu)
+if (Test-Path $refDst) {
+  Push-Location $RepoPath
+  try { $prevA = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; & node scripts/vk-test-env/reference-coverage-audit.mjs 2>$null | Out-Host; $ErrorActionPreference = $prevA
+    if ($LASTEXITCODE -ne 0) { Say "Lefedettségi audit nem készült el (kód $LASTEXITCODE) – a kiadási kapukat nem érinti" Yellow } }
+  finally { Pop-Location }
+}
 if ($NoReadiness -and $Production) { Say 'STOP: a -Production readiness nélkül nem futhat' Red; [Console]::OutputEncoding = $PrevEnc; exit 2 }
 if ($NoReadiness) { Say 'Readiness kihagyva (-NoReadiness).'; [Console]::OutputEncoding = $PrevEnc; exit 0 }
 

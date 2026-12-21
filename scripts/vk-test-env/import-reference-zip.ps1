@@ -1,6 +1,6 @@
 ﻿<#
 Védett Karrier – az eredeti v0.5 referenciacsomag (ZIP) biztonságos helyi importja, natív Windows PowerShell 5.1.
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\vk-test-env\import-reference-zip.ps1 [-Zip <útvonal>] [-ExpectVersion X.Y.Z]
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\vk-test-env\import-reference-zip.ps1 [-Zip <útvonal>] [-ExpectVersion X.Y.Z] [-ExpectSha256 <a ZIP SHA256-ja>]
 -Zip nélkül a Letöltések mappában pontosan egy *referen*.zip fájlt keres; több vagy nulla találat esetén megáll.
 Lépések: kicsomagolás ideiglenes, gitignore-olt mappába → a két szükséges fájl azonosítása (pontosan egy-egy) →
 offline ellenőrzés (séma, verzió, duplikációk, ismeretlen értékek, forrás- és licencmetaadatok) → másolás a
@@ -8,7 +8,7 @@ offline ellenőrzés (séma, verzió, duplikációk, ismeretlen értékek, forr�
 Adatbázist, hálózatot nem használ; szakmai jóváhagyást nem ad. Kilépés: 0 PASS, 1 FAIL, 3 BLOCKED (nincs ZIP/fájl).
 #>
 [CmdletBinding()]
-param([string]$Zip, [string]$ExpectVersion)
+param([string]$Zip, [string]$ExpectVersion, [string]$ExpectSha256)
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
@@ -31,7 +31,9 @@ try { & {
     $Zip = $c[0].FullName
   }
   if (-not (Test-Path $Zip)) { Write-Host "BLOCKED: nincs ilyen fájl: $Zip"; $script:rc = 3; return }
-  Write-Host "ZIP: $Zip  ·  SHA256: $((Get-FileHash $Zip -Algorithm SHA256).Hash)"
+  $zipHash = (Get-FileHash $Zip -Algorithm SHA256).Hash
+  Write-Host "ZIP: $Zip  ·  SHA256: $zipHash"
+  if ($ExpectSha256 -and $zipHash -ne $ExpectSha256.Trim().ToUpperInvariant()) { Write-Host "FAIL: a ZIP SHA256-ja nem egyezik a várt értékkel ($ExpectSha256) – nem importáltam." -ForegroundColor Red; $script:rc = 1; return }
   New-Item -ItemType Directory -Force -Path $Tmp | Out-Null
   Expand-Archive -LiteralPath $Zip -DestinationPath $Tmp -Force
   # útvonal-bejárás ellen: minden kicsomagolt fájlnak a saját ideiglenes mappán belül kell lennie

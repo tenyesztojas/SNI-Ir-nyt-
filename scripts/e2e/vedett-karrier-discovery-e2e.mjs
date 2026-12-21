@@ -13,6 +13,7 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { loginVia } from './_login.mjs'
 import { assertKarrierTestTarget, need } from '../vk-test-env/_guard.mjs'
 import { watchCsp } from './_csp.mjs'
+import { evidence } from './_evidence.mjs'
 
 
 const env = process.env
@@ -140,6 +141,6 @@ for (const vp of ['desktop', 'mobile']) {
 await browser.close()
 // belső SKIP-ek külön: referenciaadat nélkül a funkció nem tekinthető ellenőrzöttnek
 mkdirSync('e2e-results/discovery', { recursive: true })
-writeFileSync('e2e-results/discovery/results.json', JSON.stringify({ generated_at: new Date().toISOString(), pass: results_count - fail, fail, skip: skips.length, skips }, null, 2))
+writeFileSync('e2e-results/discovery/results.json', JSON.stringify({ generated_at: new Date().toISOString(), evidence: evidence(), pass: results_count - fail, fail, skip: skips.length, skips }, null, 2))
 console.log(`\nKarrieriránytű E2E: ${results_count - fail} PASS, ${fail} FAIL, ${skips.length} SKIP${skips.length ? ' (referenciaadat hiányzik – nem teljes körű)' : ''}`)
 process.exit(fail ? 1 : 0)

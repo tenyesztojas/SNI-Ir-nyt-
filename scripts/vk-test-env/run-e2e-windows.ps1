@@ -82,6 +82,9 @@ function Capture([string]$cmdline) {
 }
 $Times = New-Object System.Collections.ArrayList
 $RunStart = Get-Date
+$RunId = [guid]::NewGuid().ToString('N')   # futásazonosító: a strukturált eredmények ehhez kötöttek (nem fájl-időbélyeghez)
+# StrictMode-biztos mezőolvasás (hiányzó JSON-mező nem kivétel)
+function JProp($o, [string]$n) { if ($null -ne $o -and $o.PSObject.Properties[$n]) { $o.$n } else { $null } }
 function Lf([string]$n) { ($n -replace '[^A-Za-z0-9]+', '_') }
 function Step([string]$name, [scriptblock]$body, [switch]$Independent) {
   # -Independent: önálló, izolált fixture-ű tesztcsoport – egy másik TESZTcsoport hibája nem hagyja ki,
@@ -113,6 +116,7 @@ $Head = (& git -C $Root rev-parse HEAD 2>$null)
 Set-Location $Root
 $ScopeR = Capture 'node scripts/vk-release/evidence-scope.mjs e2e'; $Scope = if ($ScopeR[0] -eq 0) { "$($ScopeR[1])".Trim() } else { 'e2e:unknown' }
 $State = $null; $Resumed = New-Object System.Collections.ArrayList
+$env:VK_E2E_RUN_ID = $RunId; $env:VK_E2E_COMMIT = $Head; $env:VK_E2E_SCOPE = $Scope
 function Db-ContainerId { $r = Capture "docker inspect -f `"{{.Id}}`" supabase_db_$ProjectId"; if ($r[0] -eq 0) { $r[1].Trim() } else { '' } }
 function Save-State { $script:State | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 $StatePath }
 function Resumable([string]$name, [scriptblock]$body) {
@@ -248,7 +252,9 @@ try {
       if ((Run-Cmd $n 'node scripts/e2e/vedett-karrier-employer-e2e.mjs' 1500) -ne 0) { return $false }
       $res = Join-Path $Root "e2e-results\$vp\results.json"   # hamis PASS ellen: a lépések tényleges eredménye
       if (-not (Test-Path $res)) { throw 'nincs results.json' }
-      $steps = @((Get-Content $res -Raw -Encoding UTF8 | ConvertFrom-Json).results)
+      $rjo = Get-Content $res -Raw -Encoding UTF8 | ConvertFrom-Json
+      if ((JProp (JProp $rjo 'evidence') 'run_id') -ne $RunId) { throw 'a results.json nem ebből a futásból származik' }
+      $steps = @(JProp $rjo 'results')
       $bad = @($steps | Where-Object { $_.status -ne 'PASS' })
       if ($steps.Count -eq 0 -or $bad.Count) {
         $f = @($bad | Where-Object { $_.status -eq 'FAIL' } | Select-Object -First 1)
@@ -261,11 +267,16 @@ try {
   Step 'F2 regi VedettMunka URL-ek (HTTP)' -Independent { Run-Step 'F2 regi VedettMunka URL-ek (HTTP)' 'node scripts/vk-test-env/legacy-sunset-http-test.mjs' }
   Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Root 'e2e-results\discovery\results.json')   # elavult eredmény ne számítson
   Step 'E2E Karrieriranytu (asztali + mobil)' -Independent { Run-Step 'E2E Karrieriranytu (asztali + mobil)' 'node scripts/e2e/vedett-karrier-discovery-e2e.mjs' 1200 }
+  # a tényleges referenciacsomag funkcionális E2E-je (a szintetikus Karrieriránytű-E2E után visszaállítja a valódi adatot)
+  Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Root 'e2e-results\reference\results.json')   # elavult eredmény ne számítson
+  if (Test-Path (Join-Path $Base 'reference\vk-reference-data-v1.json')) {
+    Step 'E2E referenciaadat (tenyleges csomag)' -Independent { Run-Step 'E2E referenciaadat (tenyleges csomag)' 'node scripts/e2e/vedett-karrier-reference-e2e.mjs' 1200 }
+  } else { Write-Host 'INFO: nincs referenciacsomag – a referencia-E2E nem futott (reference.functional_e2e: BLOCKED)' }
 } catch {
   $Failed = $true; Write-Host "MEGSZAKÍTVA: $($_.Exception.Message)" -ForegroundColor Red
 } finally {
   if ($Dev -and -not $Dev.HasExited) { & taskkill.exe /PID $Dev.Id /T /F 2>$null | Out-Null }   # csak a saját folyamatfa
-  foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'E2E_TIMEOUT_SCALE', 'NEXT_PUBLIC_SITE_URL', 'RATE_LIMIT_ENV')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+  foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'VK_E2E_RUN_ID', 'VK_E2E_COMMIT', 'VK_E2E_SCOPE', 'E2E_TIMEOUT_SCALE', 'NEXT_PUBLIC_SITE_URL', 'RATE_LIMIT_ENV')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
   if ($StackUp -and -not $Keep -and -not $Failed) { Remove-Item -Force -ErrorAction SilentlyContinue $StatePath }   # leállított stackre nem lehet folytatni
   if ($StackUp -and $Failed -and -not $Keep) {
     # hiba után a saját stack fut tovább, hogy az újraindítás a kész lépéseket folytathassa (más projekt erőforrását nem érinti)
@@ -274,7 +285,7 @@ try {
     [void](Run-Cmd 'stop' "$SB stop --project-id $ProjectId --no-backup --workdir `"$Stack`"")
   }
   $commit = (& git -C $Root rev-parse HEAD 2>$null)
-  $lines = @('# Védett Karrier – böngészős E2E (natív Windows, helyi Docker)', '', "Futás: $((Get-Date).ToUniversalTime().ToString('s'))Z  ·  commit: $commit", "Hatókör: $Scope", '',
+  $lines = @('# Védett Karrier – böngészős E2E (natív Windows, helyi Docker)', '', "Futás: $((Get-Date).ToUniversalTime().ToString('s'))Z  ·  commit: $commit", "Futásazonosító: $RunId  ·  kezdés: $($RunStart.ToUniversalTime().ToString('s'))Z", "Hatókör: $Scope", '',
     'Cél: helyi Docker (nem hosztolt; production-bizonyítékként nem fogadható el) · bizonyítékkategória: LOCAL-DOCKER-E2E', '',
     '| Lépés | Eredmény |', '|---|---|') + ($Results | ForEach-Object { "| $($_[0]) | $($_[1]) |" }) + @('',
     "Böngésző: $(if ($env:E2E_BROWSER_CHANNEL) { 'rendszer Microsoft Edge (msedge)' } else { "Playwright $PwVersion Chromium" })",
@@ -284,20 +295,25 @@ try {
   $det = New-Object System.Collections.ArrayList
   foreach ($vp in 'desktop', 'mobile') {
     $rj = Join-Path $Root "e2e-results\$vp\results.json"
-    if (Test-Path $rj) { try { foreach ($x in @((Get-Content $rj -Raw -Encoding UTF8 | ConvertFrom-Json).results | Where-Object { $_.status -eq 'FAIL' })) {
-      [void]$det.Add("- [$vp] $($x.no). $($x.name) · URL: $($x.url) · HTTP: $($x.http_status) · képernyőkép: e2e-results/$vp/$($x.screenshot)")
-      [void]$det.Add("  hiba: $(("$($x.error)" -replace '\s+', ' '))")
-      foreach ($k in 'console_errors', 'page_errors', 'failed_requests') { $v = @($x.$k); if ($v.Count -and $v[0]) { [void]$det.Add("  ${k}: $(($v | Select-Object -Last 3) -join ' ¦ ')") } }
+    if (Test-Path $rj) { try { foreach ($x in @((JProp (Get-Content $rj -Raw -Encoding UTF8 | ConvertFrom-Json) 'results') | Where-Object { $_ -and (JProp $_ 'status') -eq 'FAIL' })) {
+      [void]$det.Add("- [$vp] $(JProp $x 'no'). $(JProp $x 'name') · URL: $(JProp $x 'url') · HTTP: $(JProp $x 'http_status') · képernyőkép: e2e-results/$vp/$(JProp $x 'screenshot')")
+      [void]$det.Add("  hiba: $(("$(JProp $x 'error')" -replace '\s+', ' '))")
+      foreach ($k in 'console_errors', 'page_errors', 'failed_requests') { $v = @(JProp $x $k); if ($v.Count -and $v[0]) { [void]$det.Add("  ${k}: $(($v | Select-Object -Last 3) -join ' ¦ ')") } }
     } } catch {} }
   }
   if ($det.Count) { $lines += @('', '## Hibarészletek', '') + $det }
   # Belső SKIP-ek (a futtatói lépés PASS-a mellett): ezek a funkciók NEM tekinthetők ellenőrzöttnek
   $sk = New-Object System.Collections.ArrayList
   foreach ($g in 'desktop', 'mobile', 'discovery') {
+    # az aktuális futás azonosítója alapján (nem fájl-időbélyeg); StrictMode-biztos: a discovery-eredményben nincs 'results' mező
     $rj = Join-Path $Root "e2e-results\$g\results.json"
-    if ((Test-Path $rj) -and (Get-Item $rj).LastWriteTime -ge $RunStart) { try { $j = Get-Content $rj -Raw -Encoding UTF8 | ConvertFrom-Json
-      if ($j.skip -gt 0) { [void]$sk.Add("- [$g] $($j.skip) SKIP: $((@($j.skips) + @(@($j.results) | Where-Object { $_.status -eq 'SKIP' } | ForEach-Object { $_.name })) -join ' ¦ ')") }
-    } catch { [void]$sk.Add("- [$g] ismeretlen: olvashatatlan results.json") } } else { [void]$sk.Add("- [$g] ismeretlen: nincs friss results.json") }
+    if (-not (Test-Path $rj)) { [void]$sk.Add("- [$g] ismeretlen: nincs results.json"); continue }
+    $j = $null; try { $j = Get-Content $rj -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
+    if ($null -eq $j) { [void]$sk.Add("- [$g] ismeretlen: olvashatatlan results.json"); continue }
+    if ((JProp (JProp $j 'evidence') 'run_id') -ne $RunId) { [void]$sk.Add("- [$g] ismeretlen: nem ebből a futásból származó results.json"); continue }
+    $names = @(@(JProp $j 'skips') + @(@(JProp $j 'results') | Where-Object { $_ -and (JProp $_ 'status') -eq 'SKIP' } | ForEach-Object { JProp $_ 'name' }) | Where-Object { $_ })
+    $n = JProp $j 'skip'; if ($null -eq $n) { [void]$sk.Add("- [$g] ismeretlen: nincs skip-mező"); continue }
+    if ([int]$n -gt 0 -or $names.Count) { [void]$sk.Add("- [$g] $([Math]::Max([int]$n, $names.Count)) SKIP: $($names -join ' ¦ ')") }
   }
   $lines += @('', "Belső SKIP: $(if ($sk.Count) { ($sk | ForEach-Object { ($_ -split ' SKIP')[0] -replace '^- ', '' }) -join ', ' } else { 'nincs' })") + $sk
   if ($Failed) {

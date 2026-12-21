@@ -5,6 +5,28 @@ Géppel olvasható, mindig friss állapot: `scripts/vk-release/readiness.mjs` (W
 
 Release candidate: ág `release/karrier-rc-next15` (a `995ad22`-ből; legutóbbi: lásd 0. pont). Production: `65ab770` (hotfix, PASS). Hosztolt kapu: **NOT_SATISFIED**.
 
+## 00000. Tényleges referenciaadat-integráció (2026-12-22, b1b1c3d után)
+
+Javítások:
+- **E2E-bizonyíték (Windows, b1b1c3d):** gyökérok 1 – a jelentés „Futás:” időpontja a futás VÉGE, ezért a korábban írt
+  desktop/mobile `results.json` „régebbi a futásnál” lett; gyökérok 2 – StrictMode 2 alatt a discovery-eredmény hiányzó
+  `results` mezőjének olvasása kivételt dobott → „olvashatatlan”. Javítás: futásazonosító (`VK_E2E_RUN_ID`) + commit +
+  E2E-hatókör a `results.json` `evidence` mezőjében, a readiness ezzel azonosít (nem fájl-időbélyeggel); StrictMode-biztos
+  mezőolvasás. Regressziós tesztek: CRLF, UTF-8 BOM, elavult/más futás/más commit/más hatókör, sérült, hiányzó, `null`.
+- **Alkalmazáshiba (helyi E2E találta):** a két ékezetes slugú munkakörcsalád (`tisztasag-rendezettség`,
+  `kezi-csomagolas-valogatás`) adatlapja 404 volt (a Next 15 kódolt paramétert ad). Javítás: `decodeSlugParam`.
+- **Meglévő ellenőrző hibája:** a `reference-data-check` a jóváhagyott képességkapcsolatokat a teljes DB-ben számolta (a
+  szintetikus importteszt sora a tulajdonos gépén is FAIL-t okozott volna) → az állományra szűrve; a feltétel változatlan.
+- Új: `vedett-karrier-reference-e2e.mjs` (tényleges csomag: újraimport a szintetikus E2E után, motor-invariánsok mind a
+  25 családra, lista, adatlapok darabszám-pontosan, Karrieriránytű-magyarázat = motor, leírások a csomagból, CSP, a végén
+  hozzájárulás-visszavonás). Readiness: `reference.functional_e2e` (B/C; a csomag SHA256-jához kötve). Lefedettségi audit
+  és szakértői validációs terv: `docs/vedett-karrier/reference/`.
+
+Eredmények (Linux, helyi Docker, PG 17.6.1.127 paritás): teljes lánc PASS (egységteszt 570/570, tsc, lint, build, munkáltatói
+E2E asztali/mobil, F2, Karrieriránytű); a javítások után Karrier+biztonsági egységteszt **574/574**; referencia-E2E a
+**szintetikus futtatótesztcsomaggal** 18/18, Karrieriránytű 28/28 (0 SKIP), ismételt futás is PASS. A szintetikus csomag
+csak a szkriptet igazolja: a **valódi v0.5 csomag funkcionális E2E-je NOT_RUN** (csak a tulajdonos gépén érhető el).
+
 ## 0000. Végleges RC (2026-12-22)
 
 - **Production:** GitHub `main` = Vercel production = **1f7170c** (platformbiztonsági release lezárva: postflight 20/20, tulajdonosi

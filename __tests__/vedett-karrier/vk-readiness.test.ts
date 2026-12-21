@@ -8,7 +8,8 @@ import { spawnSync } from 'node:child_process'
 import { decide, backupEvidence, preflightEvidence, evidenceValidity, secretScan } from '../../scripts/vk-release/readiness.mjs'
 import { checkAltEvidence } from '../../scripts/vk-release/alt-evidence.mjs'
 import { evaluateDeps } from '../../scripts/vk-release/dep-gate.mjs'
-import { classifyTestRun, e2eEvidence, e2eCoverage } from '../../scripts/vk-release/readiness.mjs'
+import { classifyTestRun, e2eEvidence, e2eCoverage, referencePackageMatch } from '../../scripts/vk-release/readiness.mjs'
+import { createHash } from 'node:crypto'
 // Windows core.autocrlf: a forrásszöveg-ellenőrzések sorvégfüggetlenek (az elvárások változatlanok)
 const readText = (p: string) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n')
 
@@ -186,36 +187,91 @@ test('E2E bizonyíték: az első adatsor is számít (fejléc-kihagyási hiba re
   const r = e2eEvidence(p, HEAD, now); assert.equal(r.status, 'FAIL'); assert.match(r.detail, /^2 lépés/)
 })
 // E2E funkcionális lefedettség: a strukturált results.json az elsődleges bizonyíték (a43c68a/0e9aa08 Windows regresszió:
-// a napló „SKIP: desktop: nincs importált képességleírás” sort írt, a jelentés mégis „Belső SKIP: nincs” → hamis PASS)
+// a napló „SKIP: desktop: nincs importált képességleírás” sort írt, a jelentés mégis „Belső SKIP: nincs” → hamis PASS).
+// b1b1c3d Windows regresszió: a jelentés „Futás:” időpontja a futás VÉGE, ezért a korábban írt desktop/mobile results.json
+// „régebbi a futásnál” lett; az aktuális futást ezért futásazonosító + commit + hatókör azonosítja, nem fájl-időbélyeg.
+const RID = 'a'.repeat(32), SC = 'e2e:' + 'd'.repeat(64)
+const EV = { runId: RID, startAt: Date.now() - 600e3, commit: HEAD, scope: SC }
+const okR = (o: Record<string, unknown> = {}) => ({ evidence: { run_id: RID, commit: HEAD, scope: SC }, pass: 5, fail: 0, skip: 0, skips: [], ...o })
+const mkCov = (files: Record<string, unknown>, log = '') => {
+  const d = mkdtempSync(join(tmpdir(), 'vkcov-')), rd = join(d, 'r'), ld = join(d, 'l')
+  for (const [g, j] of Object.entries(files)) { const gd = join(rd, g); mkdirSync(gd, { recursive: true }); writeFileSync(join(gd, 'results.json'), typeof j === 'string' ? j : JSON.stringify(j)) }
+  mkdirSync(ld, { recursive: true }); if (log) writeFileSync(join(ld, 'e2e-E2E_Karrieriranytu_asztali_mobil_.log'), log)
+  return { resultsDir: rd, logsDir: ld }
+}
+const FULL = { desktop: okR({ results: [{ status: 'PASS', name: 'a' }] }), mobile: okR({ results: [{ status: 'PASS', name: 'a' }] }), discovery: okR() }
 test('E2E lefedettség: strukturált eredmény és napló alapján', () => {
-  const mk = (files: Record<string, unknown>, log = '') => {
-    const d = mkdtempSync(join(tmpdir(), 'vkcov-')), rd = join(d, 'r'), ld = join(d, 'l')
-    for (const [g, j] of Object.entries(files)) { const gd = join(rd, g); mkdirSync(gd, { recursive: true }); writeFileSync(join(gd, 'results.json'), typeof j === 'string' ? j : JSON.stringify(j)) }
-    mkdirSync(ld, { recursive: true }); if (log) writeFileSync(join(ld, 'e2e-E2E_Karrieriranytu_asztali_mobil_.log'), log)
-    return { resultsDir: rd, logsDir: ld }
-  }
-  const at = Date.now() - 1000, ok = { pass: 5, fail: 0, skip: 0, skips: [] }
-  const full = { desktop: { ...ok, results: [{ status: 'PASS', name: 'a' }] }, mobile: ok, discovery: ok }
-  assert.equal(e2eCoverage(at, mk(full)).status, 'PASS')
+  assert.equal(e2eCoverage(EV, mkCov(FULL)).status, 'PASS')
   // a jelentett hiba: a discovery SKIP-et írt → nem lehet PASS
-  const r = e2eCoverage(at, mk({ ...full, discovery: { pass: 20, fail: 0, skip: 1, skips: ['desktop: magyar képességleírások – nincs importált v0.5 képességleírás'] } }))
+  const r = e2eCoverage(EV, mkCov({ ...FULL, discovery: okR({ pass: 20, skip: 1, skips: ['desktop: magyar képességleírások – nincs importált v0.5 képességleírás'] }) }))
   assert.equal(r.status, 'BLOCKED'); assert.match(r.detail, /discovery: 1 SKIP/)
   // lépés-szintű SKIP a munkáltatói eredményben
-  assert.equal(e2eCoverage(at, mk({ ...full, desktop: { pass: 1, fail: 0, skip: 1, results: [{ status: 'SKIP', name: 'x' }] } })).status, 'BLOCKED')
-  // hiányzó vagy olvashatatlan strukturált eredmény → nem PASS
-  assert.equal(e2eCoverage(at, mk({ desktop: ok, mobile: ok })).status, 'BLOCKED')
-  assert.equal(e2eCoverage(at, mk({ ...full, discovery: '{nem json' })).status, 'BLOCKED')
-  assert.equal(e2eCoverage(at, mk({ ...full, discovery: { pass: 1 } })).status, 'BLOCKED')
+  assert.equal(e2eCoverage(EV, mkCov({ ...FULL, desktop: okR({ skip: 1, results: [{ status: 'SKIP', name: 'x' }] }) })).status, 'BLOCKED')
+  // hiányzó, olvashatatlan, skip-mező nélküli eredmény → nem PASS
+  assert.equal(e2eCoverage(EV, mkCov({ desktop: FULL.desktop, mobile: FULL.mobile })).status, 'BLOCKED')
+  assert.equal(e2eCoverage(EV, mkCov({ ...FULL, discovery: '{nem json' })).status, 'BLOCKED')
+  assert.equal(e2eCoverage(EV, mkCov({ ...FULL, discovery: 'null' })).status, 'BLOCKED')
+  assert.equal(e2eCoverage(EV, mkCov({ ...FULL, discovery: { evidence: { run_id: RID, commit: HEAD, scope: SC }, pass: 1 } })).status, 'BLOCKED')
   // a naplóban SKIP, a strukturált adatban nem → a napló felülírja (BLOCKED)
-  const n = e2eCoverage(at, mk(full, 'PASS: x\r\nSKIP: desktop: nincs importált képességleírás (nem jelölt sikeresnek)\r\n'))
+  const n = e2eCoverage(EV, mkCov(FULL, 'PASS: x\r\nSKIP: desktop: nincs importált képességleírás (nem jelölt sikeresnek)\r\n'))
   assert.equal(n.status, 'BLOCKED'); assert.match(n.detail, /napló/)
-  // elavult (a futás előtti) eredmény nem számít
-  assert.equal(e2eCoverage(Date.now() + 3600e3, mk(full)).status, 'BLOCKED')
-  assert.equal(e2eCoverage(NaN, mk(full)).status, 'BLOCKED')
+  // futásazonosító nélküli (régi) jelentés nem PASS
+  assert.equal(e2eCoverage({ ...EV, runId: null }, mkCov(FULL)).status, 'BLOCKED')
+  assert.equal(e2eCoverage(undefined, mkCov(FULL)).status, 'BLOCKED')
 })
-test('E2E lefedettség: a readiness nem a jelentés „Belső SKIP” szövegére épít', () => {
+test('E2E lefedettség: Windows CRLF és UTF-8 BOM eredményfájl olvasható, a döntés változatlan', () => {
+  const crlf = (o: unknown) => JSON.stringify(o, null, 2).replace(/\n/g, '\r\n')
+  assert.equal(e2eCoverage(EV, mkCov({ desktop: '\uFEFF' + crlf(FULL.desktop), mobile: crlf(FULL.mobile), discovery: '\uFEFF' + crlf(FULL.discovery) })).status, 'PASS')
+  const r = e2eCoverage(EV, mkCov({ ...FULL, discovery: '\uFEFF' + crlf(okR({ skip: 2, skips: ['a', 'b'] })) }))
+  assert.equal(r.status, 'BLOCKED'); assert.match(r.detail, /discovery: 2 SKIP/)
+})
+test('E2E lefedettség: elavult, más futáshoz/commithoz/hatókörhöz tartozó eredmény nem számít – az időbélyegtől függetlenül', () => {
+  // korábbi futás azonosítója (friss fájl-időbélyeggel is) → BLOCKED
+  const old = e2eCoverage(EV, mkCov({ ...FULL, mobile: okR({ evidence: { run_id: 'b'.repeat(32), commit: HEAD, scope: SC } }) }))
+  assert.equal(old.status, 'BLOCKED'); assert.match(old.detail, /mobile: más futás eredménye/)
+  // futásazonosító nélküli (régi szkript) eredmény → BLOCKED
+  assert.match(e2eCoverage(EV, mkCov({ ...FULL, desktop: { pass: 5, fail: 0, skip: 0 } })).detail, /desktop: más futás eredménye \(nincs futásazonosító\)/)
+  assert.match(e2eCoverage(EV, mkCov({ ...FULL, desktop: okR({ evidence: { run_id: RID, commit: 'c'.repeat(40), scope: SC } }) })).detail, /desktop: más commit/)
+  assert.match(e2eCoverage(EV, mkCov({ ...FULL, discovery: okR({ evidence: { run_id: RID, commit: HEAD, scope: 'e2e:' + 'e'.repeat(64) } }) })).detail, /discovery: más E2E-hatókör/)
+  // a futás vége utáni időpont már nem befolyásolja: a jelentés vége később van, mint a desktop eredmény – mégis PASS
+  assert.equal(e2eCoverage({ ...EV, startAt: Date.now() + 3600e3 }, mkCov(FULL)).status, 'PASS')
+})
+test('E2E bizonyíték: a jelentés futásazonosítója, kezdése, commitja és hatóköre kinyerhető', () => {
+  const p = w(`e2e-run${Math.random()}.md`, ['\uFEFF# E2E', '', `Futás: 2026-12-17T10:30:00Z  ·  commit: ${HEAD}`, `Futásazonosító: ${RID}  ·  kezdés: 2026-12-17T10:20:00Z`, `Hatókör: ${SC}`, '',
+    '| Lépés | Eredmény |', '|---|---|', '| a | PASS |', '', 'Összesítés: PASS'].join('\r\n'))
+  const r = e2eEvidence(p, HEAD, Date.parse('2026-12-17T12:00:00Z'), SC)
+  assert.equal(r.status, 'PASS'); assert.equal(r.runId, RID); assert.equal(r.commit, HEAD); assert.equal(r.scope, SC)
+  assert.equal(r.startAt, Date.parse('2026-12-17T10:20:00Z'))
+})
+test('E2E lefedettség: a readiness futásazonosítóval dolgozik, a futtatók azonosítót írnak', () => {
   const src = readText('scripts/vk-release/readiness.mjs')
-  assert.match(src, /e2eCoverage\(e2e\.at\)/)
+  assert.match(src, /e2eCoverage\(e2e\)/)
   assert.doesNotMatch(src, /e2e\.skips === 'nincs'/)
-  assert.match(readText('scripts/e2e/vedett-karrier-discovery-e2e.mjs'), /generated_at/)
+  assert.doesNotMatch(src.slice(src.indexOf('export function e2eCoverage'), src.indexOf('export function e2eEvidence')), /reportAt/)
+  for (const f of ['scripts/e2e/vedett-karrier-discovery-e2e.mjs', 'scripts/e2e/vedett-karrier-employer-e2e.mjs']) assert.match(readText(f), /evidence: evidence\(\)/)
+  const ps = readText('scripts/vk-test-env/run-e2e-windows.ps1')
+  assert.match(ps, /\$env:VK_E2E_RUN_ID = \$RunId/)
+  assert.match(ps, /Futásazonosító: \$RunId/)
+  // StrictMode 2: a discovery-eredményben nincs 'results' mező – közvetlen tagelérés helyett JProp
+  assert.doesNotMatch(ps, /\$j\.results/)
+  assert.doesNotMatch(ps.slice(ps.indexOf('Belső SKIP-ek')), /LastWriteTime/)
+})
+test('referencia-E2E: csak a jelenlegi csomagfájlra (SHA256) érvényes; csomag nélkül BLOCKED', () => {
+  const pkgDir = mkdtempSync(join(tmpdir(), 'vkref-')), body = '{"dataset":{"id":"x","version":"0.5.0"}}'
+  writeFileSync(join(pkgDir, 'vk-reference-data-v1.json'), body)
+  const h = createHash('sha256').update(body).digest('hex')
+  const files = { reference: okR({ package: { id: 'x', version: '0.5.0', sha256: { data: h } } }) }
+  const o = mkCov(files), cov = e2eCoverage(EV, { ...o, groups: ['reference'] })
+  assert.equal(cov.status, 'PASS')
+  assert.equal(referencePackageMatch(cov, { resultsDir: o.resultsDir, refDir: pkgDir }).status, 'PASS')
+  writeFileSync(join(pkgDir, 'vk-reference-data-v1.json'), body + ' ')
+  assert.match(referencePackageMatch(cov, { resultsDir: o.resultsDir, refDir: pkgDir }).detail, /más csomagfájlra/)
+  assert.equal(referencePackageMatch(cov, { resultsDir: o.resultsDir, refDir: join(pkgDir, 'nincs') }).status, 'BLOCKED')
+  // hiányzó referencia-eredmény (csomag nélküli futás) → BLOCKED, nem PASS
+  assert.equal(e2eCoverage(EV, { ...mkCov({}), groups: ['reference'] }).status, 'BLOCKED')
+  assert.equal(referencePackageMatch({ status: 'BLOCKED', detail: 'x' }).status, 'BLOCKED')
+})
+test('readiness: a tényleges referencia-E2E B/C kapu, az A szakaszt nem blokkolja', () => {
+  const s = readText('scripts/vk-release/readiness.mjs')
+  assert.match(s, /add\('reference\.functional_e2e', refCov\.status, [^\n]*\['B', 'C'\]/)
 })

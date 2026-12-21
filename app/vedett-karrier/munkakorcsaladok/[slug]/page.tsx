@@ -6,6 +6,7 @@
 
 import Link from "next/link";
 import { notFound } from 'next/navigation'
+import { decodeSlugParam } from '@/lib/vedett-karrier/families/slug'
 import { getJobFamilyBySlug, getJobFamilyEnvProfile } from '@/lib/vedett-karrier/families/data'
 import FamilyEnvProfileSection from '@/components/vedett-karrier/discovery/FamilyEnvProfileSection'
 import { createClient } from '@/lib/supabase/server'
@@ -23,7 +24,7 @@ interface Props {
 
 export default async function FamilyDetailPage(props: Props) {
   const params = await props.params;
-  const family = await getJobFamilyBySlug(params.slug)
+  const family = await getJobFamilyBySlug(decodeSlugParam(params.slug))
   if (!family) notFound()
 
   const supabase = await createClient()

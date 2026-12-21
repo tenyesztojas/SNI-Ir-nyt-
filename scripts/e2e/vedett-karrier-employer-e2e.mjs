@@ -18,6 +18,7 @@
  * A szkript minden lépést külön PASS/FAIL/SKIP eredménnyel rögzít; egy hiba után a
  * tőle függő lépések SKIP állapotot kapnak (nem jelöli sikeresnek a nem futott lépést).
  */
+import { evidence } from './_evidence.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loginVia, rateLimitWaits } from './_login.mjs'
@@ -288,7 +289,7 @@ await step(15, 'A szolgáltatás ismételt működése', anon, async () => {
   console.log(`${st} 16. Nincs CSP-sértés a teljes folyamatban${st === 'FAIL' ? ' – ' + cspViolations.slice(0, 3).join(' ¦ ') : ''}`) }
 await browser.close()
 const summary = {
-  viewport: VIEWPORT, base: BASE, run: RUN_ID, timeout_scale: SCALE, browser: env.E2E_BROWSER_CHANNEL || 'chromium',
+  viewport: VIEWPORT, base: BASE, run: RUN_ID, generated_at: new Date().toISOString(), evidence: evidence(), timeout_scale: SCALE, browser: env.E2E_BROWSER_CHANNEL || 'chromium',
   pass: results.filter(r => r.status === 'PASS').length,
   fail: results.filter(r => r.status === 'FAIL').length,
   skip: results.filter(r => r.status === 'SKIP').length,

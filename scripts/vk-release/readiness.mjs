@@ -18,6 +18,7 @@ import { scopeKey } from './evidence-scope.mjs'
 import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { createHash } from 'node:crypto'
 
 const DAY = 24 * 3600e3
 const sh = (c) => execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
@@ -153,33 +154,51 @@ function runKarrierTests() {
 
 /**
  * Funkcionális E2E-lefedettség – elsődleges bizonyíték a strukturált results.json (nem a jelentés szövege).
- * PASS csak akkor, ha mindhárom csoport (desktop, mobile, discovery) friss results.json-t írt ebben a futásban,
- * egyikben sincs SKIP, és a futás naplóiban sincs „SKIP” sor. Hiányzó/elavult/olvashatatlan adat: BLOCKED.
+ * Az aktuális futást a jelentés futásazonosítója azonosítja (nem fájl-időbélyeg): mindhárom csoport (desktop, mobile,
+ * discovery) results.json-jának evidence.run_id/commit/scope mezője egyezzen a jelentésével, egyikben se legyen SKIP,
+ * és a futás naplóiban se legyen „SKIP” sor. Hiányzó/más futáshoz tartozó/olvashatatlan adat: BLOCKED.
+ * @param ev e2eEvidence() eredménye ({ runId, startAt, commit, scope })
  */
-export function e2eCoverage(reportAt, { resultsDir = 'e2e-results', logsDir = '.vk-test-env/logs' } = {}) {
+export function e2eCoverage(ev, { resultsDir = 'e2e-results', logsDir = '.vk-test-env/logs', groups = ['desktop', 'mobile', 'discovery'] } = {}) {
   const miss = [], skips = []
-  if (!Number.isFinite(reportAt)) return { status: 'BLOCKED', detail: 'nincs érvényes E2E-futás időpont' }
-  const fresh = f => { try { return statSync(f).mtimeMs >= reportAt - 60e3 } catch { return false } }
-  for (const g of ['desktop', 'mobile', 'discovery']) {
+  if (!ev || !/^[0-9a-f]{32}$/.test(String(ev.runId ?? ''))) return { status: 'BLOCKED', detail: 'a jelentésben nincs futásazonosító (régi futtató) – futtasd újra az E2E-t' }
+  for (const g of groups) {
     const f = `${resultsDir}/${g}/results.json`
     if (!existsSync(f)) { miss.push(`${g}: nincs results.json`); continue }
-    if (!fresh(f)) { miss.push(`${g}: results.json régebbi a futásnál`); continue }
     let j; try { j = JSON.parse(readFileSync(f, 'utf8').replace(/^\uFEFF/, '')) } catch { miss.push(`${g}: olvashatatlan results.json`); continue }
+    if (!j || typeof j !== 'object') { miss.push(`${g}: olvashatatlan results.json`); continue }
+    const e = j.evidence ?? {}
+    if (e.run_id !== ev.runId) { miss.push(`${g}: más futás eredménye (${e.run_id ? String(e.run_id).slice(0, 8) : 'nincs futásazonosító'})`); continue }
+    if (e.commit !== ev.commit) { miss.push(`${g}: más commit (${String(e.commit).slice(0, 7)})`); continue }
+    if (ev.scope && e.scope !== ev.scope) { miss.push(`${g}: más E2E-hatókör`); continue }
     if (typeof j.skip !== 'number') { miss.push(`${g}: nincs skip-mező`); continue }
-    const names = [...(Array.isArray(j.skips) ? j.skips : []), ...(Array.isArray(j.results) ? j.results.filter(r => r.status === 'SKIP').map(r => r.name) : [])]
+    const names = [...(Array.isArray(j.skips) ? j.skips : []), ...(Array.isArray(j.results) ? j.results.filter(r => r?.status === 'SKIP').map(r => r.name) : [])]
     if (j.skip > 0 || names.length) skips.push(`${g}: ${Math.max(j.skip, names.length)} SKIP (${names.join(' ¦ ') || 'név nélkül'})`)
   }
-  // keresztellenőrzés: a futás naplóiban megjelenő SKIP sor akkor is blokkol, ha a strukturált adatból hiányzik
+  // keresztellenőrzés: a futás (kezdése utáni) naplóiban megjelenő SKIP sor akkor is blokkol, ha a strukturált adatból hiányzik
+  const since = Number.isFinite(ev.startAt) ? ev.startAt - 60e3 : Infinity
   try {
     for (const n of readdirSync(logsDir).filter(n => /^e2e-.*\.log$/.test(n)).sort()) {
-      const f = `${logsDir}/${n}`; if (!fresh(f)) continue
+      const f = `${logsDir}/${n}`; let m; try { m = statSync(f).mtimeMs } catch { continue }
+      if (!(m >= since)) continue
       const hit = readFileSync(f, 'utf8').split(/\r?\n/).filter(l => /^SKIP\b/.test(l.trim()))
       if (hit.length && !skips.length) skips.push(`napló ${n}: ${hit.length} SKIP sor, a strukturált eredményből hiányzik`)
     }
   } catch { /* nincs naplókönyvtár: csak a strukturált adat számít */ }
   if (miss.length) return { status: 'BLOCKED', detail: `hiányos strukturált bizonyíték: ${miss.join('; ')}${skips.length ? ` · SKIP: ${skips.join('; ')}` : ''}` }
   if (skips.length) return { status: 'BLOCKED', detail: `belső SKIP: ${skips.join('; ')}` }
-  return { status: 'PASS', detail: 'desktop, mobile, discovery: 0 SKIP (strukturált results.json + napló)' }
+  return { status: 'PASS', detail: `${groups.join(', ')}: 0 SKIP (futás ${ev.runId.slice(0, 8)}, strukturált results.json + napló)` }
+}
+
+/** A referencia-E2E eredménye csak ugyanarra a csomagfájlra érvényes, amely most a referenciamappában van (SHA256). */
+export function referencePackageMatch(cov, { resultsDir = 'e2e-results', refDir = process.env.VK_REFERENCE_DIR ?? '.vk-test-env/reference' } = {}) {
+  if (cov.status !== 'PASS') return cov
+  let j; try { j = JSON.parse(readFileSync(`${resultsDir}/reference/results.json`, 'utf8').replace(/^\uFEFF/, '')) } catch { return { status: 'BLOCKED', detail: 'olvashatatlan reference results.json' } }
+  const f = join(refDir, 'vk-reference-data-v1.json')
+  if (!existsSync(f)) return { status: 'BLOCKED', detail: 'a referenciacsomag már nincs a mappában' }
+  const h = createHash('sha256').update(readFileSync(f)).digest('hex')
+  if (j.package?.sha256?.data !== h) return { status: 'BLOCKED', detail: 'a referencia-E2E más csomagfájlra készült (SHA256 eltér) – futtasd újra' }
+  return { ...cov, detail: `${cov.detail} · csomag: ${j.package.id} ${j.package.version} (${h.slice(0, 12)})` }
 }
 
 /** Böngészős E2E bizonyíték (run-e2e-windows.ps1 jelentése): azonos commit, 72 órán belül, minden lépés PASS. */
@@ -197,7 +216,9 @@ export function e2eEvidence(path, head, now = Date.now(), scope = null) {
   if (!rows.length || bad.length || !/^Összesítés: PASS$/m.test(t)) return { status: 'FAIL', detail: `${rows.length} lépés, nem PASS: ${bad.map(r => r[0]).join('; ') || 'összesítés'}` }
   // belső SKIP: a futtatói lépés PASS, de egyes funkciók (pl. referenciaadat hiányában) nem lettek ellenőrizve
   const sk = (t.match(/^Belső SKIP: (.+)$/m) ?? [])[1] ?? null
-  return { status: 'PASS', skips: sk, at, detail: `${rows.length}/${rows.length} futtatói lépés PASS (LOCAL-DOCKER-E2E, nem hosztolt)${commit !== head ? ` · ${String(commit).slice(0, 7)}-n készült, azonos hatókör` : ''} · belső SKIP: ${sk ?? 'ismeretlen (régi jelentés)'}` }
+  const runId = (t.match(/^Futásazonosító: ([0-9a-f]{32})\b/m) ?? [])[1] ?? null
+  const startAt = Date.parse((t.match(/kezdés: (\S+?Z)/) ?? [])[1] ?? '')
+  return { status: 'PASS', skips: sk, at, runId, startAt, commit, scope: rs ?? null, detail: `${rows.length}/${rows.length} futtatói lépés PASS (LOCAL-DOCKER-E2E, nem hosztolt)${commit !== head ? ` · ${String(commit).slice(0, 7)}-n készült, azonos hatókör` : ''} · belső SKIP: ${sk ?? 'ismeretlen (régi jelentés)'}` }
 }
 
 export function decide(checks) {
@@ -256,10 +277,14 @@ async function main() {
   add('tests.browser_e2e', e2e.status, 'run-e2e-windows.ps1 (helyi Docker, asztali + mobil)', 'azonos commit vagy azonos E2E-hatókör, 72 óra', ['A', 'B', 'C'],
     'futtasd: powershell -File scripts\\vk-release\\readiness.ps1 -E2E (vagy scripts\\vk-test-env\\run-e2e-windows.ps1)', e2e.detail)
   // funkcionális lefedettség: belső SKIP (pl. referenciaadat nélkül) esetén nem teljes körű → a pilotot és a nyilvános indulást blokkolja
-  const cov = e2e.status === 'PASS' ? e2eCoverage(e2e.at) : { status: 'NOT_RUN', detail: 'nincs érvényes E2E-futás' }
+  const cov = e2e.status === 'PASS' ? e2eCoverage(e2e) : { status: 'NOT_RUN', detail: 'nincs érvényes E2E-futás' }
   add('tests.e2e_functional_coverage', cov.status,
     'E2E belső SKIP-ek (strukturált e2e-results/*/results.json + futásnaplók)', 'mint tests.browser_e2e', ['B', 'C'],
     'importáld a v0.5 referenciacsomagot (import-reference-zip.ps1), majd futtasd újra az E2E-t', cov.detail)
+  // a TÉNYLEGES referenciacsomag funkcionális E2E-je (adatlapok, Karrieriránytű-magyarázatok, leírások, CSP) – ugyanabból a futásból
+  const refCov = referencePackageMatch(e2e.status === 'PASS' ? e2eCoverage(e2e, { groups: ['reference'] }) : { status: 'NOT_RUN', detail: 'nincs érvényes E2E-futás' })
+  add('reference.functional_e2e', refCov.status, 'tényleges referenciacsomag E2E (e2e-results/reference/results.json)', 'mint tests.browser_e2e', ['B', 'C'],
+    'a csomag a .vk-test-env\\reference mappában legyen, majd futtasd az E2E-t (readiness.ps1 -E2E); szakmai validációt nem helyettesít', refCov.detail)
   if (!flag('build')) add('build.production', 'NOT_RUN', 'tsc --noEmit + next build', 'HEAD', ['A', 'B', 'C'], 'futtasd: readiness.mjs --build (vagy a PowerShell belépési pont)')
   else {
     const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', UPSTASH_REDIS_REST_URL: 'https://build-check.invalid', UPSTASH_REDIS_REST_TOKEN: 'build-check-dummy',

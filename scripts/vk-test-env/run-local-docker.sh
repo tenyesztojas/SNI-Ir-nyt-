@@ -19,7 +19,7 @@ KEEP=0; FRESH=0; PARITY=0
 PARITY_PG=17.6.1.127   # a production Postgres image-verziója (read-only preflight, 2026-12-16)
 for a in "$@"; do case $a in --keep) KEEP=1;; --fresh) FRESH=1;; --parity) PARITY=1;; esac; done
 mkdir -p "$STACK" "$LOGS"; rm -f "$LOGS"/*.log
-SB="npx --yes supabase@3"; SQLC=vk-sql-tests-pg
+SB="npx --yes supabase@${VK_SUPABASE_CLI:-3}"; SQLC=vk-sql-tests-pg
 declare -a NAMES=() STATUS=() SECS=()
 FAILED=0
 step() {  # step <név> <parancs...>  – a kimenet a naplóba, a konzolra csak az eredmény
@@ -162,6 +162,12 @@ step "E2E asztali" e2e desktop
 step "E2E mobil" e2e mobile
 step "F2 régi URL-ek (HTTP)" node scripts/vk-test-env/legacy-sunset-http-test.mjs
 step "Karrieriránytű E2E (asztali+mobil)" env E2E_BASE_URL=http://localhost:3000 node scripts/e2e/vedett-karrier-discovery-e2e.mjs
+# a tényleges referenciacsomag funkcionális E2E-je (a szintetikus Karrieriránytű-E2E után visszaállítja a valódi adatot)
+if [ -f "${VK_REFERENCE_DIR:-.vk-test-env/reference}/vk-reference-data-v1.json" ]; then
+  step "Referenciaadat E2E (tényleges csomag)" env E2E_BASE_URL=http://localhost:3000 node scripts/e2e/vedett-karrier-reference-e2e.mjs
+else
+  NAMES+=("Referenciaadat E2E (tényleges csomag)"); STATUS+=("SKIP (nincs csomag a VK_REFERENCE_DIR-ben)"); SECS+=(0); echo "Referenciaadat E2E: SKIP"
+fi
 
 report
 exit $FAILED

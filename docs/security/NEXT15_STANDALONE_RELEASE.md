@@ -47,6 +47,11 @@ Helyi kapcsolók (csak a tesztfolyamatban): `RATE_LIMIT_ENV=development`, `VEDET
 A helyi platform-smoke 6 BLOCKED tétele a LOCAL kategóriában **BLOCKED marad** (nem minősül utólag PASS-nak); a fenti
 production- és tulajdonosi bizonyíték külön kategória. Megfigyelési ablak: a promote után 30 perc runtime-hiba-ellenőrzés.
 
+**30 perces runtime-megfigyelés – végleges eredmény (2026-12-21 08:01–08:32 UTC, Vercel `get_runtime_errors`):** egyetlen
+hibacsoport, a régi `route_service` 404 (9 esemény 08:07–08:08 között, a tulajdonosi térképteszt idején; első előfordulás
+2026-09-21, a korábbi deploymenten is). Új hibacsoport, 5xx vagy kritikus hiba: **nincs** → rollback-feltétel nem teljesült.
+**Végleges státusz: a security release (1f7170c) LEZÁRVA, PASS.** A 404-es hiba ebben a munkacsomagban nem módosul.
+
 ## Esemény: 985429a élesítés és rollback (2026-12-22)
 
 - 985429a → `main` (fast-forward), Vercel production `dpl_2zspSWp78LJVVfVCA2YGDU8a9w1v` READY, commit egyezett.

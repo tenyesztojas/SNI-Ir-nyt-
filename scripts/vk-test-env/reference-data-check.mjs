@@ -47,7 +47,8 @@ await main(async () => {
     const v = (await db.query(`select validation_status, count(*)::int n from job_family_skills where dataset_id=$1 group by 1`, [ds[0]])).rows
     ok(!v.some(x => ['internally_reviewed', 'expert_validated'].includes(x.validation_status)) || data.job_family_skills.some(s => s.provenance.validation_status !== 'unvalidated'),
       `validációs státuszok az állomány szerint: ${JSON.stringify(v)}`)
-    const approved = (await db.query(`select count(*)::int n from job_family_skills where validation_status in ('internally_reviewed','expert_validated')`)).rows[0].n
+    // csak ennek az állománynak a sorai (a szintetikus importteszt saját, jóváhagyott sora ugyanebben a helyi DB-ben nem számít bele)
+    const approved = (await db.query(`select count(*)::int n from job_family_skills where dataset_id=$1 and validation_status in ('internally_reviewed','expert_validated')`, [ds[0]])).rows[0].n
     ok(approved === data.job_family_skills.filter(s => ['internally_reviewed', 'expert_validated'].includes(s.provenance.validation_status)).length,
       `jóváhagyott képességkapcsolat (Karrieriránytű forrás): ${approved} – nem validált nem lép a core_skills_json helyébe`)
     const prov = (await db.query(`select count(*)::int n from job_family_skills where dataset_id=$1 and (provenance->>'kind') is null`, [ds[0]])).rows[0].n
