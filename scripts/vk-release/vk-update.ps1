@@ -5,7 +5,7 @@
     powershell -NoProfile -ExecutionPolicy Bypass -File <repo>\scripts\vk-release\vk-update.ps1
   Paraméterek (mind opcionális):
     -Bundle <út>      alapból a Letöltések legújabb vedett-karrier-update-*.bundle fájlja
-    -Sha256 <hex>     alapból a bundle mellett lévő <bundle>.sha256 fájl első mezője (kötelező valamelyik)
+    -Sha256 <hex>     alapból a bundle mellett lévő <bundle>.sha256 (vagy .sha256.txt) fájl bundle-re vonatkozó sora (kötelező valamelyik)
     -RepoPath <út>    alapból: aktuális mappa → a szkript saját repója → Asztal\Projekt\* (pontosan egy találat)
     -NoReadiness      csak frissít, readiness nélkül
     -DevServer        E2E `next dev` módban (összehasonlító méréshez)
@@ -59,9 +59,23 @@ try {
   }
   if (-not (Test-Path $Bundle)) { throw "hiányzik: $Bundle" }
   if (-not $Sha256) {
-    $sf = "$Bundle.sha256"
-    if (-not (Test-Path $sf)) { throw "nincs SHA256: add meg -Sha256, vagy tedd mellé: $sf" }
-    $Sha256 = ((Get-Content $sf -TotalCount 1) -split '\s+')[0]
+    # elfogadott nevek (a böngésző .txt-t fűzhet a letöltéshez): <bundle>.sha256, <bundle>.sha256.txt, <bundle név .bundle nélkül>.sha256.txt
+    $bn = [IO.Path]::GetFileName($Bundle)
+    $cand = @("$Bundle.sha256", "$Bundle.sha256.txt", ($Bundle -replace '\.bundle$', '.sha256.txt')) | Where-Object { Test-Path $_ }
+    if (-not $cand) { throw "nincs SHA256: add meg -Sha256, vagy tedd mellé: $Bundle.sha256" }
+    $sf = @($cand)[0]
+    # a fájlban a bundle saját sora számít (több fájl hash-e is lehet benne); egyetlen mező esetén az első sor
+    $lines = @(Get-Content $sf -Encoding UTF8 | ForEach-Object { $_.Trim().TrimStart([char]0xFEFF) } | Where-Object { $_ })
+    $Sha256 = $null
+    foreach ($l in $lines) {   # „<hash>  <fájlnév>” sor (sha256sum-formátum)
+      $f = $l -split '\s+', 2
+      if ($f.Count -eq 2 -and ($f[1].TrimStart('*') -replace '^.*[\\/]', '') -eq $bn) { $Sha256 = $f[0]; break }
+    }
+    if (-not $Sha256) {
+      if ($lines.Count -eq 1 -and ($lines[0] -split '\s+').Count -eq 1) { $Sha256 = $lines[0] }
+      else { throw "a SHA256-fájlban ($([IO.Path]::GetFileName($sf))) nincs sor ehhez: $bn" }
+    }
+    if ($Sha256 -notmatch '^[0-9a-fA-F]{64}$') { throw "érvénytelen SHA256 a fájlban: $([IO.Path]::GetFileName($sf))" }
   }
   $h = (Get-FileHash $Bundle -Algorithm SHA256).Hash.ToLower()
   if ($h -ne $Sha256.Trim().ToLower()) { throw "SHA256 ELTÉR ($([IO.Path]::GetFileName($Bundle))): $h" }

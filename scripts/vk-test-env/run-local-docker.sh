@@ -162,6 +162,7 @@ step "E2E asztali" e2e desktop
 step "E2E mobil" e2e mobile
 step "F2 régi URL-ek (HTTP)" node scripts/vk-test-env/legacy-sunset-http-test.mjs
 step "Karrieriránytű E2E (asztali+mobil)" env E2E_BASE_URL=http://localhost:3000 node scripts/e2e/vedett-karrier-discovery-e2e.mjs
+step "preferencia-fixture (valódi trigger)" node scripts/vk-test-env/preference-fixture-db-test.mjs
 # a tényleges referenciacsomag funkcionális E2E-je (a szintetikus Karrieriránytű-E2E után visszaállítja a valódi adatot)
 if [ -f "${VK_REFERENCE_DIR:-.vk-test-env/reference}/vk-reference-data-v1.json" ]; then
   step "Referenciaadat E2E (tényleges csomag)" env E2E_BASE_URL=http://localhost:3000 node scripts/e2e/vedett-karrier-reference-e2e.mjs

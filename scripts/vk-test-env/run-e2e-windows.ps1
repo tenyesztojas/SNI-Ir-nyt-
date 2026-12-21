@@ -267,6 +267,8 @@ try {
   Step 'F2 regi VedettMunka URL-ek (HTTP)' -Independent { Run-Step 'F2 regi VedettMunka URL-ek (HTTP)' 'node scripts/vk-test-env/legacy-sunset-http-test.mjs' }
   Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Root 'e2e-results\discovery\results.json')   # elavult eredmény ne számítson
   Step 'E2E Karrieriranytu (asztali + mobil)' -Independent { Run-Step 'E2E Karrieriranytu (asztali + mobil)' 'node scripts/e2e/vedett-karrier-discovery-e2e.mjs' 1200 }
+  # tesztfixture-preferenciák a valódi triggerrel (mind az 51 aldimenzió, 5 összehasonlítási típus; tranzakció, ROLLBACK)
+  Step 'preferencia-fixture (valodi trigger, ROLLBACK)' -Independent { Run-Step 'preferencia-fixture (valodi trigger, ROLLBACK)' 'node scripts/vk-test-env/preference-fixture-db-test.mjs' 300 }
   # a tényleges referenciacsomag funkcionális E2E-je (a szintetikus Karrieriránytű-E2E után visszaállítja a valódi adatot)
   Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Root 'e2e-results\reference\results.json')   # elavult eredmény ne számítson
   if (Test-Path (Join-Path $Base 'reference\vk-reference-data-v1.json')) {

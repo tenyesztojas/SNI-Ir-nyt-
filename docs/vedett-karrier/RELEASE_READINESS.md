@@ -5,6 +5,21 @@ Géppel olvasható, mindig friss állapot: `scripts/vk-release/readiness.mjs` (W
 
 Release candidate: ág `release/karrier-rc-next15` (a `995ad22`-ből; legutóbbi: lásd 0. pont). Production: `65ab770` (hotfix, PASS). Hosztolt kapu: **NOT_SATISFIED**.
 
+## 000000. Referencia-E2E javítása (acf415d Windows-futás után, 2026-12-22)
+
+Windows acf415d: minden PASS, kivéve a tényleges referencia-E2E-t: `P0001 – career_profile_dimensions: RP esetén mind a 4
+ordinal mező szükséges (sub_dim: autonomy_decision)`. **Gyökérok (tesztfixture-hiba):** a referencia-E2E a szintetikus
+tesztfelhasználó preferenciáit az értéktípus (`value_type`) szerint töltötte; a `validate_career_profile_dimension_type()`
+trigger az összehasonlítási típus szerint validál. Az `autonomy_decision` ordinális, de `RANGE_PREFERENCE` → mind a 4
+min/max mező kötelező; a fixture csak a 2 max mezőt adta. Az alkalmazás és a referenciaadat helyes; a trigger helyesen
+utasított el. A szintetikus futtatótesztcsomagban nem volt RANGE_PREFERENCE-aldimenzió értékkel, ezért ott nem jött elő.
+**Javítás:** `scripts/e2e/_vkmm-preference-fixture.mjs` – a tényleges definícióból (comparison_type, tartomány, kategóriák,
+gyakorisági opciók). Trigger, validáció, referenciaadat változatlan. **Regresszió:** egységteszt mind az 51 aldimenzióra és
+mind az 5 típusra + a gyökérok reprodukálása; DB-teszt a valódi triggerrel (tranzakció, ROLLBACK) negatív kontrollal (P0001);
+a futtatókban a referencia-E2E előtt. Frissítő: a SHA256 `<bundle>.sha256`, `.sha256.txt` néven is, soronként a bundle nevére.
+Linux: unit 580/580, tsc, lint; DB-teszt PASS; referencia-E2E (mind az 5 típust lefedő szintetikus futtatótesztcsomaggal) 18/18,
+Karrieriránytű 28/28, ismételt futás PASS. A valódi v0.5 csomag referencia-E2E-je: **NOT_RUN** (Windows-futtatás szükséges).
+
 ## 00000. Tényleges referenciaadat-integráció (2026-12-22, b1b1c3d után)
 
 Javítások:

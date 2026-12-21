@@ -21,6 +21,7 @@ import { loginVia } from './_login.mjs'
 import { assertKarrierTestTarget, need } from '../vk-test-env/_guard.mjs'
 import { watchCsp } from './_csp.mjs'
 import { evidence } from './_evidence.mjs'
+import { preferenceColumns } from './_vkmm-preference-fixture.mjs'
 import { runImport } from '../vk-test-env/import-reference-data.mjs'
 
 const env = process.env
@@ -83,11 +84,7 @@ try {
   cp ??= (await db.query(`insert into career_profiles (user_id, is_active) values ($1, true) returning id`, [uid])).rows[0]
   await db.query(`delete from career_profile_dimensions where career_profile_id=$1`, [cp.id])
   for (const code of valueCodes) {
-    const s = SUB.get(code)
-    const cols = s.value_type === 'ordinal' ? { preferred_max_value: 2, acceptable_max_value: 3 }
-      : s.value_type === 'categorical' ? (k => ({ preferred_categories_json: JSON.stringify([k]), acceptable_categories_json: JSON.stringify([k]) }))(Object.keys(s.categorical_labels ?? {})[0])
-      : s.value_type === 'boolean' ? { preferred_boolean: false, acceptable_boolean_json: JSON.stringify([false]) }
-      : { preferred_min_frequency: 'none', preferred_max_frequency: 'rare', acceptable_min_frequency: 'none', acceptable_max_frequency: 'rare' }
+    const cols = preferenceColumns(SUB.get(code))   // a tényleges definícióból (comparison_type), a trigger szabályai szerint
     const keys = Object.keys(cols)
     await db.query(`insert into career_profile_dimensions (career_profile_id, sub_dimension_code, ${keys.join(',')}) values ($1,$2,${keys.map((_, i) => `$${i + 3}`).join(',')})`, [cp.id, code, ...Object.values(cols)])
   }
