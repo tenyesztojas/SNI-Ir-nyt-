@@ -26,13 +26,21 @@ const browser = await chromium.launch(env.PT_BROWSER_CHANNEL ? { channel: env.PT
 for (const vp of ['desktop', 'mobile']) {
   const opts = vp === 'mobile' ? { ...devices['Pixel 7'], locale: 'hu-HU' } : { viewport: { width: 1366, height: 900 }, locale: 'hu-HU' }
   const ctx = await browser.newContext(opts); const page = await ctx.newPage()
-  const pageErrors = [], serverErrors = []
+  const pageErrors = [], serverErrors = [], cspViolations = []
+  // CSP-sértések gyűjtése a teljes bejárás alatt (a 985429a-s production-hiba – Zod 4 eval-próba – regressziós védelme)
+  await ctx.exposeBinding('__cspv', (_src, v) => { cspViolations.push(v) })
+  await ctx.addInitScript(() => document.addEventListener('securitypolicyviolation', e => (window).__cspv(`${location.pathname}: ${e.violatedDirective} ${e.blockedURI} @ ${e.sourceFile}:${e.lineNumber}`)))
   page.on('pageerror', e => pageErrors.push(String(e?.message ?? e).slice(0, 200)))
   page.on('response', r => { if (r.status() >= 500 && r.url().startsWith(BASE)) serverErrors.push(`${r.status()} ${new URL(r.url()).pathname}`) })
 
   await check(vp, 'publikus főoldal HTTP 200, 5xx és böngészőhiba nélkül', async () => {
     const r = await page.goto(`${BASE}/`); await page.waitForLoadState('networkidle').catch(() => {})
     return r.status() === 200 && !serverErrors.length && !pageErrors.length || `HTTP ${r.status()} · 5xx: ${serverErrors.join(', ')} · hibák: ${pageErrors.join(' | ')}`
+  })
+  await check(vp, 'anonim oldalak CSP-sértés nélkül (Útvonal, Család, Közösség, Akadémia, Helyek, Belépés)', async () => {
+    const before = cspViolations.length
+    for (const path of ['/vedett-utvonal', '/csalad', '/kozosseg', '/akademia', '/helyek', '/belepes']) { await page.goto(`${BASE}${path}`); await page.waitForLoadState('networkidle').catch(() => {}) }
+    const v = cspViolations.slice(before); return v.length === 0 || v.slice(0, 3).join(' ¦ ')
   })
   if (vp === 'desktop') await check(vp, 'biztonsági fejlécek (CSP, X-Frame-Options, nosniff)', async () => {
     const h = (await page.request.get(`${BASE}/`)).headers()
@@ -118,6 +126,7 @@ for (const vp of ['desktop', 'mobile']) {
     await actx.close()
   }
   rec(vp, 'térképcsempék / útvonaltervező külső szolgáltató', 'BLOCKED', 'külső szolgáltató; csak a kliensoldali inicializálás ellenőrzött')
+  await check(vp, 'teljes bejárás alatt nincs CSP-sértés (bejelentkezett oldalakkal együtt)', async () => cspViolations.length === 0 || cspViolations.slice(0, 3).join(' ¦ '))
   await ctx.close()
 }
 await browser.close()
