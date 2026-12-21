@@ -259,6 +259,7 @@ try {
     }
   }
   Step 'F2 regi VedettMunka URL-ek (HTTP)' -Independent { Run-Step 'F2 regi VedettMunka URL-ek (HTTP)' 'node scripts/vk-test-env/legacy-sunset-http-test.mjs' }
+  Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Root 'e2e-results\discovery\results.json')   # elavult eredmény ne számítson
   Step 'E2E Karrieriranytu (asztali + mobil)' -Independent { Run-Step 'E2E Karrieriranytu (asztali + mobil)' 'node scripts/e2e/vedett-karrier-discovery-e2e.mjs' 1200 }
 } catch {
   $Failed = $true; Write-Host "MEGSZAKÍTVA: $($_.Exception.Message)" -ForegroundColor Red
@@ -296,7 +297,7 @@ try {
     $rj = Join-Path $Root "e2e-results\$g\results.json"
     if ((Test-Path $rj) -and (Get-Item $rj).LastWriteTime -ge $RunStart) { try { $j = Get-Content $rj -Raw -Encoding UTF8 | ConvertFrom-Json
       if ($j.skip -gt 0) { [void]$sk.Add("- [$g] $($j.skip) SKIP: $((@($j.skips) + @(@($j.results) | Where-Object { $_.status -eq 'SKIP' } | ForEach-Object { $_.name })) -join ' ¦ ')") }
-    } catch {} }
+    } catch { [void]$sk.Add("- [$g] ismeretlen: olvashatatlan results.json") } } else { [void]$sk.Add("- [$g] ismeretlen: nincs friss results.json") }
   }
   $lines += @('', "Belső SKIP: $(if ($sk.Count) { ($sk | ForEach-Object { ($_ -split ' SKIP')[0] -replace '^- ', '' }) -join ', ' } else { 'nincs' })") + $sk
   if ($Failed) {

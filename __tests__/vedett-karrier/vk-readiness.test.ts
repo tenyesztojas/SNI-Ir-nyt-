@@ -1,14 +1,14 @@
 // Readiness-jelentés és A-technical kapu – pozitív és negatív esetek (szintetikus bemenetek, élesbe nem ír).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { decide, backupEvidence, preflightEvidence, evidenceValidity, secretScan } from '../../scripts/vk-release/readiness.mjs'
 import { checkAltEvidence } from '../../scripts/vk-release/alt-evidence.mjs'
 import { evaluateDeps } from '../../scripts/vk-release/dep-gate.mjs'
-import { classifyTestRun, e2eEvidence } from '../../scripts/vk-release/readiness.mjs'
+import { classifyTestRun, e2eEvidence, e2eCoverage } from '../../scripts/vk-release/readiness.mjs'
 // Windows core.autocrlf: a forrásszöveg-ellenőrzések sorvégfüggetlenek (az elvárások változatlanok)
 const readText = (p: string) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n')
 
@@ -184,4 +184,38 @@ test('mentési önteszt hatóköre: a teljes lánc + .gitattributes (Windows-sor
 test('E2E bizonyíték: az első adatsor is számít (fejléc-kihagyási hiba regressziója)', () => {
   const p = w('e2e-first.md', ['# E2E', '', `Futás: 2026-12-17T10:00:00Z  ·  commit: ${HEAD}`, '', '| Lépés | Eredmény |', '|---|---|', '| a | FAIL – x |', '| b | PASS |', '', 'Összesítés: PASS'].join('\n'))
   const r = e2eEvidence(p, HEAD, now); assert.equal(r.status, 'FAIL'); assert.match(r.detail, /^2 lépés/)
+})
+// E2E funkcionális lefedettség: a strukturált results.json az elsődleges bizonyíték (a43c68a/0e9aa08 Windows regresszió:
+// a napló „SKIP: desktop: nincs importált képességleírás” sort írt, a jelentés mégis „Belső SKIP: nincs” → hamis PASS)
+test('E2E lefedettség: strukturált eredmény és napló alapján', () => {
+  const mk = (files: Record<string, unknown>, log = '') => {
+    const d = mkdtempSync(join(tmpdir(), 'vkcov-')), rd = join(d, 'r'), ld = join(d, 'l')
+    for (const [g, j] of Object.entries(files)) { const gd = join(rd, g); mkdirSync(gd, { recursive: true }); writeFileSync(join(gd, 'results.json'), typeof j === 'string' ? j : JSON.stringify(j)) }
+    mkdirSync(ld, { recursive: true }); if (log) writeFileSync(join(ld, 'e2e-E2E_Karrieriranytu_asztali_mobil_.log'), log)
+    return { resultsDir: rd, logsDir: ld }
+  }
+  const at = Date.now() - 1000, ok = { pass: 5, fail: 0, skip: 0, skips: [] }
+  const full = { desktop: { ...ok, results: [{ status: 'PASS', name: 'a' }] }, mobile: ok, discovery: ok }
+  assert.equal(e2eCoverage(at, mk(full)).status, 'PASS')
+  // a jelentett hiba: a discovery SKIP-et írt → nem lehet PASS
+  const r = e2eCoverage(at, mk({ ...full, discovery: { pass: 20, fail: 0, skip: 1, skips: ['desktop: magyar képességleírások – nincs importált v0.5 képességleírás'] } }))
+  assert.equal(r.status, 'BLOCKED'); assert.match(r.detail, /discovery: 1 SKIP/)
+  // lépés-szintű SKIP a munkáltatói eredményben
+  assert.equal(e2eCoverage(at, mk({ ...full, desktop: { pass: 1, fail: 0, skip: 1, results: [{ status: 'SKIP', name: 'x' }] } })).status, 'BLOCKED')
+  // hiányzó vagy olvashatatlan strukturált eredmény → nem PASS
+  assert.equal(e2eCoverage(at, mk({ desktop: ok, mobile: ok })).status, 'BLOCKED')
+  assert.equal(e2eCoverage(at, mk({ ...full, discovery: '{nem json' })).status, 'BLOCKED')
+  assert.equal(e2eCoverage(at, mk({ ...full, discovery: { pass: 1 } })).status, 'BLOCKED')
+  // a naplóban SKIP, a strukturált adatban nem → a napló felülírja (BLOCKED)
+  const n = e2eCoverage(at, mk(full, 'PASS: x\r\nSKIP: desktop: nincs importált képességleírás (nem jelölt sikeresnek)\r\n'))
+  assert.equal(n.status, 'BLOCKED'); assert.match(n.detail, /napló/)
+  // elavult (a futás előtti) eredmény nem számít
+  assert.equal(e2eCoverage(Date.now() + 3600e3, mk(full)).status, 'BLOCKED')
+  assert.equal(e2eCoverage(NaN, mk(full)).status, 'BLOCKED')
+})
+test('E2E lefedettség: a readiness nem a jelentés „Belső SKIP” szövegére épít', () => {
+  const src = readText('scripts/vk-release/readiness.mjs')
+  assert.match(src, /e2eCoverage\(e2e\.at\)/)
+  assert.doesNotMatch(src, /e2e\.skips === 'nincs'/)
+  assert.match(readText('scripts/e2e/vedett-karrier-discovery-e2e.mjs'), /generated_at/)
 })
