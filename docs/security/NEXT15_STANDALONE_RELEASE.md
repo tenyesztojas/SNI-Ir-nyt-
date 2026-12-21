@@ -44,6 +44,8 @@ Production most: GitHub `main` = Vercel production = `65ab770` (`dpl_2oArkCQvhz9
    a Preview környezet a Védett Család hosztolt tesztprojektjére mutat, amelyet ez a release nem használhat.
 3. Vercel: production deployment READY és `githubCommitSha` = `<sha>`; redundáns kézi deploy nem indul.
 4. `node scripts/platform-test/postflight-security.mjs --base https://vedettsarok.hu` (csak olvas; kilépési kód 1 = rollback-feltétel).
+   **Alapvonal a jelenlegi productionön (65ab770), 2026-12-22: 20/20 PASS, kritikus FAIL 0** – a szkript validált; a release
+   utáni futásnak ugyanezt kell adnia (a kanonikus `www.` hosztot magától követi).
 5. Vercel `get_runtime_errors` 30 percig; tulajdonosi kézi próba: Google-belépés valódi fiókkal, adminként egy útvonal-keresés térképpel.
 6. Adatbázis-változás **nincs**.
 

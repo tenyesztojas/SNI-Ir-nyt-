@@ -3,6 +3,7 @@
  * Önálló platformbiztonsági release – production POSTFLIGHT (csak olvas, 0 Ft).
  *   node scripts/platform-test/postflight-security.mjs --base https://vedettsarok.hu [--no-browser]
  * Nem jelentkezik be, nem ír adatot, nem kér jelszót/kulcsot. Kimenet: platform-results/postflight-<időbélyeg>.json
+ * Proxy mögött (pl. vállalati hálózat): NODE_USE_ENV_PROXY=1 (Node 22.21+/24) a Node-oldali lekérésekhez.
  * Kilépési kód: 0 = minden PASS · 1 = ROLLBACK-FELTÉTEL (kritikus FAIL) · 3 = csak nem kritikus FAIL vagy NOT_RUN.
  * Fedi a helyben BLOCKED tételeket: térképstílus/csempe a CSP alatt, OAuth-indítás a valódi Google felé (a Google
  * bejelentkező oldalig, fiók nélkül), valamint a fő útvonalak, biztonsági fejlécek és a kliensoldali hibák.
@@ -10,8 +11,14 @@
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 const arg = n => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined }
-const BASE = (arg('base') ?? process.env.POSTFLIGHT_BASE_URL ?? '').replace(/\/$/, '')
+let BASE = (arg('base') ?? process.env.POSTFLIGHT_BASE_URL ?? '').replace(/\/$/, '')
 if (!/^https:\/\/[a-z0-9.-]+$/i.test(BASE)) { console.error('STOP: adj meg --base https://<production-domain> értéket'); process.exit(2) }
+// kanonikus hoszt (pl. vedettsarok.hu → 308 → www.vedettsarok.hu): csak azonos regisztrált domainen belüli átirányítást követünk
+try {
+  const r0 = await fetch(`${BASE}/`, { redirect: 'manual', signal: AbortSignal.timeout(20000) }), loc = r0.headers.get('location')
+  if (r0.status >= 300 && r0.status < 400 && loc) { const u = new URL(loc, BASE); const root = h => h.split('.').slice(-2).join('.')
+    if (u.protocol === 'https:' && root(u.hostname) === root(new URL(BASE).hostname)) { console.log(`kanonikus hoszt: ${u.origin} (${r0.status})`); BASE = u.origin } }
+} catch { /* a lenti ellenőrzések jelzik */ }
 const results = []
 const rec = (name, status, critical, detail = '') => { results.push({ name, status, critical, detail }); console.log(`${status.padEnd(7)} ${critical ? '[kritikus] ' : ''}${name}${detail ? ' – ' + detail : ''}`) }
 const get = (u, o = {}) => fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'vk-postflight/1 (read-only)' }, ...o })
@@ -60,7 +67,8 @@ if (!process.argv.includes('--no-browser')) {
       p.on('pageerror', e => errs.push(e.message))
       await p.addInitScript(() => document.addEventListener('securitypolicyviolation', e => (window.__v = window.__v || []).push(`${e.violatedDirective} ${e.blockedURI}`)))
       await check(`[${vp}] /vedett-utvonal: nincs CSP-sértés és kliensoldali hiba`, true, async () => {
-        await p.goto(`${BASE}/vedett-utvonal`, { waitUntil: 'networkidle', timeout: 45000 })
+        const resp = await p.goto(`${BASE}/vedett-utvonal`, { waitUntil: 'networkidle', timeout: 45000 })
+        if (!mapHost) mapHost = ((resp?.headers()['content-security-policy'] ?? '').match(/https:\/\/(tiles\.[a-z0-9.-]+)/) ?? [])[1] ?? null
         viol.push(...(await p.evaluate(() => window.__v || []))); return (viol.length + errs.length === 0) || [...viol, ...errs].slice(0, 3).join(' ¦ ')
       })
       await check(`[${vp}] térképstílus letölthető az oldal CSP-je alatt`, true, async () => {
@@ -73,7 +81,9 @@ if (!process.argv.includes('--no-browser')) {
         await p.goto(`${BASE}/belepes`, { waitUntil: 'domcontentloaded' })
         await p.getByRole('button', { name: /google/i }).first().click()
         await p.waitForTimeout(6000)
-        return (!!google && /redirect_uri=/.test(google)) || `nem érte el a Google-t (${p.url().slice(0, 80)})`
+        // a Supabase 302-vel irányít át: az átirányított navigációt a route nem fogja el, ezért a végső URL is elfogadott
+        const final = p.url(), g = /^https:\/\/accounts\.google\.com\//.test(final) ? final : google
+        return (!!g && /redirect_uri|redirect_to/.test(decodeURIComponent(decodeURIComponent(g)))) || `nem érte el a Google-t (${final.slice(0, 80)})`
       })
       await ctx.close()
     }
