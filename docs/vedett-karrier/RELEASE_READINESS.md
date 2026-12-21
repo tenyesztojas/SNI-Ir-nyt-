@@ -5,6 +5,36 @@ Géppel olvasható, mindig friss állapot: `scripts/vk-release/readiness.mjs` (W
 
 Release candidate: ág `release/karrier-rc-next15` (a `995ad22`-ből; legutóbbi: lásd 0. pont). Production: `65ab770` (hotfix, PASS). Hosztolt kapu: **NOT_SATISFIED**.
 
+## 00. Windows-eredmény (a43c68a) és technikai lezárás (2026-12-21)
+
+**Felhasználó által igazolt Windows-futás (a43c68a, PS 5.1, Node 24.17.0):** paritás 10/10 és mentési önteszt 12/12 (érvényes
+bizonyíték, nem futott újra), E2E 13/13 futtatói lépés PASS (asztali 109 mp, mobil 68 mp, Karrieriránytű 43 mp – 2 belső SKIP:
+nincs importált v0.5 képességleírás), E2E-build 192 mp, tsc/lint/build PASS, audit 0/0 critical/high, unit 536 → 533 PASS, 3 FAIL;
+teljes idő 12 p 13 mp.
+
+**Kijavított hibák**
+1. `vk-env-note-privacy` (és a biztonsági másolata): Windowson a `join` `\`-t ad, így a definíciós fájl kizárása
+   (`endsWith('employer/data.ts')`) nem működött → a `data.ts` hamisan „felhasználónak” számított. Javítás: az útvonalak a forrásnál
+   `/`-re normalizálva; az elvárás változatlan. A teljes `employer_note`-lánc átnézve: egyetlen kódbeli olvasó a tulajdonosi
+   szerkesztőoldal → `getEnvValuesForOwner` → `vk_get_own_job_role_env_notes` (SECURITY DEFINER, `owner_user_id = auth.uid()`);
+   publikus lekérés `ENV_VALUE_PUBLIC_COLUMNS` (employer_note nélkül, `null`-ra állítva); kompatibilitás, publikus oldal, export,
+   preferencialap nem kéri. Új valódi API-tesztek: anon RPC, anon `select(*)` (tiltott), másik munkáltató és admin közvetlen
+   olvasása (tiltott), admin RPC (nincs megjegyzés), felfüggesztés után idegen/anon. Adatszivárgást nem találtunk.
+2. `backup-core.sh` CRLF Windowson: reprodukálva friss `core.autocrlf=true` checkouttal az `eol=lf` szabály előtti commitról, majd
+   fast-forwarddal (hash `7f16576d…`, `git status` tiszta – a Git a változatlan blobot nem írja át). A frissítő újrakivételi regexe
+   (`attr/\S*eol=lf`) nem illeszkedett a `attr/text eol=lf` alakra → javítva; a Windows-checkouton 22 ilyen fájl volt. A rögzített
+   hash és az ellenőrzés változatlan.
+3. `tsconfig.tsbuildinfo` követett generált fájl volt → kivéve a Git-ből, `*.tsbuildinfo` a `.gitignore`-ban; a frissítő az egyetlen
+   ilyen maradványt visszaállítja, minden más változásnál STOP.
+4. Frissítő: nincs kötelező helyi ágnév (main/master/production/security/* tiltott; repó-azonosság: a 65ab770 commit; HEAD a
+   bundle release-ágának őse); repó-felismerés két szint mélyen (`Projekt\0624\_karrier_parity_1216`); a diagnosztikai ZIP csak a
+   mostani futás fájljait tartalmazza.
+5. Readiness: a konzol a tényleges bizonyítékforrást írja ki (nem rögzített commitot); a unit-hatókör Linuxon és Windowson azonos
+   (Karrier 26 fájl/536 + biztonsági 3 fájl/18 = 29 fájl/554 – a korábbi eltérés oka: a Windows-readiness a `__tests__/security`
+   mappát nem futtatta); fájlonkénti/tesztesetenkénti manifest (`.vk-test-env/diag/unit-manifest*.json*`); E2E-bizonyíték azonos
+   hatókörnél újrahasznosul; a belső SKIP-ek külön jelennek meg, és új kapu (`tests.e2e_functional_coverage`) blokkolja a B/C-t,
+   amíg referenciaadat hiányában funkció nem lett ellenőrizve.
+
 ## 0. Next 15 kompatibilitási javítás és E2E-stabilizálás (2026-12-20, `61d878c` + `cf65f4c`)
 
 Bizonyítékkategória: **LOCAL-DOCKER** (Linux konténer, helyi Supabase PG 17.6.1.127) – nem hosztolt, nem production, nem Windows.

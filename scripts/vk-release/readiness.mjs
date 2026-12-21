@@ -117,13 +117,26 @@ export function tapFailures(stdout = '') {
 }
 
 function runKarrierTests() {
-  const dir = '__tests__/vedett-karrier'
-  let list = []; try { list = readdirSync(dir).filter(f => f.endsWith('.test.ts')).sort().map(f => join(dir, f)) } catch { /* nincs */ }
+  // Ugyanaz a hatókör, mint a Linux-láncban (run-local-docker.sh): Karrier + biztonsági tesztek. Explicit, rendezett lista
+  // (nem shell-glob) → platformfüggetlen; a fájllista és a tesztesetek manifestje a diagnosztikába kerül.
+  const list = []
+  for (const dir of ['__tests__/vedett-karrier', '__tests__/security']) {
+    try { list.push(...readdirSync(dir).filter(f => f.endsWith('.test.ts')).sort().map(f => `${dir}/${f}`)) } catch { /* nincs */ }
+  }
   if (!list.length) return classifyTestRun({ files: 0 })
   const nodeMajor = Number(process.versions.node.split('.')[0])
   const strip = nodeMajor >= 23 ? [] : ['--experimental-strip-types']
   // Explicit TAP: a Node 23+ alapértelmezett riportere nem-TTY kimeneten is 'spec' (ez okozta a Windows/Node 24 "pass ?" hibát).
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...strip, ...list], { encoding: 'utf8', timeout: 20 * 60e3, maxBuffer: 256 << 20, windowsHide: true })
+  mkdirSync('.vk-test-env/diag', { recursive: true })
+  const manifestPath = '.vk-test-env/diag/unit-manifest.jsonl'
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-reporter-destination=stdout',
+    '--test-reporter=./scripts/vk-release/test-manifest-reporter.mjs', `--test-reporter-destination=${manifestPath}`, ...strip, ...list],
+    { encoding: 'utf8', timeout: 20 * 60e3, maxBuffer: 256 << 20, windowsHide: true })
+  try {   // fájlonkénti összesítő a manifestből (Linux ↔ Windows összevetéshez)
+    const rows = readFileSync(manifestPath, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l))
+    const byFile = {}; for (const x of rows) { const k = x.file ?? '?'; byFile[k] ??= { pass: 0, fail: 0, skip: 0, todo: 0 }; byFile[k][x.status]++ }
+    writeFileSync('.vk-test-env/diag/unit-manifest-summary.json', JSON.stringify({ files: list, total: rows.length, by_file: byFile }, null, 2))
+  } catch { /* a manifest nem befolyásolja az eredményt */ }
   const c = classifyTestRun({ files: list.length, status: r.status, signal: r.signal, error: r.error, stdout: r.stdout ?? '', timedOut: r.error?.code === 'ETIMEDOUT' })
   // diagnosztika: csak a bukó tesztek (maszkolva) és a sorvég-/platformtények; újrafuttatás nélkül, a meglévő kimenetből
   try {
@@ -151,7 +164,9 @@ export function e2eEvidence(path, head, now = Date.now(), scope = null) {
   if (!(now - at < 72 * 3600e3)) return { status: 'NOT_RUN', detail: '72 óránál régebbi' }
   const bad = rows.filter(r => r[1] !== 'PASS')
   if (!rows.length || bad.length || !/^Összesítés: PASS$/m.test(t)) return { status: 'FAIL', detail: `${rows.length} lépés, nem PASS: ${bad.map(r => r[0]).join('; ') || 'összesítés'}` }
-  return { status: 'PASS', detail: `${rows.length}/${rows.length} lépés PASS (LOCAL-DOCKER-E2E, nem hosztolt)${commit !== head ? ` · ${String(commit).slice(0, 7)}-n készült, azonos hatókör` : ''}` }
+  // belső SKIP: a futtatói lépés PASS, de egyes funkciók (pl. referenciaadat hiányában) nem lettek ellenőrizve
+  const sk = (t.match(/^Belső SKIP: (.+)$/m) ?? [])[1] ?? null
+  return { status: 'PASS', skips: sk, detail: `${rows.length}/${rows.length} futtatói lépés PASS (LOCAL-DOCKER-E2E, nem hosztolt)${commit !== head ? ` · ${String(commit).slice(0, 7)}-n készült, azonos hatókör` : ''} · belső SKIP: ${sk ?? 'ismeretlen (régi jelentés)'}` }
 }
 
 export function decide(checks) {
@@ -209,6 +224,10 @@ async function main() {
   const e2e = e2eEvidence(arg('e2e-report') ?? '.vk-test-env/e2e-report.md', head, now.getTime(), e2eScope)
   add('tests.browser_e2e', e2e.status, 'run-e2e-windows.ps1 (helyi Docker, asztali + mobil)', 'azonos commit vagy azonos E2E-hatókör, 72 óra', ['A', 'B', 'C'],
     'futtasd: powershell -File scripts\\vk-release\\readiness.ps1 -E2E (vagy scripts\\vk-test-env\\run-e2e-windows.ps1)', e2e.detail)
+  // funkcionális lefedettség: belső SKIP (pl. referenciaadat nélkül) esetén nem teljes körű → a pilotot és a nyilvános indulást blokkolja
+  add('tests.e2e_functional_coverage', e2e.status !== 'PASS' ? 'NOT_RUN' : e2e.skips === 'nincs' ? 'PASS' : 'BLOCKED',
+    'E2E belső SKIP-ek (e2e-report.md „Belső SKIP”)', 'mint tests.browser_e2e', ['B', 'C'],
+    'importáld a v0.5 referenciacsomagot (import-reference-zip.ps1), majd futtasd újra az E2E-t', e2e.skips ?? 'nincs adat')
   if (!flag('build')) add('build.production', 'NOT_RUN', 'tsc --noEmit + next build', 'HEAD', ['A', 'B', 'C'], 'futtasd: readiness.mjs --build (vagy a PowerShell belépési pont)')
   else {
     const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', UPSTASH_REDIS_REST_URL: 'https://build-check.invalid', UPSTASH_REDIS_REST_TOKEN: 'build-check-dummy',
@@ -218,7 +237,7 @@ async function main() {
     // a három ellenőrzés egymástól független: egyik hibája sem hagyja ki a másikat (a teljes kép mindig elkészül)
     const l = spawnSync(npx, ['next', 'lint'], o)   // hiba = FAIL; más modulok meglévő figyelmeztetései nem blokkolnak
     const b = spawnSync(npx, ['next', 'build'], o)
-    try { execSync('git checkout -q -- tsconfig.tsbuildinfo next-env.d.ts', { stdio: 'ignore' }) } catch { /* nincs változás */ }
+    try { execSync('git checkout -q -- next-env.d.ts', { stdio: 'ignore' }) } catch { /* nincs változás */ }
     const ok = r => r.status === 0 ? 'OK' : 'HIBA'
     add('build.production', t.status === 0 && l.status === 0 && b.status === 0 ? 'PASS' : 'FAIL', 'tsc --noEmit + next lint + next build (nem titkos .invalid build-változók)', 'HEAD', ['A', 'B', 'C'],
       'javítsd a fordítási/lint hibát', `tsc ${ok(t)} · lint ${ok(l)} · build ${ok(b)}`)

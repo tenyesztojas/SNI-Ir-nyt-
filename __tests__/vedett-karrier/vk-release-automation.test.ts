@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { execSync } from 'node:child_process'
 import { evaluate, releaseState, KARRIER_VERSIONS, HOTFIX_VERSIONS, PROD_REF, FACTS_SQL, LOG_SQL } from '../../scripts/vk-release/preflight-lib.mjs'
 import { resolveTarget } from '../../scripts/vk-release/preflight-readonly.mjs'
 import { build, unwrap, plainBody } from '../../scripts/vk-release/build-karrier-single-tx.mjs'
@@ -153,4 +154,20 @@ test('állandó frissítő: csak fast-forward, piszkos fán STOP, nincs force/re
   assert.doesNotMatch(s, /--force|reset --hard|clean -[a-z]*f|Stop-Process|taskkill/i)
   assert.doesNotMatch(s, /C:\\\\Users\\\\/i)
   assert.match(s, /Get-FileHash \$Bundle -Algorithm SHA256/)
+})
+
+test('frissítő: az eol=lf-re rögzített, de CRLF munkapéldányú fájlokat felismeri (a git ls-files --eol attr mezője szóközt tartalmaz)', () => {
+  const s = readFileSync('scripts/vk-release/vk-update.ps1', 'utf8')
+  const m = s.match(/\$_ -match '(\^i\/lf[^']+)'/)
+  assert.ok(m, 'hiányzik az eol-felismerő minta')
+  const re = new RegExp(m![1].replace(/\\t/g, '\t'))
+  assert.match('i/lf    w/crlf  attr/text eol=lf      \tscripts/vk-backup/backup-core.sh', re)
+  assert.doesNotMatch('i/lf    w/lf    attr/text eol=lf      \tscripts/vk-backup/backup-core.sh', re)
+  assert.doesNotMatch('i/lf    w/crlf  attr/text=auto        \tREADME.md', re)
+  assert.doesNotMatch(s, /function Git \{/, 'a Git nevű függvény elfedné a git parancsot')
+})
+
+test('generált TypeScript-gyorsítótár nem követett és ignorált', () => {
+  assert.match(readFileSync('.gitignore', 'utf8'), /^\*\.tsbuildinfo$/m)
+  assert.equal(execSync('git ls-files -- "*.tsbuildinfo"', { encoding: 'utf8' }).trim(), '')
 })

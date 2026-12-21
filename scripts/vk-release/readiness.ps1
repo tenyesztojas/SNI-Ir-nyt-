@@ -33,6 +33,10 @@ function Run-NativeCapture([string]$exe, [string[]]$argv) {
   $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
   try { $o = @(& $exe @argv 2>&1 | ForEach-Object { "$_" }); $o | Out-Host; return ,($o + [int]$LASTEXITCODE) } finally { $ErrorActionPreference = $prev }
 }
+function Check-Field([string]$file, [string]$id, [string]$field) {
+  $r = Get-Content $file -Raw -Encoding UTF8 | ConvertFrom-Json
+  ($r.checks | Where-Object { $_.id -eq $id } | Select-Object -First 1).$field
+}
 function Check-Status([string]$file, [string]$id) {
   $r = Get-Content $file -Raw -Encoding UTF8 | ConvertFrom-Json
   ($r.checks | Where-Object { $_.id -eq $id } | Select-Object -First 1).status
@@ -45,13 +49,16 @@ try {
   if ((Check-Status $pre 'evidence.win-parity') -ne 'PASS') {
     Write-Host '== paritásos teszt (a bizonyíték elavult)' -ForegroundColor Cyan
     if ((Run-Native 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'scripts\vk-test-env\run-parity-windows.ps1'))) -ne 0) { $fail = $true; Write-Host 'FAIL: paritásos teszt' -ForegroundColor Red }
-  } else { Write-Host 'KIHAGYVA: paritásos teszt – a ba6bd01 bizonyíték érvényes (hatókör változatlan)' }
+  } else { Write-Host "KIHAGYVA: paritásos teszt – érvényes bizonyíték: $(Check-Field $pre 'evidence.win-parity' 'source') (hatókör változatlan)" }
   if ((Check-Status $pre 'evidence.backup-selftest') -ne 'PASS') {
     Write-Host '== mentési önteszt (a bizonyíték elavult)' -ForegroundColor Cyan
     if ((Run-Native 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'scripts\vk-backup\backup-and-restore-test-karrier.ps1'), '-SelfTest')) -ne 0) { $fail = $true; Write-Host 'FAIL: mentési önteszt' -ForegroundColor Red }
-  } else { Write-Host 'KIHAGYVA: mentési önteszt – a 8f3a4ed bizonyíték érvényes (hatókör változatlan)' }
-  if ($E2E) {
-    Write-Host '== böngészős E2E (helyi Docker, asztali + mobil)' -ForegroundColor Cyan
+  } else { Write-Host "KIHAGYVA: mentési önteszt – érvényes bizonyíték: $(Check-Field $pre 'evidence.backup-selftest' 'source') (hatókör változatlan)" }
+  if ($E2E -and (Check-Status $pre 'tests.browser_e2e') -eq 'PASS') {
+    # azonos E2E-hatókör (kód, fixture, migráció, lockfile, futtató bájtazonos) és 72 órán belüli PASS → nem futtatjuk újra
+    Write-Host "KIHAGYVA: böngészős E2E – érvényes bizonyíték: $(Check-Field $pre 'tests.browser_e2e' 'detail')"
+  } elseif ($E2E) {
+    Write-Host '== böngészős E2E (helyi Docker, asztali + mobil; a hatókör változott vagy nincs érvényes bizonyíték)' -ForegroundColor Cyan
     if ((Run-Native 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'scripts\vk-test-env\run-e2e-windows.ps1'))) -ne 0) { $fail = $true; Write-Host 'FAIL: böngészős E2E' -ForegroundColor Red }
   }
   Remove-Item Env:VK_BACKUP_VERIFIED_ID -ErrorAction SilentlyContinue

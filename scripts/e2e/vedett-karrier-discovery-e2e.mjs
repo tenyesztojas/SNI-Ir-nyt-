@@ -9,7 +9,7 @@
  * referencia-blokkját (boolean és frequency értékkel), és hogy mobilon nincs vízszintes túlcsordulás.
  * Előfeltétel: run-local-docker.sh lépései (adatbázis, fiókok) és futó `next dev` (E2E_BASE_URL).
  */
-import { readFileSync, mkdirSync } from 'node:fs'
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { loginVia } from './_login.mjs'
 import { assertKarrierTestTarget, need } from '../vk-test-env/_guard.mjs'
 
@@ -66,6 +66,7 @@ const { chromium, devices } = await import('playwright')
 // E2E_BROWSER_CHANNEL=msedge: rendszer-Edge (Windows); üres: Playwright Chromium
 const browser = await chromium.launch(env.E2E_BROWSER_CHANNEL ? { channel: env.E2E_BROWSER_CHANNEL } : {})
 let fail = 0, results_count = 0
+const skips = []
 const SCALE = Math.min(5, Math.max(1, Number(env.E2E_TIMEOUT_SCALE) || 1)), T = ms => Math.round(ms * SCALE)   // csak időkorlát (Windows next dev)
 const ok = (c, n, why = '') => { results_count++; console.log(`${c ? 'PASS' : 'FAIL'}: ${n}${c ? '' : ' – ' + why}`); if (!c) fail++ }
 for (const vp of ['desktop', 'mobile']) {
@@ -121,7 +122,7 @@ for (const vp of ['desktop', 'mobile']) {
     await p.getByTestId('skill-description').first().waitFor({ timeout: T(20000) }).catch(() => {})
     const n = await p.getByTestId('skill-description').count()
     ok(n > 0, `${vp}: magyar képességleírások megjelennek (${n} látható, ${descCount} importálva)`)
-  } else console.log(`SKIP: ${vp}: nincs importált képességleírás (nem jelölt sikeresnek)`)
+  } else { skips.push(`${vp}: magyar képességleírások – nincs importált v0.5 képességleírás`); console.log(`SKIP: ${vp}: nincs importált képességleírás (nem jelölt sikeresnek)`) }
   // F5: visszavonás → az adatok törlődnek, a személyre szabott oldal ismét zárt
   if (vp === 'mobile') {
     await p.goto(`${BASE}/vedett-karrier/hozzajarulas`)
@@ -133,5 +134,8 @@ for (const vp of ['desktop', 'mobile']) {
   await ctx.close()
 }
 await browser.close()
-console.log(`\nKarrieriránytű E2E: ${results_count - fail} PASS, ${fail} FAIL`)
+// belső SKIP-ek külön: referenciaadat nélkül a funkció nem tekinthető ellenőrzöttnek
+mkdirSync('e2e-results/discovery', { recursive: true })
+writeFileSync('e2e-results/discovery/results.json', JSON.stringify({ pass: results_count - fail, fail, skip: skips.length, skips }, null, 2))
+console.log(`\nKarrieriránytű E2E: ${results_count - fail} PASS, ${fail} FAIL, ${skips.length} SKIP${skips.length ? ' (referenciaadat hiányzik – nem teljes körű)' : ''}`)
 process.exit(fail ? 1 : 0)

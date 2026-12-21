@@ -11,7 +11,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 
 const read = (p: string) => readFileSync(p, 'utf8')
 function walk(dir: string): string[] {
@@ -23,7 +23,8 @@ function walk(dir: string): string[] {
   }
   return out
 }
-const FILES = ['app', 'lib', 'components'].flatMap(walk)
+// repó-relatív, '/'-elválasztós utak (Windowson a join '\\'-t ad – különben az útvonal-összevetések platformfüggők)
+const FILES = ['app', 'lib', 'components'].flatMap(walk).map(p => p.split(sep).join('/'))
 const DATA = read('lib/vedett-karrier/employer/data.ts')
 const MIG = read('supabase/migrations/20261211000050_vedett_karrier_env_note_column_privacy.sql')
 

@@ -131,7 +131,6 @@ build_check() (
   npx next build
 )
 step "next build" build_check
-git checkout -- tsconfig.tsbuildinfo 2>/dev/null
 
 # 5) Böngészős E2E (helyi szerver), mindkét nézethez új „A” munkáltató
 # E2E-szerver: alapból production build + next start (a dev-fordítás és a dev-ellenőrzések nélkül, a valós futásidőhöz
@@ -145,7 +144,7 @@ else
   # a production fail-closed kapu változatlan, ez csak ebben a helyi folyamatban él.
   export RATE_LIMIT_ENV=development
   step "next build (E2E, helyi stack)" npx next build; need_pass
-  git checkout -- tsconfig.tsbuildinfo 2>/dev/null
+  git checkout -- next-env.d.ts 2>/dev/null
   SRVLOG="$LOGS/next-start.log"; setsid npx next start -p 3000 > "$SRVLOG" 2>&1 & DEV=$!
 fi
 for i in $(seq 1 60); do kill -0 "$DEV" 2>/dev/null || break; curl -sf -o /dev/null http://localhost:3000/belepes && break; sleep 3; done

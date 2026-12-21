@@ -81,6 +81,7 @@ function Capture([string]$cmdline) {
   finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
 }
 $Times = New-Object System.Collections.ArrayList
+$RunStart = Get-Date
 function Lf([string]$n) { ($n -replace '[^A-Za-z0-9]+', '_') }
 function Step([string]$name, [scriptblock]$body, [switch]$Independent) {
   # -Independent: önálló, izolált fixture-ű tesztcsoport – egy másik TESZTcsoport hibája nem hagyja ki,
@@ -210,7 +211,7 @@ try {
       # a build a HELYI stack nyilvános adataival készül (NEXT_PUBLIC_* beégetve); időmérés külön lépésként a naplóban
       $bw = [Diagnostics.Stopwatch]::StartNew()
       $rc = Run-Cmd 'next-build' 'npx --no-install next build' 1800
-      & git -C $Root checkout -- tsconfig.tsbuildinfo 2>$null | Out-Null   # a build ne hagyja piszkosan a munkakönyvtárat
+      & git -C $Root checkout -- next-env.d.ts 2>$null | Out-Null   # a build ne hagyja piszkosan (a *.tsbuildinfo nem követett)
       [void]$Times.Add(("- next build (E2E, helyi stack): {0} mp" -f [int]$bw.Elapsed.TotalSeconds))
       if ($rc -ne 0) { throw 'next build hiba – lásd logs\e2e-next-build.log' }
     }
@@ -289,6 +290,15 @@ try {
     } } catch {} }
   }
   if ($det.Count) { $lines += @('', '## Hibarészletek', '') + $det }
+  # Belső SKIP-ek (a futtatói lépés PASS-a mellett): ezek a funkciók NEM tekinthetők ellenőrzöttnek
+  $sk = New-Object System.Collections.ArrayList
+  foreach ($g in 'desktop', 'mobile', 'discovery') {
+    $rj = Join-Path $Root "e2e-results\$g\results.json"
+    if ((Test-Path $rj) -and (Get-Item $rj).LastWriteTime -ge $RunStart) { try { $j = Get-Content $rj -Raw -Encoding UTF8 | ConvertFrom-Json
+      if ($j.skip -gt 0) { [void]$sk.Add("- [$g] $($j.skip) SKIP: $((@($j.skips) + @(@($j.results) | Where-Object { $_.status -eq 'SKIP' } | ForEach-Object { $_.name })) -join ' ¦ ')") }
+    } catch {} }
+  }
+  $lines += @('', "Belső SKIP: $(if ($sk.Count) { ($sk | ForEach-Object { ($_ -split ' SKIP')[0] -replace '^- ', '' }) -join ', ' } else { 'nincs' })") + $sk
   if ($Failed) {
     $nd = Join-Path $Logs 'e2e-next-dev.log'
     if (Test-Path $nd) { Mask-File $nd; $lines += @('', '## next dev napló (utolsó releváns sorok, maszkolva)', '') + @(Get-Content $nd -Tail 400 -Encoding UTF8 | Where-Object { $_ -match 'rror|Unhandled|failed|GET /|POST /' } | Select-Object -Last 25 | ForEach-Object { "    $_" }) }

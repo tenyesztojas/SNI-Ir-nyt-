@@ -28,6 +28,10 @@ function GitOk {
   try { $o = @(& git @args 2>&1 | ForEach-Object { "$_" }) } finally { $ErrorActionPreference = $prev }
   if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' '): $($o -join ' ')" }; $o
 }
+function Get-EolStale {
+  # eol=lf-re rögzített, de a munkapéldányban CRLF fájlok (pl. a szabály előtti checkoutból maradtak; a git status ezt nem jelzi)
+  @(& git ls-files --eol | Where-Object { $_ -match '^i/lf\s+w/crlf\s+attr/[^\t]*\beol=lf\b' } | ForEach-Object { ($_ -split "`t", 2)[1] })
+}
 function Is-Repo([string]$p) { $p -and (Test-Path (Join-Path $p '.git')) -and (Test-Path (Join-Path $p 'scripts\vk-release\readiness.ps1')) }
 
 try {
@@ -36,7 +40,8 @@ try {
     $cand = @((Get-Location).Path, (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent)) | Where-Object { Is-Repo $_ }
     if (-not $cand) {
       $proj = Join-Path $env:USERPROFILE 'Desktop\Projekt'
-      if (Test-Path $proj) { $cand = @(Get-ChildItem $proj -Directory | Where-Object { Is-Repo $_.FullName } | ForEach-Object { $_.FullName }) }
+      # két szint mélyen (pl. Projekt\0624\_karrier_parity_1216)
+      if (Test-Path $proj) { $cand = @(Get-ChildItem $proj -Directory -Recurse -Depth 1 -ErrorAction SilentlyContinue | Where-Object { Is-Repo $_.FullName } | ForEach-Object { $_.FullName }) }
       if (@($cand).Count -gt 1) { throw "több Karrier-repó található – add meg: -RepoPath (`n  $(@($cand) -join "`n  "))" }
     }
     $RepoPath = @($cand)[0]
@@ -60,9 +65,23 @@ try {
   Say "Bundle: $([IO.Path]::GetFileName($Bundle)) · SHA256: PASS" Green
 
   # ---- tisztaság, kiinduló commit, cél ----
+  # Egyetlen engedett kivétel: a korábban (tévesen) követett, generált TypeScript-gyorsítótár. A célcommit már nem követi,
+  # így tartalma semmilyen ellenőrzött állapotot nem hordoz; minden más változás továbbra is STOP.
+  $dirty = @(GitOk status --porcelain)
+  if ($dirty.Count -eq 1 -and $dirty[0] -match '^ M tsconfig\.tsbuildinfo$') {
+    [void](GitOk checkout -- tsconfig.tsbuildinfo); Say 'tsconfig.tsbuildinfo (generált gyorsítótár) visszaállítva – a célcommit már nem követi' Yellow
+  }
   if (GitOk status --porcelain) { throw 'a munkakönyvtár nem tiszta – STOP (semmit nem módosítottam)' }
-  $cur = (GitOk symbolic-ref --short HEAD).Trim()
-  if ($cur -ne $Branch) { throw "a kivett ág '$cur', várt: $Branch – STOP" }
+  # Repó-azonosság: a production hotfix commitja (65ab770) jelen van; release-vonal: a kivett ág neve szabad, de nem lehet
+  # main/master/production/security/*, és a HEAD-nek a bundle release-ágának ősének kell lennie (lent: fast-forward ellenőrzés).
+  $prevE = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  & git cat-file -e '65ab770e340fe57aa4c45a26e270d4ec423a952f^{commit}' 2>$null; $idRc = $LASTEXITCODE
+  $ErrorActionPreference = $prevE
+  if ($idRc -ne 0) { throw 'nem az SNI/Védett Karrier repó (hiányzik a 65ab770 production commit) – STOP' }
+  $cur = (& git symbolic-ref -q --short HEAD)
+  if (-not $cur) { throw 'leválasztott HEAD – válts a helyi release-ágra – STOP' }
+  $cur = "$cur".Trim()
+  if ($cur -match '^(main|master|production|prod|security/.*)$') { throw "a kivett ág ('$cur') nem release-ág – a frissítő ezt nem módosítja – STOP" }
   [void](GitOk bundle verify $Bundle)
   $heads = @(GitOk bundle list-heads $Bundle)
   $to = (($heads | Where-Object { $_ -match " refs/heads/$([regex]::Escape($Branch))$" }) -split ' ')[0]
@@ -73,7 +92,7 @@ try {
   else {
     [void](GitOk fetch -q $Bundle "refs/heads/${Branch}:refs/remotes/vkb/rc" --tags)
     & git merge-base --is-ancestor $from $to; if ($LASTEXITCODE -ne 0) { throw "a jelenlegi HEAD ($from) nem őse a célnak ($to) – nincs fast-forward, STOP" }
-    [void](GitOk merge --ff-only -q vkb/rc)
+    [void](GitOk merge --ff-only -q vkb/rc)   # a kivett ág ($cur) fast-forwardja
     Say "Fast-forward: $($from.Substring(0,7)) → $($to.Substring(0,7)) PASS" Green
   }
   if ($sec) {
@@ -83,7 +102,8 @@ try {
     else { & git merge-base --is-ancestor $old $sec; if ($LASTEXITCODE -eq 0) { [void](GitOk branch -f $SecBranch $sec) } else { Say "$SecBranch nem fast-forward – változatlanul hagyva" Yellow } }
   }
   # ---- eol=lf rögzített fájlok: a már kint lévő CRLF-példányok újrakivétele (csak ezek a fájlok) ----
-  $fix = @(& git ls-files --eol | Where-Object { $_ -match '^i/lf\s+w/crlf\s+attr/\S*eol=lf' } | ForEach-Object { ($_ -split "`t", 2)[1] })
+  # `git ls-files --eol` sor: "i/lf    w/crlf  attr/text eol=lf      <TAB>út" – az attr mező szóközt tartalmaz
+  $fix = @(Get-EolStale)
   if ($fix.Count) { foreach ($f in $fix) { Remove-Item -Force -LiteralPath $f }; [void](GitOk checkout -- @fix); Say "eol=lf újrakivétel: $($fix.Count) fájl" }
   if ((Get-FileHash scripts\vk-backup\backup-and-restore-test.ps1 -Algorithm SHA256).Hash -ne '5CFCB7D973E9C39D74085EADCE1E5CA4EE92F49B49147E177F7FC936BEC203BB') { throw 'az eredeti mentőszkript nem bájtazonos – STOP' }
   if (GitOk status --porcelain) { throw 'a munkakönyvtár a frissítés után nem tiszta – STOP' }
@@ -102,6 +122,7 @@ if ($NoReadiness) { Say 'Readiness kihagyva (-NoReadiness).'; [Console]::OutputE
 
 # ---- readiness: élő kimenet + 30 mp-es életjel; csak a saját gyermekfolyamat ----
 $head = (& git rev-parse --short HEAD).Trim()
+$RunStart = Get-Date
 $logDir = Join-Path $RepoPath '.vk-release'; New-Item -ItemType Directory -Force $logDir | Out-Null
 $out = Join-Path $logDir 'vk-update-readiness.log'; $err = Join-Path $logDir 'vk-update-readiness.err.log'
 Remove-Item -Force -ErrorAction SilentlyContinue $out, $err
@@ -130,9 +151,10 @@ if ($rc -ne 0) {
   $stg = Join-Path $env:TEMP "vk-diag-$head-$PID"; New-Item -ItemType Directory $stg | Out-Null
   try {
     $items = @('.vk-release\readiness.json', '.vk-release\vk-update-readiness.log', '.vk-release\vk-update-readiness.err.log', '.vk-test-env\diag\karrier-unit.json', '.vk-test-env\e2e-report.md', '.vk-test-env\parity-report.md')
-    $items += @(Get-ChildItem '.vk-test-env\logs' -Filter 'e2e-*.log' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
-    foreach ($i in $items) { if (Test-Path $i) { Copy-Item $i $stg } }
-    Get-ChildItem '.vk-test-env\diag' -Filter '*.zip' -ErrorAction SilentlyContinue | Copy-Item -Destination $stg
+    # csak a MOSTANI futás fájljai (korábbi diagnosztikai ZIP-ek és régi naplók nem kerülnek bele)
+    $items = @($items | Where-Object { (Test-Path $_) -and (Get-Item $_).LastWriteTime -ge $RunStart })
+    $items += @(Get-ChildItem '.vk-test-env\logs' -Filter 'e2e-*.log' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $RunStart } | ForEach-Object { $_.FullName })
+    foreach ($i in $items) { Copy-Item $i $stg }
     foreach ($f in Get-ChildItem $stg -File | Where-Object { $_.Extension -ne '.zip' }) {
       $t = [IO.File]::ReadAllText($f.FullName)
       if ($f.Length -gt 2MB) { $t = $t.Substring($t.Length - 2MB) }   # nagy napló: csak a vége

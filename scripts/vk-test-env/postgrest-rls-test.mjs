@@ -88,6 +88,17 @@ await main(async () => {
   })
   await check('másik munkáltató: idegen azonosítóval nem írhat', async () => denied(await other.from('vk_job_roles').insert({ vk_employer_id: mine.id, title_hu: 'x' })))
   await check('másik munkáltató: idegen tulajdonosi RPC üres', async () => ((await other.rpc('vk_get_own_job_role_env_notes', { p_job_role_id: role.data.id })).data ?? []).length === 0)
+  // employer_note – a teljes elérési lánc negatív esetei (valódi API): csak a tulajdonos RPC-je adhat vissza megjegyzést
+  const noNote = r => !!r.error || (r.data ?? []).every(x => x.employer_note == null)
+  await check('anon: tulajdonosi megjegyzés-RPC nem ad megjegyzést', async () => noNote(await anon.rpc('vk_get_own_job_role_env_notes', { p_job_role_id: role.data.id })))
+  await check('anon: select(*) a környezeti értékeken tiltott (az employer_note oszlop miatt)', async () => denied(await anon.from('job_role_env_values').select('*').eq('job_role_id', role.data.id)))
+  await check('másik munkáltató: employer_note közvetlenül nem olvasható', async () => denied(await other.from('job_role_env_values').select('employer_note').eq('job_role_id', role.data.id)))
+  await check('admin (nem tulajdonos): employer_note közvetlenül nem olvasható', async () => denied(await admin.from('job_role_env_values').select('employer_note').eq('job_role_id', role.data.id)))
+  await check('admin (nem tulajdonos): tulajdonosi RPC nem ad megjegyzést', async () => noNote(await admin.rpc('vk_get_own_job_role_env_notes', { p_job_role_id: role.data.id })))
+  await check('anon: a publikus oszlopok olvashatók, megjegyzés nélkül', async () => {
+    const r = await anon.from('job_role_env_values').select('id,job_role_id,sub_dimension_code,public_context_note').eq('job_role_id', role.data.id)
+    return !r.error && (r.data ?? []).every(x => !('employer_note' in x))
+  })
   await check('munkáltató: munkavállalói kompatibilitási adat nem látszik', async () => ((await other.from('vk_compatibility_results').select('id')).data ?? []).length === 0)
 
   // ── publikus + felfüggesztés ──
@@ -99,6 +110,8 @@ await main(async () => {
     const r = await emp.from('vk_job_roles').update({ title_hu: 'x' }).eq('id', role.data.id).select('id')
     return !r.error && (r.data ?? []).length === 0
   })
+  await check('felfüggesztett: idegen és anon továbbra sem kap megjegyzést', async () =>
+    noNote(await other.rpc('vk_get_own_job_role_env_notes', { p_job_role_id: role.data.id })) && noNote(await anon.rpc('vk_get_own_job_role_env_notes', { p_job_role_id: role.data.id })))
   await check('admin: visszaállítás', async () => !(await admin.rpc('vk_admin_set_employer_status', { p_employer_id: mine.id, p_new_status: 'approved' })).error)
   await check('anon: visszaállítás után ismét látszik', async () => ((await anon.from('vk_job_roles').select('id').eq('id', role.data.id)).data ?? []).length === 1)
 

@@ -29,6 +29,20 @@ Forrás: `supabase/deploy/vedett_karrier_f1_atomic.sql` (F1 + F1.2 cutover), `20
 | Átkerül-e régi szakmai tartalom vagy üzleti logika? | **Nem.** Az F1 a régi szakmai tartalmat és logikát nem használja; a Karrier-kód régi VédettMunka-modult nem importál (statikus teszt: `vk-legacy-sunset-f2.test.ts`). |
 | Kell-e egyáltalán átvezetés? | Nem. A jelenlegi megoldás már a teljesen elkülönített, adatminimalizáló változat: új tábla, üres induló állapot, a régi adat csak megőrzött, elzárt formában marad. |
 
+## Az A szakasz pontos határa (mi működik és mi nem a technikai telepítés után)
+
+| Engedélyezett az A után | Tiltott / zárva az A után |
+|---|---|
+| Az F1+F2+F4+F5 adatbázis-objektumok létrejönnek egy tranzakcióban; HMAC-kulcs a Vaultban | Bármely `vk_settings` funkciókapu nyitása (a release-check és a postflight ezt FAIL-nek veszi) |
+| Az 1 régi kötésű `vk_job_roles` sor archiválása (visszaállítható) | Munkáltatói regisztráció, munkakör-publikálás, Karrieriránytű, kompatibilitás, preferencialap, megosztás |
+| A régi VédettMunka-táblák kliens-hozzáférésének lezárása (adat megmarad) | Új személyes adat gyűjtése; hozzájárulás bekérése; nyilvános Karrier-oldalak |
+| A Karrier-kód telepítése zárt kapukkal (a régi URL-ek lezáró oldala) | Pilot-felhasználók felvétele (B), nyilvános megnyitás (C) |
+| Admin- és service_role-műveletek (érintetti kérelmek, export, törlés) | Adattörlés a régi táblákból (külön jogi döntés nélkül) |
+
+Visszalépés: az F1 egy tranzakció (részleges állapot nem marad); hibánál a release megáll. Telepítés utáni visszaállítás: a
+dokumentált ROLLBACK-szkript (archivált sorok visszaállítása) + Vercel előző deployment; teljes adatbázis-visszaállítás csak külön
+jóváhagyással.
+
 ## Ki dönt miről
 
 - **Tulajdonosi döntés (most meghozható, nem igényel külső szakértőt):** L0 megőrzési idő és törlési rend; D1 (alternatív bizonyíték elfogadása
