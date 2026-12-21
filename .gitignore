@@ -19,3 +19,7 @@ vps-accessibility-sidecar/dist/
 vps-accessibility-sidecar/dist-test/
 .vercel
 .env*
+
+# Platform-regresszió helyi kimenetei (kulcs, napló, eredmény) – nem követett
+.platform-test/
+platform-results/
