@@ -12,6 +12,8 @@
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { loginVia } from './_login.mjs'
 import { assertKarrierTestTarget, need } from '../vk-test-env/_guard.mjs'
+import { watchCsp } from './_csp.mjs'
+
 
 const env = process.env
 if (env.VK_TEST_TARGET !== 'local') { console.error('MEGTAGADVA: csak helyi Docker-Supabase-en.'); process.exit(2) }
@@ -72,6 +74,7 @@ const ok = (c, n, why = '') => { results_count++; console.log(`${c ? 'PASS' : 'F
 for (const vp of ['desktop', 'mobile']) {
   const ctx = await browser.newContext(vp === 'mobile' ? { ...devices['Pixel 7'], locale: 'hu-HU' } : { viewport: { width: 1366, height: 900 }, locale: 'hu-HU' })
   await ctx.addInitScript(() => { try { localStorage.setItem('pwa-banner-dismissed', String(Date.now())) } catch {} })
+  const csp = []; await watchCsp(ctx, csp)
   ctx.setDefaultTimeout(T(30000)); ctx.setDefaultNavigationTimeout(T(30000))
   const p = await ctx.newPage()
   p.on('pageerror', e => console.log(`  böngészőhiba (${vp}): ${String(e?.message ?? e).slice(0, 300)}`))
@@ -131,6 +134,7 @@ for (const vp of ['desktop', 'mobile']) {
     await p.goto(`${BASE}/vedett-karrier/karrieriranytu`)
     ok(p.url().includes('/hozzajarulas'), `${vp}: visszavonás után a személyre szabott oldal zárt`, p.url())
   }
+  ok(csp.length === 0, `${vp}: nincs CSP-sértés`, csp.slice(0, 3).join(' ¦ '))
   await ctx.close()
 }
 await browser.close()

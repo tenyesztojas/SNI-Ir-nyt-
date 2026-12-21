@@ -21,6 +21,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loginVia, rateLimitWaits } from './_login.mjs'
+import { watchCsp } from './_csp.mjs'
+
 
 const env = process.env
 const BASE = (env.E2E_BASE_URL ?? '').replace(/\/$/, '')
@@ -49,6 +51,7 @@ const ACC = {
 const { chromium, devices } = await import('playwright')
 mkdirSync(OUT, { recursive: true })
 const results = []
+const cspViolations = []   // a teljes folyamat CSP-sértései (minden kontextus)
 // Windows `next dev`: az első útvonal-fordítás lassú – csak a várakozási időkorlát skálázható (E2E_TIMEOUT_SCALE, 1–5),
 // az ellenőrzött feltételek nem változnak.
 const SCALE = Math.min(5, Math.max(1, Number(env.E2E_TIMEOUT_SCALE) || 1)), T = ms => Math.round(ms * SCALE)
@@ -101,6 +104,7 @@ const newCtx = async () => {
   const ctx = await browser.newContext(ctxOptions)
   ctx.setDefaultTimeout(T(30000)); ctx.setDefaultNavigationTimeout(T(30000))
   await ctx.addInitScript(() => { try { localStorage.setItem('pwa-banner-dismissed', String(Date.now())) } catch {} })
+  await watchCsp(ctx, cspViolations)
   return ctx
 }
 
@@ -278,6 +282,10 @@ await step(15, 'A szolgáltatás ismételt működése', anon, async () => {
   expect((await anon.content()).includes('E2E-SZINTETIKUS lehetőség leírása'), 'visszaállítás után sem látszik a lehetőség')
 })
 
+// független ellenőrzés: a teljes folyamat alatt nem lehet CSP-sértés (a nem futott lépések ettől még SKIP-ek maradnak)
+{ const st = cspViolations.length ? 'FAIL' : 'PASS'
+  results.push({ no: 16, name: 'Nincs CSP-sértés a teljes folyamatban', status: st, ...(st === 'FAIL' ? { error: cspViolations.slice(0, 5).join(' ¦ ') } : {}) })
+  console.log(`${st} 16. Nincs CSP-sértés a teljes folyamatban${st === 'FAIL' ? ' – ' + cspViolations.slice(0, 3).join(' ¦ ') : ''}`) }
 await browser.close()
 const summary = {
   viewport: VIEWPORT, base: BASE, run: RUN_ID, timeout_scale: SCALE, browser: env.E2E_BROWSER_CHANNEL || 'chromium',

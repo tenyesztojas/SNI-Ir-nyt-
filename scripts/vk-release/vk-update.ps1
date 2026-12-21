@@ -9,13 +9,16 @@
     -RepoPath <út>    alapból: aktuális mappa → a szkript saját repója → Asztal\Projekt\* (pontosan egy találat)
     -NoReadiness      csak frissít, readiness nélkül
     -DevServer        E2E `next dev` módban (összehasonlító méréshez)
+    -Production       TULAJDONOSI INDÍTÁS: hibátlan frissítés + readiness (kód 0) után a production mentés, izolált
+                      visszaállítási próba, bizonyíték-ellenőrzés és READ-ONLY preflight (prod-backup-preflight.ps1).
+                      A kapcsolati URI-t és a jelmondatot rejtetten kéri; production-írás és funkciókapu-nyitás nincs.
 
   Garanciák: csak fast-forward; piszkos munkakönyvtárnál STOP; npm ci csak változott lockfile vagy hiányzó függőség esetén;
   csak a saját gyermekfolyamatát kezeli; nincs törlés a repón kívül (a saját diagnosztikai staging mappán kívül); nem kér
-  production jelszót; hiba esetén egyetlen maszkolt diagnosztikai ZIP a Letöltésekben. Kilépési kód: a readiness kódja
+  production jelszót (-Production nélkül); hiba esetén egyetlen maszkolt diagnosztikai ZIP a Letöltésekben. Kilépési kód: a readiness kódja
   (0 = nincs FAIL), frissítési hiba esetén 2.
 #>
-param([string]$Bundle, [string]$Sha256, [string]$RepoPath, [switch]$NoReadiness, [switch]$DevServer)
+param([string]$Bundle, [string]$Sha256, [string]$RepoPath, [switch]$NoReadiness, [switch]$DevServer, [switch]$Production)
 $ErrorActionPreference = 'Stop'
 $PrevEnc = [Console]::OutputEncoding; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $Dl = Join-Path $env:USERPROFILE 'Downloads'
@@ -128,6 +131,7 @@ if ($refZip.Count -eq 1 -and (-not (Test-Path $refDst) -or (Get-Item $refDst).La
   if ($LASTEXITCODE -ne 0) { Say "Referenciacsomag importja nem sikerült (kód $LASTEXITCODE) – a reference-kapu BLOCKED marad, a többi ellenőrzés fut" Yellow }
 } elseif ($refZip.Count -gt 1) { Say "Referenciacsomag: $($refZip.Count) *referen*.zip a Letöltésekben – nem választok; futtasd: scripts\vk-test-env\import-reference-zip.ps1 -Zip <fájl>" Yellow }
 elseif (-not (Test-Path $refDst)) { Say 'Referenciacsomag: nincs (vedett-karrier-referencia-v0.5.zip) – a Karrieriránytű képességleírás-ellenőrzése SKIP, a B/C kapu BLOCKED' }
+if ($NoReadiness -and $Production) { Say 'STOP: a -Production readiness nélkül nem futhat' Red; [Console]::OutputEncoding = $PrevEnc; exit 2 }
 if ($NoReadiness) { Say 'Readiness kihagyva (-NoReadiness).'; [Console]::OutputEncoding = $PrevEnc; exit 0 }
 
 # ---- readiness: élő kimenet + 30 mp-es életjel; csak a saját gyermekfolyamat ----
@@ -178,5 +182,13 @@ if ($rc -ne 0) {
   } finally { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $stg }   # csak a saját staging mappa
 }
 Say ("Összesítés: HEAD {0} · readiness kilépési kód {1} (0 = nincs FAIL; A/B/C a .vk-release\readiness.json-ban) · {2:mm\:ss}" -f $head, $rc, $sw.Elapsed) $(if ($rc) { 'Yellow' } else { 'Green' })
+if ($Production) {
+  # ---- tulajdonosi indítás: production mentés + izolált visszaállítás + READ-ONLY preflight (csak hibátlan technikai állapotból) ----
+  if ($rc -ne 0) { Say 'Production mentés/preflight NEM indul: a technikai readiness nem hibátlan (kód ≠ 0)' Red; [Console]::OutputEncoding = $PrevEnc; exit $rc }
+  Say 'Production mentés + preflight indul (tulajdonosi indítás, -Production)…' Cyan
+  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $RepoPath 'scripts\vk-release\prod-backup-preflight.ps1')
+  $rc = $LASTEXITCODE
+  Say ("Production mentés + preflight kilépési kód: {0} (0 = PASS · 3 = kézi tételekkel · 1 = STOP)" -f $rc) $(if ($rc -eq 0) { 'Green' } else { 'Yellow' })
+}
 [Console]::OutputEncoding = $PrevEnc
 exit $rc

@@ -195,3 +195,19 @@ test('frissítő: a v0.5 referenciacsomagot csak az eredeti ZIP-ből, a meglév�
   assert.match(s, /\$refZip\.Count -eq 1/); assert.match(s, /\$refZip\.Count -gt 1\) \{ Say "Referenciacsomag: .* nem választok/)
   assert.doesNotMatch(s, /reference-data-v1\.json'\s*\)\s*-Value|Set-Content[^\n]*reference/, 'referenciaadatot nem generálhat')
 })
+test('frissítő -Production: csak hibátlan readiness után, a meglévő mentő/preflight indítóval', () => {
+  const s = readText('scripts/vk-release/vk-update.ps1')
+  assert.match(s, /\[switch\]\$Production/)
+  assert.match(s, /if \(\$NoReadiness -and \$Production\) \{ Say 'STOP/)
+  assert.match(s, /if \(\$rc -ne 0\) \{ Say 'Production mentés\/preflight NEM indul/)
+  assert.match(s, /prod-backup-preflight\.ps1'\)\n/)
+  // a production-indítás nem szerepel a diagnosztikai csomagban
+  const diag = s.slice(s.indexOf('$items = @('), s.indexOf('foreach ($i in $items)'))
+  assert.doesNotMatch(diag, /prod-backup|preflight-pre|backup-out/)
+})
+test('Karrier E2E: CSP-sértés ellenőrzése minden böngészőkontextusban', () => {
+  const emp = readText('scripts/e2e/vedett-karrier-employer-e2e.mjs'), dis = readText('scripts/e2e/vedett-karrier-discovery-e2e.mjs')
+  assert.match(emp, /await watchCsp\(ctx, cspViolations\)/); assert.match(emp, /no: 16, name: 'Nincs CSP-sértés a teljes folyamatban'/)
+  assert.match(dis, /await watchCsp\(ctx, csp\)/); assert.match(dis, /ok\(csp\.length === 0/)
+  assert.match(readText('scripts/e2e/_csp.mjs'), /securitypolicyviolation/)
+})

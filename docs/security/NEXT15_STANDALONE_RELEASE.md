@@ -34,6 +34,19 @@ Mindhárom marad BLOCKED-ként a smoke-ban (nem minősül PASS-nak); a fenti hel
 Helyi kapcsolók (csak a tesztfolyamatban): `RATE_LIMIT_ENV=development`, `VEDETT_ROUTE_ENABLED=true`. A szintetikus fiókok
 `*.invalid` címűek; production- vagy Védett Család-tesztprojekt nem érintett.
 
+## Lezárás: production 1f7170c (2026-12-22) – munkacsomag LEZÁRVA
+
+| Ellenőrzés | Eredmény | Bizonyítékkategória |
+|---|---|---|
+| GitHub `main` = Vercel production | 1f7170c = `dpl_9Tg9FXLj6f2B7ih97G2eSFBuuHYg` READY; `www.vedettsarok.hu` alias erre mutat | PRODUCTION (Vercel API) |
+| Postflight (`postflight-security.mjs`) | **20/20 PASS**, kritikus FAIL 0 (CSP-sértés nincs) | PRODUCTION-RO |
+| Runtime-hibák a release után | új hibacsoport nincs; egyetlen, 2026-09 óta meglévő csoport (`route_service` 404) – lásd `docs/vedett-route/KNOWN_ISSUE_ROUTE_SERVICE_404.md` | PRODUCTION (Vercel API) |
+| Google-bejelentkezés valódi fiókkal | **sikeres** – tulajdonosi visszaigazolás | OWNER-MANUAL |
+| Védett Útvonal térképes útvonaltervezés | **sikeres** – tulajdonosi visszaigazolás | OWNER-MANUAL |
+
+A helyi platform-smoke 6 BLOCKED tétele a LOCAL kategóriában **BLOCKED marad** (nem minősül utólag PASS-nak); a fenti
+production- és tulajdonosi bizonyíték külön kategória. Megfigyelési ablak: a promote után 30 perc runtime-hiba-ellenőrzés.
+
 ## Esemény: 985429a élesítés és rollback (2026-12-22)
 
 - 985429a → `main` (fast-forward), Vercel production `dpl_2zspSWp78LJVVfVCA2YGDU8a9w1v` READY, commit egyezett.

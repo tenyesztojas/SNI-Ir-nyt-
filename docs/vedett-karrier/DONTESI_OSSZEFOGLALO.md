@@ -3,18 +3,11 @@
 Ez a lap a részletes `OWNER_DECISION_PACKAGE.md` rövid, közérthető változata. **Semmi nincs jóváhagyva**; ez a dokumentum
 nem jóváhagyás, és nem helyettesíti a jogi vagy szakmai jóváhagyást.
 
-## 1. Platformbiztonsági frissítés (a Karriertől független, külön döntés)
+## 1. Platformbiztonsági frissítés – LEZÁRVA (2026-12-22)
 
-- **Mi ez?** A teljes oldal (Útvonal, Család, Közösség, admin) keretrendszerének biztonsági frissítése: Next.js 15, React 19,
-  MapLibre 5, Zod 4. Adatbázis-változás nincs, Karrier-funkció nincs benne. Commit: `security/next15-standalone` HEAD.
-- **Miért kell?** A jelenlegi production (Next 14) ismert, nyilvános sérülékenységeket hordoz.
-- **Mi igazolt?** Helyi, izolált környezetben a teljes tesztkészlet (az ismert 8 régi Útvonal-teszthibán kívül hibátlan),
-  34 böngészős ellenőrzés, a térképmotor az éles biztonsági szabályokkal, az OAuth-belépés indítása.
-- **Mi nem igazolt előre?** A valódi Google-belépés végigvitele, a térképcsempék és az adminos útvonal-keresés térképe –
-  ezeket a telepítés utáni automatikus ellenőrzés és egy rövid kézi próba igazolja.
-- **Visszalépés:** a Vercelben egy kattintással az előző verzió; hiba esetén ez automatikusan javasolt (STOP-feltételek a
-  `docs/security/NEXT15_STANDALONE_RELEASE.md`-ben). A visszalépés a régi sérülékenységeket visszahozza.
-- **Döntés:** egyetlen jóváhagyás a push + production telepítés + utóellenőrzés + (feltételhez kötött) visszalépés együttesére.
+Élesben: 1f7170c (Next.js 15, React 19, MapLibre 5, Zod 4). Az első kísérlet (985429a) egy CSP-sértés miatt automatikusan
+visszaállt; a javítás után a production-ellenőrzés 20/20 PASS, és a tulajdonos igazolta a Google-belépést és a térképes
+útvonaltervezést. A Karrier-release erre épül; ez a döntés már nem nyitott.
 
 ## 2. L0 – a Karrier technikai telepítésének adatkezelési hatása (tulajdonosi döntés + jogi megerősítés a megőrzési időre)
 
@@ -45,7 +38,18 @@ a Supabase saját beállításaiból eredő eltérés – ekkor a telepítés au
 
 A felhasználók számára az A szakasz után új funkció **nem jelenik meg**; egyetlen látható változás a régi VédettMunka lezárása.
 
-## 5. Később: pilot (B) és nyilvános indulás (C)
+## 5. Milyen kockázatok maradnak az A szakasz után?
+
+- **Hosztolt próba hiánya (D1):** a Supabase saját beállításaiból eredő eltérést csak az éles telepítés mutatja meg; ekkor a
+  telepítés egy tranzakcióban visszagörgetődik (félkész állapot nem marad).
+- **Régi adatok megőrzése (L0):** amíg a megőrzési idő nincs rögzítve, az elzárt régi adatok határozatlan ideig megmaradnak.
+- **Mentés hatóköre:** a release előtti mentés a `public` sémát és a migrációs naplót fedi, nem teljes katasztrófa-helyreállítás
+  (`MENTES-HATOKOR.md`); a teljes projekt a Supabase saját mentéseire támaszkodik.
+- **Funkcionális lefedettség:** a Karrieriránytű magyar képességleírásai a v0.5 referenciacsomag hiányában nincsenek tesztelve –
+  az A-t nem érinti (a funkció zárva), a pilotot igen.
+- **Ismert, nem Karrier-hiba:** a Védett Útvonal külső szolgáltatójának időnkénti 404-es válasza (külön dokumentálva).
+
+## 6. Később: pilot (B) és nyilvános indulás (C)
 
 - **Pilot (B):** csak a következők írásos megléte után: L1 jogász által jóváhagyott adatkezelési tájékoztató és ÁSZF ·
   L2 DPIA (különleges adatok miatt kötelező) · L3 adatfeldolgozói lista/szerződések · L4 munkaközvetítési jogi minősítés ·
@@ -55,5 +59,5 @@ A felhasználók számára az A szakasz után új funkció **nem jelenik meg**; 
 
 ## Ki dönt miről
 
-- **Most meghozható tulajdonosi döntés:** 1. platformbiztonsági frissítés · L0 megőrzési idő és érintetti eljárás · D1.
+- **Most meghozható tulajdonosi döntés:** L0 megőrzési idő és érintetti eljárás · D1 · a Karrier A szakasz indítása (mentés + preflight, majd telepítés).
 - **Külső szakember kell, a tulajdonos nem helyettesítheti:** L1, L2, L3, L4, L5.
