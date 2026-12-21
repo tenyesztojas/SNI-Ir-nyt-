@@ -34,6 +34,20 @@ Mindhárom marad BLOCKED-ként a smoke-ban (nem minősül PASS-nak); a fenti hel
 Helyi kapcsolók (csak a tesztfolyamatban): `RATE_LIMIT_ENV=development`, `VEDETT_ROUTE_ENABLED=true`. A szintetikus fiókok
 `*.invalid` címűek; production- vagy Védett Család-tesztprojekt nem érintett.
 
+## Esemény: 985429a élesítés és rollback (2026-12-22)
+
+- 985429a → `main` (fast-forward), Vercel production `dpl_2zspSWp78LJVVfVCA2YGDU8a9w1v` READY, commit egyezett.
+- Postflight: 18/20 – **kritikus FAIL**: `/vedett-utvonal` asztali + mobil: CSP `script-src eval` sértés.
+- Rollback-feltétel → Vercel Instant Rollback `dpl_2oArkCQvhz9fXoE8sY5dEJGr8LUB` (65ab770); utána postflight **20/20 PASS**.
+- Ok: a Zod 4 JIT-képesség próbája (`Function("")`) – a CSP blokkolja, a Zod csendben JIT nélkül fut tovább; funkcionális
+  hiba nem volt, de minden oldalbetöltés CSP-sértést okozott. A helyi smoke nem figyelte a CSP-sértéseket.
+- Javítás: `instrumentation-client.ts` → `z.config({ jitless: true })` (a CSP nem lazul). Új smoke-ellenőrzés: CSP-sértés
+  a teljes bejárásban; negatív kontroll (javítás nélkül) 4 FAIL, javítással **38 PASS / 0 FAIL / 6 BLOCKED**; teljes unit
+  3617/3625, a 8 hiba = alapvonal; regressziós teszt: `__tests__/security/zod-jitless-csp.test.ts`.
+- Állapot: GitHub `main` = 985429a, production = 65ab770 (Instant Rollback aktív → a Vercel új `main`-deploymentet nem
+  léptet elő automatikusan). Újrakiadás: a javító commit fast-forward pushja, a kész deployment kézi előléptetése
+  (promote) a postflight-kapuval, külön jóváhagyással.
+
 ## Telepítés (egyetlen tulajdonosi jóváhagyás után – most NEM történik)
 
 Production most: GitHub `main` = Vercel production = `65ab770` (`dpl_2oArkCQvhz9fXoE8sY5dEJGr8LUB`, READY, rollback-jelölt).
