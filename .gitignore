@@ -40,4 +40,7 @@ scripts/vk-backup/selftest-out/
 *.bundle.sha256
 
 # Generált TypeScript inkrementális gyorsítótár (tsc/next build/tesztek írják) – nem követett
+# Platform-regresszió helyi kimenetei (kulcs, napló, eredmény) – nem követett
+.platform-test/
+platform-results/
 *.tsbuildinfo
