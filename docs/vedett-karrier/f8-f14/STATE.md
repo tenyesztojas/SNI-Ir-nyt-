@@ -27,3 +27,16 @@ F14 üzleti modell (független, privát)
 
 ## Következő lépés
 Lásd `state.json` → `next_step`.
+
+## Frissítés – F9 (szakértői validáció) helyben kész
+
+- Migráció: `20261223000000_vedett_karrier_expert_validation.sql` (additív, `vk_validation_*`), **production: nincs alkalmazva**.
+- Jogosultság: csak admin adhat szakértői jogot, automatikus jog nincs; a döntés szerzője mindig `auth.uid()`; a döntések és az események append-only táblákban vannak, verziózva.
+- Felület: `/vedett-karrier/szakertoi-validacio`, benne szűrés/rendezés/csoportosítás, előrehaladás, következő tétel, részletes forrásadat, döntési űrlap, tömeges döntés csak homogén csoportra, CSV-export és ellenőrzött visszaimport.
+- Tesztek:
+  - DB/RLS 34/34 PASS;
+  - HTTP-smoke 11/11 PASS;
+  - unit 5/5 PASS;
+  - teljes regresszió 590/590 PASS;
+  - tsc, lint, build PASS.
+- Nem tesztelt: a döntés server action böngészős végrehajtása (a DB-réteg tesztelt) és az axe-mérés (F11).

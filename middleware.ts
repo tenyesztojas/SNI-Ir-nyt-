@@ -258,7 +258,7 @@ export async function middleware(request: NextRequest) {
   // A megosztott preferencialap személyes adatot tartalmaz.
   // Crawlerek és cache-ek nem tárolhatják.
   // F6: a Karrier személyes oldalai is; a megosztási token Referer-fejlécben sem szivároghat (no-referrer).
-  if (/^\/vedett-karrier\/(preferencialap|munkaprofil|kepessegek|karrieriranytu|kompatibilitas|hozzajarulas)(\/|$)/.test(path)) {
+  if (/^\/vedett-karrier\/(preferencialap|munkaprofil|kepessegek|karrieriranytu|kompatibilitas|hozzajarulas|szakertoi-validacio)(\/|$)/.test(path)) {
     response.headers.set("X-Robots-Tag",    "noindex, nofollow");
     response.headers.set("Cache-Control",   "private, no-store");
     response.headers.set("Pragma",          "no-cache");

@@ -4,23 +4,97 @@
   "branch": "claude/wizardly-ritchie-cqikhn",
   "production_untouched": true,
   "work_packages": {
-    "F8.1": { "status": "PASS", "note": "meglévő anyagok feltérképezve; v0.5 csomag és O*NET/ESCO nyersfájlok NINCSENEK a repóban/konténerben" },
-    "F8.2": { "status": "PASS", "artifact": "docs/vedett-karrier/reference/v06-methodology.json", "note": "51 aldimenzió: 2→14, 3→17, 4→20 (3 korábbi 2-es hipotézis indokoltan visszaminősítve)" },
-    "F8.3": { "status": "PASS", "artifact": "scripts/vk-test-env/reference-pipeline-v06.mjs", "tests": "__tests__/vedett-karrier/vk-reference-pipeline-v06.test.ts 12/12" },
-    "F8.4": { "status": "BLOCKED", "missing": ["v0.5 csomag (vk-reference-data-v1.json)", "O*NET 31.0 Work Context.txt + Abilities.txt", "családok→SOC megfeleltetés (vagy a v0.5 forráskövetése)"], "next": "Windows: reference-pipeline-v06.mjs futtatása a valódi fájlokkal" },
-    "F8.5": { "status": "NOT_STARTED" },
-    "F9": { "status": "NOT_STARTED" },
-    "F10": { "status": "NOT_STARTED" },
-    "F11": { "status": "NOT_STARTED" },
-    "F12": { "status": "NOT_STARTED" },
-    "F13": { "status": "NOT_STARTED" },
-    "F14": { "status": "NOT_STARTED" },
-    "F15.1": { "status": "NOT_STARTED" },
-    "F15.2": { "status": "NOT_STARTED" },
-    "F15.3": { "status": "NOT_STARTED" },
-    "F15.4": { "status": "NOT_STARTED" }
+    "F8.1": {
+      "status": "PASS",
+      "note": "meglévő anyagok feltérképezve; v0.5 csomag és O*NET/ESCO nyersfájlok NINCSENEK a repóban/konténerben"
+    },
+    "F8.2": {
+      "status": "PASS",
+      "artifact": "docs/vedett-karrier/reference/v06-methodology.json",
+      "note": "51 aldimenzió: 2→14, 3→17, 4→20 (3 korábbi 2-es hipotézis indokoltan visszaminősítve)"
+    },
+    "F8.3": {
+      "status": "PASS",
+      "artifact": "scripts/vk-test-env/reference-pipeline-v06.mjs",
+      "tests": "__tests__/vedett-karrier/vk-reference-pipeline-v06.test.ts 12/12"
+    },
+    "F8.4": {
+      "status": "BLOCKED",
+      "missing": [
+        "v0.5 csomag (vk-reference-data-v1.json)",
+        "O*NET 31.0 Work Context.txt + Abilities.txt",
+        "családok→SOC megfeleltetés (vagy a v0.5 forráskövetése)"
+      ],
+      "next": "Windows: reference-pipeline-v06.mjs futtatása a valódi fájlokkal"
+    },
+    "F8.5": {
+      "status": "PARTIAL",
+      "done": "a v0.6 pipeline kimenete (szintetikus) betölthető a validációs csomagba (validation-batch-import.mjs, helyi DB: dry-run, apply, duplikátum → STOP)",
+      "blocked": "valódi v0.6 kimenet hiányzik (F8.4 BLOCKED: v0.5 csomag, O*NET 31.0, crosswalk)"
+    },
+    "F9": {
+      "status": "DONE_LOCAL",
+      "commits": [
+        "5af28cc",
+        "(F9 UI commit)"
+      ],
+      "migration": "20261223000000_vedett_karrier_expert_validation.sql",
+      "tests": {
+        "db_rls": "34/34 PASS (helyi PG 17.6 + GoTrue + PostgREST)",
+        "http_smoke": "11/11 PASS (next start + helyi Supabase)",
+        "unit": "5/5 PASS",
+        "regression": "590/590 PASS",
+        "tsc_lint_build": "PASS"
+      },
+      "not_tested": [
+        "döntés-mentés szerverművelete böngészőből (a DB-guard/RLS rétege tesztelt; a server action csak build- és típusszinten)",
+        "axe/WCAG automatizált mérés (F11-ben)"
+      ],
+      "production": "NEM alkalmazva – külön jóváhagyás kell"
+    },
+    "F10": {
+      "status": "DONE_LOCAL",
+      "commits": [
+        "e403ccb",
+        "a301f1f"
+      ],
+      "tests": "13/13 PASS",
+      "note": "motor változatlan; magyarázó réteg (explain.ts) kész, UI-integráció F11"
+    },
+    "F11": {
+      "status": "NOT_STARTED"
+    },
+    "F12": {
+      "status": "NOT_STARTED"
+    },
+    "F13": {
+      "status": "NOT_STARTED"
+    },
+    "F14": {
+      "status": "NOT_STARTED"
+    },
+    "F15.1": {
+      "status": "NOT_STARTED"
+    },
+    "F15.2": {
+      "status": "NOT_STARTED"
+    },
+    "F15.3": {
+      "status": "NOT_STARTED"
+    },
+    "F15.4": {
+      "status": "NOT_STARTED"
+    }
   },
-  "migrations": [],
+  "migrations": [
+    {
+      "version": "20261223000000",
+      "name": "vedett_karrier_expert_validation",
+      "additive": true,
+      "local_applied": true,
+      "production_applied": false
+    }
+  ],
   "known_issues": [],
-  "next_step": "F8.5 import-ellenőrzés + F9 validációs adatmodell"
+  "next_step": "F15.1 push-stderr osztályozó, F15.4 folytatási állapotgép, majd F11 (explain UI, piktogramok)"
 }
