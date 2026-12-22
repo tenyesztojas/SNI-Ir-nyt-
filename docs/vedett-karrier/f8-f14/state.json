@@ -36,7 +36,7 @@
       "status": "DONE_LOCAL",
       "commits": [
         "5af28cc",
-        "(F9 UI commit)"
+        "bda3078"
       ],
       "migration": "20261223000000_vedett_karrier_expert_validation.sql",
       "tests": {
@@ -74,7 +74,10 @@
       "status": "NOT_STARTED"
     },
     "F15.1": {
-      "status": "NOT_STARTED"
+      "status": "DONE_LOCAL",
+      "tests": "3/3 PASS (11 hibatípus, titokmaszkolás)",
+      "file": "scripts/vk-release/git-push-classify.mjs",
+      "note": "talált és javított hiba: 'Authorization: Bearer <token>' maszkolása; a PS-telepítőbe kötés a következő runner-csomagban"
     },
     "F15.2": {
       "status": "NOT_STARTED"
@@ -96,5 +99,5 @@
     }
   ],
   "known_issues": [],
-  "next_step": "F15.1 push-stderr osztályozó, F15.4 folytatási állapotgép, majd F11 (explain UI, piktogramok)"
+  "next_step": "F11 (explain.ts hat kategóriája a kompatibilitási UI-ba, piktogramok, 'Nem tudom' kezelés), F15.4, F12, F13, F15.2/3, F14 (privát), Windows runner"
 }
