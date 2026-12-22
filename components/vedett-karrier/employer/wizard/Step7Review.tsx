@@ -15,6 +15,7 @@ import type { JobRoleRow, WorkplaceRow, JobRoleEnvValueRow } from '../../../../l
 import type { VkmmSubDimension } from '../../../../lib/vedett-karrier/types/index'
 import { VKMM_DIMENSIONS } from '../../../../lib/vedett-karrier/seed/vkmm-seed'
 import VkmmIcon from '../../VkmmIcon'
+import QualityPanel from './QualityPanel'
 
 interface Props {
   role: JobRoleRow
@@ -162,6 +163,9 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
           )
         })}
       </section>
+
+      {/* ─── F12: adatminőségi visszajelzés (nem pontszám, a kaput nem érinti) ─── */}
+      <QualityPanel envValues={savedEnvValues} subs={allSubDimensions} dimensions={VKMM_DIMENSIONS} />
 
       {/* ─── Aktiválás ─── */}
       {!activated && (
