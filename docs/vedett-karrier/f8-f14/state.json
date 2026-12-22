@@ -62,7 +62,23 @@
       "note": "motor változatlan; magyarázó réteg (explain.ts) kész, UI-integráció F11"
     },
     "F11": {
-      "status": "NOT_STARTED"
+      "status": "PARTIAL_DONE_LOCAL",
+      "done": [
+        "kompatibilitási oldal: 'Röviden' egyszerű összefoglaló az explain.ts hat kategóriájával (motor változatlan)",
+        "egyszerű/részletes nézet (?nezet=egyszeru), a részletes nézet tartalma változatlan",
+        "kategória-piktogramok + a meglévő VkmmIcon dimenzió-piktogramjainak újrahasznosítása (nincs párhuzamos rendszer)",
+        "rákérdező mondatok a felhasználó szavaival; 'nincs adat' ≠ 'nem adtál meg igényt'"
+      ],
+      "tests": {
+        "render_axe": "16/16 PASS (SWC-render + axe WCAG 2.1 A/AA, Tailwind nélkül)",
+        "unit_regression": "593/593 PASS",
+        "tsc_build": "PASS"
+      },
+      "not_done": [
+        "'Nem tudom / Helyzettől függ / Nem szeretnék válaszolni' külön válaszlehetőségek a Munkaprofil-varázslóban (adatmodell-döntést igényel: is_unknown mellett új ok-mező)",
+        "teljes oldalas axe-mérés a valódi kompatibilitási oldalon (fixtúra: hozzájárulás + profil + aktív munkakör) – a meglévő Windows E2E-runnerbe kötendő",
+        "kontrasztmérés a valódi CSS-sel"
+      ]
     },
     "F12": {
       "status": "NOT_STARTED"
@@ -77,7 +93,10 @@
       "status": "DONE_LOCAL",
       "tests": "3/3 PASS (11 hibatípus, titokmaszkolás)",
       "file": "scripts/vk-release/git-push-classify.mjs",
-      "note": "talált és javított hiba: 'Authorization: Bearer <token>' maszkolása; a PS-telepítőbe kötés a következő runner-csomagban"
+      "note": "talált és javított hiba: 'Authorization: Bearer <token>' maszkolása; a PS-telepítőbe kötés a következő runner-csomagban",
+      "commits": [
+        "43ebc14"
+      ]
     },
     "F15.2": {
       "status": "NOT_STARTED"
@@ -99,5 +118,5 @@
     }
   ],
   "known_issues": [],
-  "next_step": "F11 (explain.ts hat kategóriája a kompatibilitási UI-ba, piktogramok, 'Nem tudom' kezelés), F15.4, F12, F13, F15.2/3, F14 (privát), Windows runner"
+  "next_step": "F15.4 folytatási állapotgép, F12 munkáltatói minőségi visszajelzés, F13 pilot readiness, F15.2/F15.3, F14 (privát), Windows runner"
 }

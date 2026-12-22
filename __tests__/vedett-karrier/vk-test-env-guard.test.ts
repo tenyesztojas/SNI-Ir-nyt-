@@ -58,7 +58,10 @@ describe('Karrier tesztkörnyezet – manifest és titkok', () => {
     assert.doesNotMatch(files, /20260922_vedett_karrier_easy_language|_vedettmunka\.sql|vm_attributes|vm_pictogram/)
   })
   it('a szkriptek nem írnak ki kulcsot, és a hitelesítő fájl gitignore-olt', () => {
-    for (const f of readdirSync('scripts/vk-test-env')) {
+    // alkönyvtárakkal együtt (pl. render/) – minden szkriptfájl átvizsgálva
+    const files = (readdirSync('scripts/vk-test-env', { recursive: true }) as string[]).filter(f => /\.(m?js|ts|ps1|sh)$/.test(f))
+    assert.ok(files.length > 10)
+    for (const f of files) {
       const src = readFileSync(`scripts/vk-test-env/${f}`, 'utf8')
       assert.doesNotMatch(src, /console\.log\([^)]*(SERVICE_ROLE_KEY|PASSWORD|service\b|password\b)\s*\)/i, f)
     }

@@ -31,10 +31,11 @@ import {
 } from '../../../../lib/vedett-karrier/compatibility/data'
 import type { CompatibilityResult } from '../../../../lib/vedett-karrier/types'
 import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
+import ExplainedSummary from '../../../../components/vedett-karrier/compatibility/ExplainedSummary'
 
 interface Props {
   params: Promise<{ jobRoleId: string }>
-  searchParams?: Promise<{ filter?: string }>
+  searchParams?: Promise<{ filter?: string; nezet?: string }>
 }
 
 export async function generateMetadata(props: Props) {
@@ -208,6 +209,9 @@ export default async function KompatibilitasPage(props: Props) {
 
   // Filter (searchParams alapján – NEM ranking, NEM score)
   const filter = searchParams?.filter ?? 'all'
+  // F11: egyszerű nézet (csak az összefoglaló) – a részletes nézet az alapértelmezés, változatlan tartalommal
+  const simple = searchParams?.nezet === 'egyszeru'
+  const base = `/vedett-karrier/kompatibilitas/${params.jobRoleId}`
   const filterLabel: Record<string, string> = {
     all:        'Mind',
     load_point: 'Ez nehéz lehet neked',
@@ -262,6 +266,17 @@ export default async function KompatibilitasPage(props: Props) {
           </div>
         )}
 
+        {results.length > 0 && (
+          <nav aria-label="Nézet" className="mb-4 flex gap-2 text-sm">
+            <Link href={`${base}?nezet=egyszeru`} aria-current={simple ? 'page' : undefined} className={`rounded-full border px-3 py-1 ${simple ? 'bg-sni-brand-teal border-sni-brand-teal' : 'bg-white border-gray-200'}`}>Egyszerű nézet</Link>
+            <Link href={base} aria-current={simple ? undefined : 'page'} className={`rounded-full border px-3 py-1 ${simple ? 'bg-white border-gray-200' : 'bg-sni-brand-teal border-sni-brand-teal'}`}>Részletes nézet</Link>
+          </nav>
+        )}
+        {results.length > 0 && (
+          <ExplainedSummary results={results} subDimensions={activeSubs} context={{ source: 'employer' }} detailHref={base} />
+        )}
+
+        {!simple && (<>
         {/* Summary kártyák – darabszám, NEM percentage */}
         {results.length > 0 && (
           <section className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-6">
@@ -407,6 +422,8 @@ export default async function KompatibilitasPage(props: Props) {
             })}
           </section>
         )}
+
+        </>)}
 
         {/* Összehasonlított szempontok száma (nem score, nem rank) */}
         <p className="text-xs text-gray-500 text-center mt-6">
