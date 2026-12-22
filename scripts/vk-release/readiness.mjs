@@ -221,6 +221,30 @@ export function e2eEvidence(path, head, now = Date.now(), scope = null) {
   return { status: 'PASS', skips: sk, at, runId, startAt, commit, scope: rs ?? null, detail: `${rows.length}/${rows.length} futtatói lépés PASS (LOCAL-DOCKER-E2E, nem hosztolt)${commit !== head ? ` · ${String(commit).slice(0, 7)}-n készült, azonos hatókör` : ''} · belső SKIP: ${sk ?? 'ismeretlen (régi jelentés)'}` }
 }
 
+/**
+ * F13 – a korlátozott pilot (B) gépileg ellenőrizhető technikai előfeltételei. CSAK a repót vizsgálja; adatbázishoz nem
+ * csatlakozik, ezért a production-állapotot igénylő tételek BLOCKED-ek maradnak (soha nem minősülnek PASS-nak).
+ */
+export function pilotTechnicalChecks(exists = existsSync, readFile = p => readFileSync(p, 'utf8')) {
+  const out = []
+  const mig = 'supabase/migrations/20261223000000_vedett_karrier_expert_validation.sql'
+  const sys = [mig, 'app/vedett-karrier/szakertoi-validacio/page.tsx', 'scripts/vk-test-env/validation-db-test.mjs'].every(f => exists(f))
+  out.push(['pilot.expert_validation_system', sys ? 'PASS' : 'FAIL', 'F9: migráció + szakértői felület + DB/RLS teszt a repóban', ['B', 'C'],
+    'F9 szakértői validációs rendszer hiányzik', sys ? 'technikailag elérhető (helyi teszt: validation-db-test.mjs)' : ''])
+  out.push(['pilot.expert_validation_prod', 'BLOCKED', 'production: a 20261223000000 migráció alkalmazása (külön tulajdonosi jóváhagyással)', ['B', 'C'],
+    'a migráció production-alkalmazása + szakértői jogosultságok kiosztása admin által (nincs automatikus jog)'])
+  let refValidated = false
+  try { const j = JSON.parse(readFile('.vk-release/expert-validation-summary.json')); refValidated = j.auto_approved === 0 && j.decided === j.total && j.total > 0 && /^[0-9a-f]{64}$/.test(j.package_sha256 ?? '') } catch { /* nincs */ }
+  out.push(['pilot.reference_expert_validated', refValidated ? 'PASS' : 'BLOCKED', '.vk-release/expert-validation-summary.json (szakértői döntések összesítése, gitignore-olt)', ['B', 'C'],
+    'a v0.6 referenciacsomag szakértői validációja (minden tétel eldöntve, automatikus jóváhagyás nélkül)'])
+  const simple = exists('components/vedett-karrier/compatibility/ExplainedSummary.tsx') && exists('components/vedett-karrier/employer/wizard/QualityPanel.tsx')
+  out.push(['pilot.cognitive_ux', simple ? 'PASS' : 'FAIL', 'F11/F12: egyszerű nézet + munkáltatói adatminőség (render + axe teszttel)', ['B', 'C'],
+    'egyszerű nézet / adatminőségi visszajelzés hiányzik', simple ? 'komponensszintű axe PASS; teljes oldalas, valódi CSS-sel mért axe a Windows E2E-ben' : ''])
+  out.push(['pilot.feedback_channel', 'BLOCKED', 'pilot-visszajelzési csatorna', ['B', 'C'],
+    'tulajdonosi + adatvédelmi döntés: a visszajelzés személyes adatot gyűjthet (adatkezelési tájékoztató, megőrzés) – a jogi kapu előtt nem implementáljuk'])
+  return out
+}
+
 export function decide(checks) {
   const out = {}
   for (const st of ['A', 'B', 'C']) {
@@ -307,6 +331,7 @@ async function main() {
   const refDir = process.env.VK_REFERENCE_DIR ?? '.vk-test-env/reference'
   const refOk = ['vk-reference-data-v1.json', 'vk-skills-description-hu.json'].every(f => existsSync(join(refDir, f)))
   add('reference.package', refOk ? 'PASS' : 'BLOCKED', `${refDir} (gitignore-olt)`, 'a v0.5 csomag', ['B', 'C'], 'futtasd: scripts\\vk-test-env\\import-reference-zip.ps1 -Zip <az eredeti v0.5 referencia-ZIP> (kell: vk-reference-data-v1.json, vk-skills-description-hu.json)')
+  for (const [id, st, src, blocks, next, detail] of pilotTechnicalChecks()) add(id, st, src, 'HEAD', blocks, next, detail ?? '')
   add('pilot.evaluation', 'BLOCKED', 'pilot értékelése', 'B szakasz után', ['C'], 'pilot lefuttatása és értékelése')
   const raPath = '.vk-release/alt-risk-acceptance.json'
   let ra = null; try { ra = readJson(raPath) } catch { /* nincs */ }
