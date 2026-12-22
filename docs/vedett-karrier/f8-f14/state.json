@@ -78,16 +78,40 @@
         "'Nem tudom / Helyzettől függ / Nem szeretnék válaszolni' külön válaszlehetőségek a Munkaprofil-varázslóban (adatmodell-döntést igényel: is_unknown mellett új ok-mező)",
         "teljes oldalas axe-mérés a valódi kompatibilitási oldalon (fixtúra: hozzájárulás + profil + aktív munkakör) – a meglévő Windows E2E-runnerbe kötendő",
         "kontrasztmérés a valódi CSS-sel"
+      ],
+      "commits": [
+        "d321429"
       ]
     },
     "F12": {
-      "status": "NOT_STARTED"
+      "status": "DONE_LOCAL",
+      "commits": [
+        "642a840"
+      ],
+      "tests": {
+        "unit": "4/4 (12 szintetikus munkahely × 12 profil = 144 kombináció)",
+        "render_axe": "14/14"
+      },
+      "not_done": [
+        "böngészős E2E a 12 munkahellyel a teljes varázslón át (a meglévő employer E2E-be kötendő)"
+      ]
     },
     "F13": {
-      "status": "NOT_STARTED"
+      "status": "DONE_LOCAL",
+      "commits": [
+        "7d0cdd1"
+      ],
+      "tests": "readiness + pilot 29/29",
+      "result": "B és C NO-GO (pilot.expert_validation_prod, reference_expert_validated, feedback_channel BLOCKED)"
     },
     "F14": {
-      "status": "NOT_STARTED"
+      "status": "DONE_PRIVATE",
+      "location": ".vk-private/F14 (gitignore-olt)",
+      "files": {
+        "UZLETI_MODELLEK.md": "362212a2b0f8ea22d209392462f439b980a39f10e8bfda611dd49aa66e4d4562",
+        "penzugyi-modell.xlsx": "d45f7e936ba6fdd49e77f3d9015fea231a75ab7d34a708abda2cb135ad984b55"
+      },
+      "tests": "képletellenőrzés LibreOffice-újraszámolással: PASS"
     },
     "F15.1": {
       "status": "DONE_LOCAL",
@@ -99,13 +123,30 @@
       ]
     },
     "F15.2": {
-      "status": "NOT_STARTED"
+      "status": "DONE_LOCAL",
+      "commits": [
+        "5fb5596"
+      ],
+      "tests": "3/3",
+      "found": "%VAR% kifejtési rés javítva"
     },
     "F15.3": {
-      "status": "NOT_STARTED"
+      "status": "DONE_LOCAL",
+      "commits": [
+        "797098d"
+      ],
+      "tests": {
+        "csp_local": "22/22",
+        "expert_ui_axe_real_css": "6/6 (<main>)"
+      },
+      "finding": "közös lábléc kontraszt 2,53:1 (text-gray-400) – tulajdonosi döntés, más modulokat is érint"
     },
     "F15.4": {
-      "status": "NOT_STARTED"
+      "status": "DONE_LOCAL",
+      "commits": [
+        "dd35971"
+      ],
+      "tests": "4/4"
     }
   },
   "migrations": [
@@ -118,5 +159,10 @@
     }
   ],
   "known_issues": [],
-  "next_step": "F15.4 folytatási állapotgép, F12 munkáltatói minőségi visszajelzés, F13 pilot readiness, F15.2/F15.3, F14 (privát), Windows runner"
+  "next_step": "Windows: vk-f8-f14-runner.ps1 futtatása; F8.4 forrásadatok; F9 migráció production-alkalmazása külön jóváhagyással; F11 'Nem tudom' adatmodell; lábléc-kontraszt döntés",
+  "regression": {
+    "unit": "606/606 PASS",
+    "tsc": "PASS",
+    "build": "PASS (RATE_LIMIT_ENV=development, helyi)"
+  }
 }
