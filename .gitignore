@@ -44,3 +44,6 @@ scripts/vk-backup/selftest-out/
 .platform-test/
 platform-results/
 *.tsbuildinfo
+
+# Védett Karrier F8–F14: privát tulajdonosi/üzleti munkaterület (nem kerül a nyilvános repóba)
+.vk-private/

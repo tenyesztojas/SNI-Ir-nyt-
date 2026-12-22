@@ -1,0 +1,26 @@
+{
+  "schema": "vk-f8-f14-state/1",
+  "base_commit": "0a57e17a65cead2ac80b9f82a557ed6786d29d18",
+  "branch": "claude/wizardly-ritchie-cqikhn",
+  "production_untouched": true,
+  "work_packages": {
+    "F8.1": { "status": "PASS", "note": "meglévő anyagok feltérképezve; v0.5 csomag és O*NET/ESCO nyersfájlok NINCSENEK a repóban/konténerben" },
+    "F8.2": { "status": "PASS", "artifact": "docs/vedett-karrier/reference/v06-methodology.json", "note": "51 aldimenzió: 2→14, 3→17, 4→20 (3 korábbi 2-es hipotézis indokoltan visszaminősítve)" },
+    "F8.3": { "status": "PASS", "artifact": "scripts/vk-test-env/reference-pipeline-v06.mjs", "tests": "__tests__/vedett-karrier/vk-reference-pipeline-v06.test.ts 12/12" },
+    "F8.4": { "status": "BLOCKED", "missing": ["v0.5 csomag (vk-reference-data-v1.json)", "O*NET 31.0 Work Context.txt + Abilities.txt", "családok→SOC megfeleltetés (vagy a v0.5 forráskövetése)"], "next": "Windows: reference-pipeline-v06.mjs futtatása a valódi fájlokkal" },
+    "F8.5": { "status": "NOT_STARTED" },
+    "F9": { "status": "NOT_STARTED" },
+    "F10": { "status": "NOT_STARTED" },
+    "F11": { "status": "NOT_STARTED" },
+    "F12": { "status": "NOT_STARTED" },
+    "F13": { "status": "NOT_STARTED" },
+    "F14": { "status": "NOT_STARTED" },
+    "F15.1": { "status": "NOT_STARTED" },
+    "F15.2": { "status": "NOT_STARTED" },
+    "F15.3": { "status": "NOT_STARTED" },
+    "F15.4": { "status": "NOT_STARTED" }
+  },
+  "migrations": [],
+  "known_issues": [],
+  "next_step": "F8.5 import-ellenőrzés + F9 validációs adatmodell"
+}

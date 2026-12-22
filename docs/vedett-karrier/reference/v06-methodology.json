@@ -1,0 +1,86 @@
+{
+  "schema": "vk-v06-methodology/1",
+  "status": "TERVEZET – szakmailag nem validált; a transzformációk hipotézisek, minden kimenet validation_status=unvalidated",
+  "methodology_ref": "VK-REF-METHOD v0.6-draft",
+  "categories": {
+    "1": "közvetlenül forrásból meghatározható",
+    "2": "dokumentált transzformációval meghatározható",
+    "3": "csak szakértői validációval meghatározható",
+    "4": "csak konkrét munkáltatói / munkahelyi adatból meghatározható",
+    "5": "megfelelő bizonyíték hiányában nem meghatározható"
+  },
+  "general_limits_hu": [
+    "Az O*NET amerikai foglalkozási átlagot ír le (válaszadói átlag); nem magyar munkahelyi tény, és nem egy konkrét munkahely leírása.",
+    "Egy munkakörcsaládon belül a konkrét munkahelyek jelentősen eltérhetnek: a családszintű érték csak tájékoztató előzetes érték.",
+    "A konkrét munkahely job_role_env_values adatai mindig elsőbbséget élveznek.",
+    "Hiányzó érték soha nem 0 és nem alkalmatlanság: status=unknown, érték nélkül."
+  ],
+  "sources": {
+    "onet": { "name": "O*NET Database", "expected_version": "31.0", "license": "CC BY 4.0", "url": "https://www.onetcenter.org/database.html",
+              "attribution": "O*NET 31.0 Database, U.S. Department of Labor, Employment and Training Administration (USDOL/ETA). Used under CC BY 4.0.",
+              "files": { "work_context": "Work Context.txt", "abilities": "Abilities.txt" } }
+  },
+  "scales": {
+    "CX": { "source": "onet", "file": "work_context", "unit": "válaszadói átlag", "range": [1, 5], "meaning_hu": "Work Context kontextus-skála (gyakoriság / mérték / fontosság, elemenként eltérő horgonyokkal)" },
+    "IM": { "source": "onet", "file": "abilities", "unit": "értékelői átlag", "range": [1, 5], "meaning_hu": "Abilities fontosság (Importance)" }
+  },
+  "transformations": {
+    "onet_cx_band_v1": {
+      "description_hu": "Elemenként: CX-átlag (1–5) → kerekítés a legközelebbi egészre (fél felfelé), 1..5 közé szorítva. Több elem esetén a sávok maximuma (a leginkább igénybe vevő csatorna dönt).",
+      "target": "ordinal 1..5", "assumption_hu": "A CX horgonyai és a VKMM sávcímkéi azonos irányúak; a gyakorisági horgony intenzitás-sávként értelmezése HIPOTÉZIS.",
+      "aggregation": "family_median_of_occupation_bands_if_spread_le_1", "default_uncertainty": "medium"
+    },
+    "onet_im_band_max_v1": {
+      "description_hu": "Elemenként: IM-átlag (1–5) → kerekítés, 1..5; több elem esetén maximum.",
+      "target": "ordinal 1..5", "assumption_hu": "A képességfontosság nem azonos a fizikai igénybevétel mértékével – erős fogalmi közelítés.",
+      "aggregation": "family_median_of_occupation_bands_if_spread_le_1", "default_uncertainty": "high"
+    },
+    "onet_cx_frequency_v1": {
+      "description_hu": "CX gyakorisági horgony → VKMM gyakorisági opció rögzített táblával: 1→none, 2→rare, 3→rare, 4→regular, 5→regular. A 'central' (a munka központi része) gyakoriságból nem vezethető le, ezért sosem kerül kiosztásra.",
+      "target": "frequency", "table": { "1": "none", "2": "rare", "3": "rare", "4": "regular", "5": "regular" },
+      "aggregation": "family_mode_of_occupation_options_if_unique", "default_uncertainty": "medium"
+    }
+  },
+  "aggregation_rules": {
+    "family_median_of_occupation_bands_if_spread_le_1": "A családhoz rendelt foglalkozások sávjainak mediánja (páros darabszámnál az alsó medián – konzervatív, nem átlag); ha a legnagyobb és legkisebb sáv különbsége > 1 → ambiguous_across_occupations → unknown.",
+    "family_mode_of_occupation_options_if_unique": "Egyértelmű módusz; holtversenynél ambiguous_across_occupations → unknown.",
+    "exclusions": "Recommend Suppress = Y sorok kizárva; hiányzó elem/foglalkozás → az adott foglalkozás kimarad; ha nem marad foglalkozás → unknown (no_source_data)."
+  },
+  "sub_dimensions": {
+    "env_noise": { "cat": 2, "transformation": "onet_cx_band_v1", "elements": [{ "scale": "CX", "name": "Sounds, Noise Levels Are Distracting or Uncomfortable" }], "uncertainty": "medium",
+      "limits_hu": "Gyakorisági horgony (milyen gyakran zavaró), nem decibelszint; nyitott irodák, gyártócsarnokok között nagy szórás.", "validation_hu": "Szakértő: a gyakoriság → zajszint-sáv megfeleltetés irányának és sávhatárainak megerősítése." },
+    "env_light": { "cat": 3, "transformation": null, "elements": [{ "scale": "CX", "name": "Extremely Bright or Inadequate Lighting" }], "uncertainty": "high",
+      "limits_hu": "Az elem kétpólusú (túl erős VAGY elégtelen fény) – egyetlen VKMM-irányra nem vetíthető transzformációval (a korábbi 2. kategóriás hipotézis visszaminősítve).", "validation_hu": "Szakértői értékelés munkakörcsaládonként." },
+    "env_crowding": { "cat": 2, "transformation": "onet_cx_band_v1", "elements": [{ "scale": "CX", "name": "Physical Proximity" }], "uncertainty": "medium",
+      "limits_hu": "Fizikai közelség munkatársakhoz; a helyiség zsúfoltságát csak részben fedi.", "validation_hu": "Horgonyok összevetése a VKMM sávcímkéivel." },
+    "comm_phone": { "cat": 2, "transformation": "onet_cx_frequency_v1", "elements": [{ "scale": "CX", "name": "Telephone Conversations" }], "uncertainty": "medium",
+      "limits_hu": "A 'central' opció nem vezethető le; magyar ügyfélszolgálati gyakorlat eltérhet.", "validation_hu": "Táblázat (1–5 → opció) megerősítése." },
+    "comm_verbal_direct": { "cat": 2, "transformation": "onet_cx_band_v1", "elements": [{ "scale": "CX", "name": "Face-to-Face Discussions" }], "uncertainty": "medium",
+      "limits_hu": "Gyakoriság, nem a beszélgetések hossza vagy nehézsége.", "validation_hu": "Sávirány megerősítése (RANGE_PREFERENCE)." },
+    "comm_written": { "cat": 2, "transformation": "onet_cx_band_v1", "elements": [{ "scale": "CX", "name": "E-Mail" }, { "scale": "CX", "name": "Letters and Memos" }], "uncertainty": "medium",
+      "limits_hu": "Két csatorna maximuma; a csevegőalkalmazásokat egyik elem sem fedi.", "validation_hu": "A maximum-szabály megerősítése." },
+    "comm_customer": { "cat": 2, "transformation": "onet_cx_band_v1", "elements": [{ "scale": "CX", "name": "Deal With External Customers" }], "uncertainty": "medium",
+      "limits_hu": "Fontossági horgony; az ügyfélkapcsolat jellege (telefon/személyes) nem különül el.", "validation_hu": "Sávirány megerősítése." },
+    "social_collaboration": { "cat": 2, "transformation": "onet_cx_band_v1", "elements": [{ "scale": "CX", "name": "Work With Work Group or Team" }], "uncertainty": "medium",
+      "limits_hu": "Csapatmunka fontossága, nem a kooperáció formája.", "validation_hu": "Sávirány megerősítése." },
+    "social_public_contact": { "cat": 2, "transformation": "onet_cx_band_v1", "elements": [{ "scale": "CX", "name": "Deal With External Customers" }, { "scale": "CX", "name": "Contact With Others" }], "uncertainty": "medium",
+      "limits_hu": "A 'Contact With Others' belső kapcsolatokat is tartalmaz – a maximum túlbecsülhet.", "validation_hu": "Szakértő döntse el, megtartható-e a második elem." },
+    "task_repetition": { "cat": 2, "transformation": "onet_cx_band_v1", "elements": [{ "scale": "CX", "name": "Importance of Repeating Same Tasks" }], "uncertainty": "medium",
+      "limits_hu": "Fontossági horgony.", "validation_hu": "Sávirány megerősítése (RANGE_PREFERENCE)." },
+    "time_schedule_variability": { "cat": 3, "transformation": null, "elements": [{ "scale": "CT", "name": "Work Schedules" }], "uncertainty": "high",
+      "limits_hu": "Kategoriális (rendszeres / rendszertelen / szezonális) százalékeloszlás – ordinális sávra nem transzformálható dokumentált szabállyal (visszaminősítve).", "validation_hu": "Szakértői értékelés; konkrét munkahelyen munkáltatói adat." },
+    "time_deadline_pressure": { "cat": 2, "transformation": "onet_cx_band_v1", "elements": [{ "scale": "CX", "name": "Time Pressure" }], "uncertainty": "medium",
+      "limits_hu": "Gyakorisági horgony (milyen gyakran szoros határidő).", "validation_hu": "Sávirány megerősítése." },
+    "autonomy_pace": { "cat": 3, "transformation": null, "elements": [{ "scale": "CX", "name": "Pace Determined by Speed of Equipment" }], "uncertainty": "high",
+      "limits_hu": "Fordított konstrukció (gépi ütem = kisebb önálló tempó) és csak gépi munkára értelmes; irodai munkáknál félrevezető (visszaminősítve).", "validation_hu": "Szakértői értékelés." },
+    "autonomy_decision": { "cat": 2, "transformation": "onet_cx_band_v1", "elements": [{ "scale": "CX", "name": "Freedom to Make Decisions" }], "uncertainty": "medium",
+      "limits_hu": "Döntési szabadság mértéke; a magyar munkaszervezési kultúra eltérhet.", "validation_hu": "Sávirány megerősítése (RANGE_PREFERENCE)." },
+    "physical_fine_motor": { "cat": 2, "transformation": "onet_im_band_max_v1", "elements": [{ "scale": "IM", "name": "Finger Dexterity" }, { "scale": "IM", "name": "Manual Dexterity" }], "uncertainty": "high",
+      "limits_hu": "Képességfontosság, nem környezeti igénybevétel – erős közelítés.", "validation_hu": "Szakértő döntse el, elfogadható-e közelítésként." },
+    "physical_repetitive_motion": { "cat": 2, "transformation": "onet_cx_band_v1", "elements": [{ "scale": "CX", "name": "Spend Time Making Repetitive Motions" }], "uncertainty": "medium",
+      "limits_hu": "Időarány-horgony.", "validation_hu": "Sávirány megerősítése." },
+    "physical_outdoor": { "cat": 2, "transformation": "onet_cx_band_v1", "elements": [{ "scale": "CX", "name": "Outdoors, Exposed to Weather" }, { "scale": "CX", "name": "Outdoors, Under Cover" }], "uncertainty": "medium",
+      "limits_hu": "Két elem maximuma; az évszakos eltérést nem kezeli.", "validation_hu": "Sávirány megerősítése (RANGE_PREFERENCE)." }
+  },
+  "inherit_from_v06_source_mapping": "A fenti listában nem szereplő aldimenziók besorolása a v06-source-mapping.json szerinti (3 → 3, 4 → 4); transzformáció nincs, a pipeline ezekre nem állít elő értéket."
+}
