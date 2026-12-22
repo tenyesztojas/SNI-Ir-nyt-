@@ -15,6 +15,7 @@
 import { execSync, spawnSync } from 'node:child_process'
 import { evaluateDeps, loadRegister, runAudit, readJson } from './dep-gate.mjs'
 import { scopeKey } from './evidence-scope.mjs'
+import { spawnSyncSafe } from './spawn-safe.mjs'
 import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -313,11 +314,11 @@ async function main() {
   else {
     const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', UPSTASH_REDIS_REST_URL: 'https://build-check.invalid', UPSTASH_REDIS_REST_TOKEN: 'build-check-dummy',
       NEXT_PUBLIC_SUPABASE_URL: 'https://build-check.invalid', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'build-check-dummy', SUPABASE_SERVICE_ROLE_KEY: 'build-check-dummy' }
-    const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx', o = { encoding: 'utf8', env, shell: process.platform === 'win32' }
-    const t = spawnSync(npx, ['tsc', '--noEmit', '-p', '.'], o)
+    const o = { encoding: 'utf8', env }   // F15.2: DEP0190-mentes indítás (spawn-safe.mjs)
+    const t = spawnSyncSafe('npx', ['tsc', '--noEmit', '-p', '.'], o)
     // a három ellenőrzés egymástól független: egyik hibája sem hagyja ki a másikat (a teljes kép mindig elkészül)
-    const l = spawnSync(npx, ['next', 'lint'], o)   // hiba = FAIL; más modulok meglévő figyelmeztetései nem blokkolnak
-    const b = spawnSync(npx, ['next', 'build'], o)
+    const l = spawnSyncSafe('npx', ['next', 'lint'], o)   // hiba = FAIL; más modulok meglévő figyelmeztetései nem blokkolnak
+    const b = spawnSyncSafe('npx', ['next', 'build'], o)
     try { execSync('git checkout -q -- next-env.d.ts', { stdio: 'ignore' }) } catch { /* nincs változás */ }
     const ok = r => r.status === 0 ? 'OK' : 'HIBA'
     add('build.production', t.status === 0 && l.status === 0 && b.status === 0 ? 'PASS' : 'FAIL', 'tsc --noEmit + next lint + next build (nem titkos .invalid build-változók)', 'HEAD', ['A', 'B', 'C'],

@@ -7,7 +7,7 @@
 //  - moderate/low                                   → nem blokkol, de a jelentés felsorolja
 // A zárt Karrier-funkciókapu és a hosztolt teszt hiányára adott tulajdonosi kockázatelfogadás ezt NEM írja felül.
 import { existsSync, readFileSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
+import { spawnSyncSafe } from './spawn-safe.mjs'
 
 export const REGISTER_PATH = 'docs/security/dependency-risk-register.json'
 export const readJson = p => JSON.parse(readFileSync(p, 'utf8').replace(/^\uFEFF/, ''))
@@ -48,7 +48,6 @@ export function evaluateDeps(audit, register, now = Date.now()) {
 
 /** npm audit futtatása (production vagy teljes). Hálózati hiba esetén null (→ fail-closed). */
 export function runAudit(omitDev = true) {
-  const win = process.platform === 'win32'
-  const r = spawnSync(win ? 'npm.cmd' : 'npm', ['audit', ...(omitDev ? ['--omit=dev'] : []), '--json'], { encoding: 'utf8', shell: win, maxBuffer: 64 << 20 })
+  const r = spawnSyncSafe('npm', ['audit', ...(omitDev ? ['--omit=dev'] : []), '--json'], { encoding: 'utf8', maxBuffer: 64 << 20 })   // F15.2: DEP0190-mentes
   try { return JSON.parse(r.stdout) } catch { return null }
 }
