@@ -25,7 +25,7 @@ for (const key of ['iroda-csendes', 'konyha', 'ures']) {
 ok(pages[0][2].includes('Részletes leírás') && !pages[0][2].includes('Javaslatok'), 'teljes leírás: „Részletes leírás”, nincs javaslat')
 ok(pages[2][2].includes('Hiányos leírás') && pages[2][2].includes('Egy-két válasz is sokat segít'), 'üres leírás: „Hiányos leírás” + területenkénti javaslat')
 const { chromium } = require('playwright')
-const b = await chromium.launch(process.env.VK_CHROMIUM_PATH ? { executablePath: process.env.VK_CHROMIUM_PATH } : {})
+const b = await chromium.launch(process.env.VK_CHROMIUM_PATH ? { executablePath: process.env.VK_CHROMIUM_PATH } : { channel: process.env.E2E_BROWSER_CHANNEL || undefined })
 for (const [key, html] of pages) {
   const page = await b.newPage()
   await page.setContent(`<!doctype html><html lang="hu"><head><meta charset="utf-8"><title>Teszt</title></head><body><main>${html}</main></body></html>`)

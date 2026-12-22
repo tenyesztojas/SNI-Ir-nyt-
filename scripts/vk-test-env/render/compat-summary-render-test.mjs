@@ -66,7 +66,7 @@ const longestS = prose.flatMap(t => t.split(/[.!?]/)).sort((x, y) => y.trim().sp
 ok(longest <= 25, `rövid mondatok (leghosszabb: ${longest} szó ≤ 25)`, longestS)
 
 const { chromium } = require('playwright')
-const b = await chromium.launch(process.env.VK_CHROMIUM_PATH ? { executablePath: process.env.VK_CHROMIUM_PATH } : {}); const page = await b.newPage()
+const b = await chromium.launch(process.env.VK_CHROMIUM_PATH ? { executablePath: process.env.VK_CHROMIUM_PATH } : { channel: process.env.E2E_BROWSER_CHANNEL || undefined }); const page = await b.newPage()
 await page.setContent(`<!doctype html><html lang="hu"><head><meta charset="utf-8"><title>Teszt</title></head><body><main>${html}</main></body></html>`)
 await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
 const v = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] })).violations.map(x => ({ id: x.id, impact: x.impact, n: x.nodes.length })))

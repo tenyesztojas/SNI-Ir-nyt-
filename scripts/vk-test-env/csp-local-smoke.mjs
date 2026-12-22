@@ -16,7 +16,7 @@ const PAGES = ['/vedett-karrier', '/vedett-karrier/munkakorcsaladok', '/vedett-k
 let fail = 0, n = 0
 const ok = (c, name, why = '') => { n++; console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${c ? '' : ' – ' + why}`); if (!c) fail++ }
 const { chromium } = require('playwright')
-const b = await chromium.launch(process.env.VK_CHROMIUM_PATH ? { executablePath: process.env.VK_CHROMIUM_PATH } : {})
+const b = await chromium.launch(process.env.VK_CHROMIUM_PATH ? { executablePath: process.env.VK_CHROMIUM_PATH } : { channel: process.env.E2E_BROWSER_CHANNEL || undefined })
 const ctx = await b.newContext(); const violations = []; await watchCsp(ctx, violations)
 const consoleErr = []
 for (const path of PAGES) {

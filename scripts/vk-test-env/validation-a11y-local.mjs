@@ -21,7 +21,7 @@ const admin = createClient(api, svc, { auth: { persistSession: false } })
 let fail = 0, n = 0, uid
 const ok = (c, name, why = '') => { n++; console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${c ? '' : ' – ' + why}`); if (!c) fail++ }
 const { chromium } = require('playwright')
-const b = await chromium.launch(env.VK_CHROMIUM_PATH ? { executablePath: env.VK_CHROMIUM_PATH } : {})
+const b = await chromium.launch(env.VK_CHROMIUM_PATH ? { executablePath: env.VK_CHROMIUM_PATH } : { channel: env.E2E_BROWSER_CHANNEL || undefined })
 try {
   const batch = (await db.query('select id from vk_validation_batches where code=$1', [code])).rows[0]; if (!batch) throw new Error('nincs csomag')
   const email = `vka11y-${Date.now()}@e2e.invalid`, password = `T${Date.now()}!aA1`
