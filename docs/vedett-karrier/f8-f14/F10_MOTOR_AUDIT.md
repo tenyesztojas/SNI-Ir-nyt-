@@ -16,7 +16,7 @@ Hatókör: `compatibility/engine.ts`, `handlers.ts`, `discovery/family-env.ts`, 
 | 7 | Kettős súlyozás / duplikáció | RENDBEN – Map-alapú: kétszer megadott adat nem hat kétszer (metamorf teszt) |
 | 8 | Összesített pontszám, rangsor | NINCS – az összegzés darabszám; teszt tiltja a score/percentage/rank/suitability mezőt |
 | 9 | Egy dimenzió aránytalan hatása | NINCS – aldimenziónként független; metamorf teszt: egy érték változása csak a saját megállapítását módosítja |
-| 10 | Összehasonlítási típusok | 5 típus (HI 27, RP 8, SM 7, BP 6, FR 4 – a seed szerint) mind lefedve |
+| 10 | Összehasonlítási típusok | 5 típus (HI 25, RP 10, SM 6, BP 6, FR 4 – a seed szerint, géppel ellenőrizve) mind lefedve |
 | 11 | Fontosság hatása | RENDBEN – csak ACCEPTABLE → CLARIFY; LOAD_POINT-ot soha nem enyhít |
 | 12 | Nyitott szakmai kérdés | HI-ban `acceptable_max` nélkül a `preferred_max` feletti érték LOAD_POINT – dokumentált viselkedés, szakértői megerősítést igényel (nem módosítva) |
 
