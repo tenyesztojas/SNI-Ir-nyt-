@@ -87,8 +87,8 @@ export default function Footer() {
         <div className="mt-8 border-t border-gray-100 pt-6">
           <p className="text-base font-bold text-sni-text">VédettSarok — Itt biztonságban vagy</p>
           <div className="mt-2 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-gray-400">© 2026 VédettSarok — Minden jog fenntartva</p>
-            <p className="text-xs text-gray-400">Nem orvosi, diagnosztikai vagy terápiás eszköz</p>
+            <p className="text-xs text-gray-500">© 2026 VédettSarok — Minden jog fenntartva</p>
+            <p className="text-xs text-gray-500">Nem orvosi, diagnosztikai vagy terápiás eszköz</p>
           </div>
         </div>
       </div>
