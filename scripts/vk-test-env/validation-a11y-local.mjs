@@ -13,7 +13,7 @@ if (process.env.VK_TEST_TARGET !== 'local') { console.error('MEGTAGADVA: csak he
 const env = process.env, api = need(env, 'VK_TEST_SUPABASE_URL'), anon = need(env, 'VK_TEST_ANON_KEY'), svc = need(env, 'VK_TEST_SERVICE_ROLE_KEY'), dbUrl = need(env, 'VK_TEST_DB_URL')
 const app = (env.VK_APP_URL ?? 'http://127.0.0.1:3100').replace(/\/$/, '')
 assertKarrierTestTarget({ env, urls: [api, dbUrl] })
-if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(app)) { console.error('MEGTAGADVA: csak helyi szerver.'); process.exit(2) }
+if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(app)) { console.error('MEGTAGADVA: csak helyi szerver.'); process.exit(2) }
 const code = process.argv.find(a => a.startsWith('--batch-code='))?.slice(13)
 const { createClient } = await import('@supabase/supabase-js'); const pg = (await import('pg')).default
 const db = new pg.Client({ connectionString: dbUrl }); await db.connect()
@@ -28,14 +28,17 @@ try {
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true }); if (error) throw error; uid = data.user.id
   await db.query(`insert into vk_validation_experts (user_id, competences) values ($1,'{environment}')`, [uid])
   const si = await createClient(api, anon, { auth: { persistSession: false } }).auth.signInWithPassword({ email, password }); if (si.error) throw si.error
-  const ctx = await b.newContext()
+  const ctx = await b.newContext({ ignoreHTTPSErrors: true })
   await ctx.addCookies([{ name: `sb-${new URL(api).hostname.split('.')[0]}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(si.data.session)).toString('base64url'), url: app }])
   for (const [label, path] of [['lista', `?batch=${batch.id}&status=all`], ['tétel + döntési űrlap', `?batch=${batch.id}&next=1`], ['csoportosítva', `?batch=${batch.id}&status=all&group=family`]]) {
     for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
       const page = await ctx.newPage(); await page.setViewportSize(vp)
       await page.goto(`${app}/vedett-karrier/szakertoi-validacio${path}`, { waitUntil: 'networkidle' })
+      // Valódi szakértői felület mérése (nem a lezárt/hozzájárulási kapuoldalé): a csomag fejléce látszik
+      const body = await page.locator('main').first().innerText()
+      ok(/Szakértői validáció/.test(body) && !/hozzájárulás szükséges|nem érhető el/i.test(body), `${label} (${vp.width}px): a valódi szakértői felület töltött be`, body.slice(0, 160))
       await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
-      const v = await page.evaluate(async () => (await window.axe.run({ include: [["main"]], exclude: [["footer"]] }, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] })).violations.map(x => ({ id: x.id, impact: x.impact, n: x.nodes.length, where: x.nodes.slice(0, 3).map(nd => nd.html.slice(0, 120) + " | " + (nd.any[0]?.message ?? "").slice(0, 120)) })))
+      const v = await page.evaluate(async () => (await window.axe.run({ include: [["main"], ["footer"]] }, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] })).violations.map(x => ({ id: x.id, impact: x.impact, n: x.nodes.length, where: x.nodes.slice(0, 3).map(nd => nd.html.slice(0, 120) + " | " + (nd.any[0]?.message ?? "").slice(0, 120)) })))
       const serious = v.filter(x => x.impact === 'serious' || x.impact === 'critical')
       ok(serious.length === 0, `${label} (${vp.width}px): axe serious/critical nincs`, JSON.stringify(serious))
       if (v.length) console.log(`      (kisebb súlyú: ${JSON.stringify(v.filter(x => !serious.includes(x)))})`)
