@@ -9,7 +9,6 @@ import { redirect } from 'next/navigation'
 import { getValidationAccess, listBatches, listItems, myCurrentDecisions, itemHistory } from '../../../lib/vedett-karrier/validation/data'
 import { FilterInput, applyFilter, progress, nextItem, itemState, isHomogeneous, homogeneityKey, DECISIONS, DECISION_LABEL_HU, type ValidationItem } from '../../../lib/vedett-karrier/validation/model'
 import { VKMM_SUB_DIMENSIONS, VKMM_DIMENSIONS } from '../../../lib/vedett-karrier/seed/vkmm-seed'
-import { decideAction, bulkDecideAction, reimportAction } from './actions'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Szakértői validáció – Védett Karrier', robots: { index: false, follow: false } }
@@ -37,15 +36,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (!acc.userId) redirect('/belepes')
   if (!acc.isExpert && !acc.isAdmin) {
     return (
-      <main className="mx-auto max-w-2xl p-6">
+      <div className="mx-auto max-w-2xl p-6">
         <h1 className="text-2xl font-semibold">Szakértői validáció</h1>
         <p className="mt-4">Ez a felület csak kijelölt szakértőknek érhető el. A jogosultságot adminisztrátor adhatja meg.</p>
-      </main>
+      </div>
     )
   }
   const batches = await listBatches()
   const batch = batches.find(b => b.id === one('batch')) ?? batches[0]
-  if (!batch) return <main className="mx-auto max-w-3xl p-6"><h1 className="text-2xl font-semibold">Szakértői validáció</h1><p className="mt-4">Még nincs validációs csomag.</p></main>
+  if (!batch) return <div className="mx-auto max-w-3xl p-6"><h1 className="text-2xl font-semibold">Szakértői validáció</h1><p className="mt-4">Még nincs validációs csomag.</p></div>
   const filter = FilterInput.parse({ q: one('q'), family: one('family'), dimension: one('dimension'), status: one('status'), sort: one('sort'), group: one('group') })
   const items = await listItems(batch.id)
   const mine = await myCurrentDecisions(batch.id, acc.userId)
@@ -68,7 +67,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   }
 
   return (
-    <main className="mx-auto max-w-6xl p-4 sm:p-6 space-y-6">
+    <div className="mx-auto max-w-6xl p-4 sm:p-6 space-y-6">
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold">Szakértői validáció</h1>
         <p className="text-sm text-gray-700">Csomag: <strong>{batch.title_hu}</strong> · {batch.dataset_id} {batch.dataset_version} · {batch.status === 'open' ? 'nyitott' : 'lezárt'}</p>
@@ -105,7 +104,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </details>
           )}
           {canDecide ? (
-            <form action={decideAction} className="space-y-3">
+            <form method="post" action="/vedett-karrier/szakertoi-validacio/muvelet" className="space-y-3">
+              <input type="hidden" name="op" value="decide" />
               <input type="hidden" name="batch" value={batch.id} /><input type="hidden" name="itemId" value={selected.id} />
               <fieldset className="space-y-1"><legend className="font-medium">Döntés</legend>
                 {DECISIONS.map(d => <label key={d} className="flex min-h-11 items-center gap-2"><input type="radio" name="decision" value={d} required /> {DECISION_LABEL_HU[d]}</label>)}
@@ -132,7 +132,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <button type="submit" className="min-h-11 rounded border px-3 sm:col-span-3 lg:col-span-6">Szűrés</button>
         </form>
 
-        <form action={bulkDecideAction} className="space-y-3">
+        <form method="post" action="/vedett-karrier/szakertoi-validacio/muvelet" className="space-y-3">
+          <input type="hidden" name="op" value="bulk" />
           <input type="hidden" name="batch" value={batch.id} />
           {groups.map(([title, list]) => (
             <div key={title || 'all'}>
@@ -172,7 +173,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <section aria-labelledby="h-import" className="rounded-xl border p-4 space-y-2">
           <h2 id="h-import" className="font-semibold">Offline döntések visszatöltése (CSV)</h2>
           <p className="text-sm">Csak az ebből a csomagból exportált fájl tölthető vissza. A nem szerkeszthető oszlopok módosítását a sor-ellenőrző kiszűri. Hibás sor esetén semmi nem mentődik.</p>
-          <form action={reimportAction} className="flex flex-wrap items-end gap-3" encType="multipart/form-data">
+          <form method="post" action="/vedett-karrier/szakertoi-validacio/muvelet" className="flex flex-wrap items-end gap-3" encType="multipart/form-data">
+            <input type="hidden" name="op" value="reimport" />
             <input type="hidden" name="batch" value={batch.id} />
             <label className="text-sm">CSV-fájl<input type="file" name="csv" accept=".csv,text/csv" required className="mt-1 block" /></label>
             <label className="text-sm">Mód<select name="mode" className="mt-1 block rounded border p-2"><option value="check">Csak ellenőrzés</option><option value="apply">Ellenőrzés és mentés</option></select></label>
@@ -180,6 +182,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </form>
         </section>
       )}
-    </main>
+    </div>
   )
 }

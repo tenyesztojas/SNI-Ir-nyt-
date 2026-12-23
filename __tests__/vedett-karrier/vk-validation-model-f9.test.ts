@@ -90,3 +90,15 @@ test('CSV export → visszaimport kerek út; módosított sor, ismeretlen sor, d
   assert.match(checkReimport('a;b\r\n1;2', items).errors[0].message, /Hiányzó oszlop/)
   assert.match(checkReimport('', items).errors[0].message, /Üres/)
 })
+
+test('F9 CSRF: azonos eredetű űrlapküldés ellenőrzése (fail-closed)', async () => {
+  const { isSameOriginRequest } = await import('../../lib/vedett-karrier/validation/same-origin.ts')
+  const h = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null })
+  assert.equal(isSameOriginRequest(h({ 'sec-fetch-site': 'same-origin', origin: 'null' })), true, 'no-referrer mellett az Origin „null”')
+  assert.equal(isSameOriginRequest(h({ 'sec-fetch-site': 'cross-site', origin: 'http://a.test', host: 'a.test' })), false)
+  assert.equal(isSameOriginRequest(h({ 'sec-fetch-site': 'same-site', host: 'a.test' })), false)
+  assert.equal(isSameOriginRequest(h({ origin: 'http://a.test:3000', host: 'a.test:3000' })), true)
+  assert.equal(isSameOriginRequest(h({ origin: 'null', host: 'a.test' })), false)
+  assert.equal(isSameOriginRequest(h({ referer: 'https://evil.test/x', host: 'a.test' })), false)
+  assert.equal(isSameOriginRequest(h({ host: 'a.test' })), false)
+})

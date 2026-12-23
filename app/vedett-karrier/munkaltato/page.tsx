@@ -27,7 +27,7 @@ export default async function EmployerDashboardPage() {
   const employer = await getEmployerByUserId(user.id)
   if (!employer) {
     return (
-      <main className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-gray-50">
         <div className="max-w-2xl mx-auto px-4 py-16 text-center">
           <h1 className="text-xl font-bold text-gray-800 mb-4">Nincs munkáltatói fiók</h1>
           <p className="text-sm text-gray-600 mb-6">
@@ -45,7 +45,7 @@ export default async function EmployerDashboardPage() {
             <p className="text-sm font-semibold text-gray-700" role="status">{EMPLOYER_REGISTRATION_CLOSED_MESSAGE}</p>
           )}
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -62,7 +62,7 @@ export default async function EmployerDashboardPage() {
   const workplaceMap = new Map(workplaces.map(w => [w.id, w]))
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50">
       <div className="max-w-4xl mx-auto px-4 py-8">
 
         {/* Header */}
@@ -170,6 +170,6 @@ export default async function EmployerDashboardPage() {
           </>
         )}
       </div>
-    </main>
+    </div>
   )
 }

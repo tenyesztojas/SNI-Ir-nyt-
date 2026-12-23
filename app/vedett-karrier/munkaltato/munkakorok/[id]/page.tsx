@@ -73,7 +73,7 @@ export default async function JobRoleMapPage(props: Props) {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50">
       <div className="max-w-3xl mx-auto px-4 py-8">
 
         {/* Header */}
@@ -227,6 +227,6 @@ export default async function JobRoleMapPage(props: Props) {
           Ez az oldal a munkáltató által megadott adatokat tükrözi. Az SNI nem ellenőrzi az adatok pontosságát.
         </p>
       </div>
-    </main>
+    </div>
   )
 }

@@ -99,7 +99,7 @@ export default async function OpportunityDetailPage(props: Props) {
   const role = await getJobRoleById(opp.job_role_id).catch(() => null)
 
   return (
-    <main className="max-w-2xl mx-auto px-4 py-10">
+    <div className="max-w-2xl mx-auto px-4 py-10">
       {/* Vissza */}
       <Link
         href="/vedett-karrier/lehetosegek"
@@ -194,6 +194,6 @@ export default async function OpportunityDetailPage(props: Props) {
           </Link>
         </div>
       )}
-    </main>
+    </div>
   )
 }

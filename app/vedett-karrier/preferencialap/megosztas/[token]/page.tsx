@@ -38,7 +38,7 @@ export default async function SharedPreferenceDocPage(props: Props) {
   if (!doc) notFound()
 
   return (
-    <main className="max-w-2xl mx-auto px-4 py-10">
+    <div className="max-w-2xl mx-auto px-4 py-10">
       <div className="mb-6 p-3 bg-amber-50 border border-amber-200 rounded text-xs text-amber-800">
         Ez valakinek a munkakörülményekről szóló összefoglalója. Ő osztotta meg veled.
         Ez nem alkalmassági értékelés és nem rangsor.
@@ -58,6 +58,6 @@ export default async function SharedPreferenceDocPage(props: Props) {
       <div className="mt-8 text-xs text-gray-500">
         Készült a <Link href="/vedett-karrier" className="underline">Védett Karrier</Link> rendszerben.
       </div>
-    </main>
+    </div>
   )
 }

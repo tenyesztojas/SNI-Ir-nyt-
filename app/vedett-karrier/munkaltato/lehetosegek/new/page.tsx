@@ -44,10 +44,10 @@ export default async function NewOpportunityPage(props: Props) {
   const employer = await getEmployerByUserId(user.id).catch(() => null)
   if (!employer || !isEmployerApproved(employer)) {
     return (
-      <main className="max-w-xl mx-auto px-4 py-12">
+      <div className="max-w-xl mx-auto px-4 py-12">
         <p className="text-red-600">A munkáltatói profil nem jóváhagyott. Lehetőséget csak jóváhagyott munkáltató hozhat létre.</p>
         <Link href="/vedett-karrier/munkaltato" className="mt-4 inline-block text-sm text-blue-600 hover:underline">← Vissza a dashboardra</Link>
-      </main>
+      </div>
     )
   }
 
@@ -57,15 +57,15 @@ export default async function NewOpportunityPage(props: Props) {
   const role = await getJobRoleByIdForEmployer(jobRoleId, employer.id).catch(() => null)
   if (!role || role.status !== 'active') {
     return (
-      <main className="max-w-xl mx-auto px-4 py-12">
+      <div className="max-w-xl mx-auto px-4 py-12">
         <p className="text-red-600">A megadott munkakör nem található, nem a tiéd, vagy nem aktív.</p>
         <Link href="/vedett-karrier/munkaltato" className="mt-4 inline-block text-sm text-blue-600 hover:underline">← Vissza</Link>
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="max-w-2xl mx-auto px-4 py-10">
+    <div className="max-w-2xl mx-auto px-4 py-10">
       <Link
         href={`/vedett-karrier/munkaltato/munkakorok/${jobRoleId}`}
         className="text-sm text-blue-600 hover:underline mb-6 inline-block"
@@ -201,6 +201,6 @@ export default async function NewOpportunityPage(props: Props) {
         </div>
 
       </OpportunityFormShell>
-    </main>
+    </div>
   )
 }

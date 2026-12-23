@@ -21,7 +21,7 @@ export default async function HozzajarulasPage(props: { searchParams: Promise<{ 
   if (!user) redirect(`/belepes?next=${encodeURIComponent(`/vedett-karrier/hozzajarulas?next=${next}`)}`)
   const s = await getKarrierConsentStatus(user.id)
   return (
-    <main className="max-w-2xl mx-auto px-4 py-10 space-y-5">
+    <div className="max-w-2xl mx-auto px-4 py-10 space-y-5">
       <h1 className="text-2xl font-bold text-gray-900">Védett Karrier – mielőtt elkezded</h1>
       <p className="text-sm text-gray-600">
         A Karrier segít megismerni, milyen munkakörnyezet lehet számodra kényelmes. Nem vizsgáztat és nem dönt arról, hogy alkalmas
@@ -46,6 +46,6 @@ export default async function HozzajarulasPage(props: { searchParams: Promise<{ 
         </>
       )}
       <p className="text-sm"><Link href="/vedett-karrier/lehetosegek" className="underline">Nyilvános munkalehetőségek böngészése</Link></p>
-    </main>
+    </div>
   )
 }

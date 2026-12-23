@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 /** F2 – tájékoztató a régi VédettMunka azon funkcióihoz, amelyeknek nincs közvetlen Védett Karrier megfelelője. */
 export default function VedettmunkaMegszuntPage() {
   return (
-    <main className="max-w-2xl mx-auto px-4 py-12">
+    <div className="max-w-2xl mx-auto px-4 py-12">
       <h1 className="text-2xl font-bold text-gray-900">A régi VédettMunka megszűnt</h1>
       <p className="mt-4 text-gray-700">
         Ez az oldal a korábbi VédettMunka szolgáltatáshoz tartozott. A szolgáltatás megszűnt, új adatot már nem fogad.
@@ -26,6 +26,6 @@ export default function VedettmunkaMegszuntPage() {
           Kérdésem van a korábbi adataimról
         </Link>
       </div>
-    </main>
+    </div>
   )
 }

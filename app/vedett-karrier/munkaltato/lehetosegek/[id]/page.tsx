@@ -47,7 +47,7 @@ export default async function EmployerOpportunityDetailPage(props: Props) {
   const statusLabel = STATUS_LABELS[opp.status] ?? opp.status
 
   return (
-    <main className="max-w-2xl mx-auto px-4 py-10">
+    <div className="max-w-2xl mx-auto px-4 py-10">
       <Link
         href="/vedett-karrier/munkaltato"
         className="text-sm text-blue-600 hover:underline mb-6 inline-block"
@@ -147,6 +147,6 @@ export default async function EmployerOpportunityDetailPage(props: Props) {
       {opp.status === 'closed' && (
         <p className="mt-4 text-sm text-gray-500">Ez a lehetőség lezárt – nyilvánosan nem látható.</p>
       )}
-    </main>
+    </div>
   )
 }

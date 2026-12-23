@@ -45,13 +45,13 @@ export default async function PreferencialapPage() {
 
   if (!profile) {
     return (
-      <main className="max-w-xl mx-auto px-4 py-12">
+      <div className="max-w-xl mx-auto px-4 py-12">
         <h1 className="text-xl font-semibold text-gray-900 mb-3">Munkakörülményeim</h1>
         <div className="p-4 bg-amber-50 border border-amber-200 rounded text-sm text-amber-800">
           Ehhez először töltsd ki a{' '}
           <Link href="/vedett-karrier/munkaprofil" className="underline font-medium">Munkaprofilodat</Link>.
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -66,7 +66,7 @@ export default async function PreferencialapPage() {
     .map(r => r.sub_dimension_code)
 
   return (
-    <main className="max-w-3xl mx-auto px-4 py-10">
+    <div className="max-w-3xl mx-auto px-4 py-10">
       <h1 className="text-2xl font-semibold text-gray-900 mb-1">Munkakörülményeim</h1>
       <p className="text-sm font-semibold text-teal-700 mb-4">Mit szeretnék megosztani?</p>
 
@@ -189,6 +189,6 @@ export default async function PreferencialapPage() {
           </form>
         )}
       </section>
-    </main>
+    </div>
   )
 }

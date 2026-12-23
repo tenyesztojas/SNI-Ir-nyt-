@@ -27,7 +27,7 @@ export default async function VkEmployerRegistrationPage() {
   const isOpen = isEmployerRegistrationOpen()
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50">
       <div className="max-w-xl mx-auto px-4 py-12">
         <p className="text-xs text-gray-500 uppercase tracking-wide mb-2">Védett Karrier – Munkáltatóknak</p>
         <h1 className="text-xl font-bold text-gray-900 mb-2">
@@ -71,6 +71,6 @@ export default async function VkEmployerRegistrationPage() {
           <Link href="/vedett-karrier" className="underline">Vissza a Védett Karrier főoldalára</Link>
         </p>
       </div>
-    </main>
+    </div>
   )
 }

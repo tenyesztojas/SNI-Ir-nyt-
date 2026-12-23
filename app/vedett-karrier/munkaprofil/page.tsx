@@ -49,7 +49,7 @@ export default async function MunkaprofilPage() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
+    <div className="mx-auto max-w-3xl px-4 py-8">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Munkaprofilom</h1>
         <p className="mt-1 text-sm font-semibold text-teal-700">Milyen munkakörülmények jók nekem?</p>
@@ -59,6 +59,6 @@ export default async function MunkaprofilPage() {
         </p>
       </div>
       <MunkaprofilWizard initData={initData} />
-    </main>
+    </div>
   )
 }

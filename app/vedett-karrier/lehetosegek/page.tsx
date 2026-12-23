@@ -34,7 +34,7 @@ export default async function LehetosegekPage() {
   const opportunities = await getActiveOpportunities().catch(() => [])
 
   return (
-    <main className="max-w-3xl mx-auto px-4 py-10">
+    <div className="max-w-3xl mx-auto px-4 py-10">
       <h1 className="text-2xl font-semibold text-gray-900 mb-2">Munkalehetőségek</h1>
       <p className="text-gray-600 mb-8 text-sm">
         Itt olyan munkákat találsz, amelyeket munkáltatók töltöttek fel a Védett Karrierbe.
@@ -84,6 +84,6 @@ export default async function LehetosegekPage() {
           ))}
         </ul>
       )}
-    </main>
+    </div>
   )
 }

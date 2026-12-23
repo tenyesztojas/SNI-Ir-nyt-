@@ -71,7 +71,7 @@ const FLOW_STEPS = [
 
 export default function VedettKarrierLanding() {
   return (
-    <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
 
       {/* ── HERO ──────────────────────────────────────────────── */}
       <div className="rounded-3xl bg-gradient-to-br from-sni-brand-navy to-sni-brand-blue px-8 py-14 text-center text-white">
@@ -185,6 +185,6 @@ export default function VedettKarrierLanding() {
         </Link>
       </section>
 
-    </main>
+    </div>
   )
 }
