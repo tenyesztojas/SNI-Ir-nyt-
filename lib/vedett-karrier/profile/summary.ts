@@ -39,8 +39,16 @@ const ORDINAL_HI_LABELS: Record<string, Record<number, string>> = {
   },
 }
 
+/** Bizonytalan válasz mondata. A „nem szeretnék válaszolni” semmilyen további következtetést nem tartalmaz. */
+export function unknownSentence(row: Pick<SavedDimensionRow, 'unknown_reason'>, sub: Pick<VkmmSubDimension, 'name_user_hu'>): string {
+  const n = sub.name_user_hu.toLowerCase()
+  if (row.unknown_reason === 'depends') return `A ${n} kapcsán azt jelezted, hogy ez helyzettől függ.`
+  if (row.unknown_reason === 'prefer_not') return `A ${n} kérdésére nem kívántál válaszolni.`
+  return `A ${n} kapcsán még nincs tapasztalatod.`
+}
+
 function ordinalHiSentence(row: SavedDimensionRow, sub: VkmmSubDimension): string | null {
-  if (row.is_unknown) return `A ${sub.name_user_hu.toLowerCase()} kapcsán még nincs tapasztalatod.`
+  if (row.is_unknown) return unknownSentence(row, sub)
   const max = row.preferred_max_value
   if (max == null) return null
   const labels = sub.ordinal_labels as Array<{v: number; label: string}> | undefined
@@ -49,7 +57,7 @@ function ordinalHiSentence(row: SavedDimensionRow, sub: VkmmSubDimension): strin
 }
 
 function ordinalRpSentence(row: SavedDimensionRow, sub: VkmmSubDimension): string | null {
-  if (row.is_unknown) return `A ${sub.name_user_hu.toLowerCase()} kapcsán még nincs tapasztalatod.`
+  if (row.is_unknown) return unknownSentence(row, sub)
   const pmin = row.preferred_min_value
   const pmax = row.preferred_max_value
   if (pmin == null && pmax == null) return null
@@ -64,7 +72,7 @@ function ordinalRpSentence(row: SavedDimensionRow, sub: VkmmSubDimension): strin
 }
 
 function categoricalSentence(row: SavedDimensionRow, sub: VkmmSubDimension): string | null {
-  if (row.is_unknown) return `A ${sub.name_user_hu.toLowerCase()} kapcsán még nincs tapasztalatod.`
+  if (row.is_unknown) return unknownSentence(row, sub)
   const pref = row.preferred_categories_json
   if (!pref || pref.length === 0) return null
   const catLabels = sub.categorical_labels as Record<string, string> | undefined
@@ -73,7 +81,7 @@ function categoricalSentence(row: SavedDimensionRow, sub: VkmmSubDimension): str
 }
 
 function booleanSentence(row: SavedDimensionRow, sub: VkmmSubDimension): string | null {
-  if (row.is_unknown) return `A ${sub.name_user_hu.toLowerCase()} kapcsán még nincs tapasztalatod.`
+  if (row.is_unknown) return unknownSentence(row, sub)
   const pb = row.preferred_boolean
   if (pb === null) return `${sub.name_user_hu} kapcsán nem jelöltél meg konkrét preferenciát.`
   if (pb === true) return `${sub.name_user_hu}: ezt a munkakörülményt preferálod.`
@@ -82,7 +90,7 @@ function booleanSentence(row: SavedDimensionRow, sub: VkmmSubDimension): string 
 }
 
 function frequencySentence(row: SavedDimensionRow, sub: VkmmSubDimension): string | null {
-  if (row.is_unknown) return `A ${sub.name_user_hu.toLowerCase()} kapcsán még nincs tapasztalatod.`
+  if (row.is_unknown) return unknownSentence(row, sub)
   const pmin = row.preferred_min_frequency
   const pmax = row.preferred_max_frequency
   const freqLabels = sub.frequency_labels as Record<string, string> | undefined

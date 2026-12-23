@@ -8,7 +8,7 @@
 
 import { redirect, notFound } from 'next/navigation'
 import { createClient } from '../../../../../../lib/supabase/server'
-import { getEmployerByUserId, getJobRoleByIdForEmployer, getWorkplacesByEmployerId, getEnvValuesForOwner } from '../../../../../../lib/vedett-karrier/employer/data'
+import { getEmployerByUserId, getJobRoleByIdForEmployer, getWorkplacesByEmployerId, getEnvValuesForOwner, getEnvUnknownsByJobRoleId } from '../../../../../../lib/vedett-karrier/employer/data'
 import { getAllJobFamilies } from '../../../../../../lib/vedett-karrier/families/data'
 import { VKMM_SUB_DIMENSIONS } from '../../../../../../lib/vedett-karrier/seed/vkmm-seed'
 import JobRoleWizard from '../../../../../../components/vedett-karrier/employer/wizard/JobRoleWizard'
@@ -33,11 +33,12 @@ export default async function JobRoleEditPage(props: Props) {
     redirect('/vedett-karrier/munkaltato')
   }
 
-  const [role, workplaces, allFamilies, savedEnvValues] = await Promise.all([
+  const [role, workplaces, allFamilies, savedEnvValues, savedUnknowns] = await Promise.all([
     getJobRoleByIdForEmployer(params.id, employer.id),
     getWorkplacesByEmployerId(employer.id),
     getAllJobFamilies(),
     getEnvValuesForOwner(params.id),
+    getEnvUnknownsByJobRoleId(params.id),
   ])
 
   if (!role) notFound()
@@ -53,6 +54,7 @@ export default async function JobRoleEditPage(props: Props) {
       allFamilies={allFamilies}
       allSubDimensions={allSubDimensions}
       savedEnvValues={savedEnvValues}
+      savedUnknowns={savedUnknowns.map(u => ({ code: u.sub_dimension_code, reason: u.reason }))}
     />
   )
 }

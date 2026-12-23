@@ -95,6 +95,7 @@ export async function saveDimensionPreference(
     sub_dimension_code: data.subDimensionCode,
     importance_level: data.importanceLevel,
     is_unknown: data.unknown,
+    unknown_reason: data.unknown ? (data.unknownReason ?? null) : null,
     user_note: data.userNote,
     // typed fields – only relevant ones for this comparison_type
     preferred_max_value: data.comparisonType === 'HIGHER_IS_MORE_DEMANDING' || data.comparisonType === 'RANGE_PREFERENCE'

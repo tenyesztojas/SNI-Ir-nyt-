@@ -7,7 +7,7 @@
 
 import { useState, useCallback } from 'react'
 import type { VkmmDimension, VkmmSubDimension } from '@/lib/vedett-karrier/types/index'
-import type { SubDimState, DimensionValueInput, HiInput, RpInput, SmInput, BpInput, FrInput } from '@/lib/vedett-karrier/profile/types'
+import type { SubDimState, DimensionValueInput, HiInput, RpInput, SmInput, BpInput, FrInput, UnknownReason } from '@/lib/vedett-karrier/profile/types'
 import OrdinalInput from './inputs/OrdinalInput'
 import CategoricalInput from './inputs/CategoricalInput'
 import BooleanInput from './inputs/BooleanInput'
@@ -53,9 +53,11 @@ function SubDimCard({
     onChange({ ...state, importanceLevel: v, dirty: true, saved: false })
   }
 
-  function toggleUnknown() {
-    onChange({ ...state, unknown: !state.unknown, dirty: true, saved: false })
+  function setAnswerMode(mode: AnswerMode) {
+    const unknown = mode !== 'answer'
+    onChange({ ...state, unknown, unknownReason: unknown ? mode as UnknownReason : null, dirty: true, saved: false })
   }
+  const mode: AnswerMode = !isUnknown ? 'answer' : (state.unknownReason ?? 'dont_know')
 
   function handleNoteChange(v: string) {
     onChange({ ...state, userNote: v, dirty: true, saved: false })
@@ -75,18 +77,25 @@ function SubDimCard({
         )}
       </div>
 
-      {/* Unknown toggle */}
-      <label className="mb-4 flex cursor-pointer items-center gap-2 text-xs text-gray-500">
-        <input
-          type="checkbox"
-          checked={isUnknown}
-          onChange={toggleUnknown}
-          disabled={disabled}
-          className="rounded accent-sni-brand-teal"
-          aria-label="Nem tudom / még nincs tapasztalatom"
-        />
-        Nem tudom / még nincs tapasztalatom
-      </label>
+      {/* Válaszmód: a bizonytalan válasz soha nem számít negatív eredménynek vagy hozzájárulásnak */}
+      <fieldset className="mb-4">
+        <legend className="sr-only">Hogyan szeretnél válaszolni?</legend>
+        <div className="flex flex-wrap gap-2">
+          {ANSWER_MODES.map(m => (
+            <label key={m.value}
+              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs focus-within:ring-2 focus-within:ring-sni-brand-teal ${mode === m.value ? 'border-sni-brand-teal bg-teal-50 text-gray-900' : 'border-gray-300 text-gray-700'}`}>
+              <input type="radio" name={`answer-mode-${sub.code}`} value={m.value} checked={mode === m.value}
+                onChange={() => setAnswerMode(m.value)} disabled={disabled} className="accent-sni-brand-teal" />
+              {m.label}
+            </label>
+          ))}
+        </div>
+        {isUnknown && (
+          <p className="mt-2 text-xs text-gray-600" aria-live="polite">
+            Rendben. Ez nem számít hátránynak: ennél a körülménynél a rendszer nem von le következtetést, csak jelzi, hogy érdemes rákérdezni.
+          </p>
+        )}
+      </fieldset>
 
       {!isUnknown && (
         <div className="mt-2">
@@ -161,6 +170,14 @@ function SubDimCard({
     </div>
   )
 }
+
+type AnswerMode = 'answer' | UnknownReason
+const ANSWER_MODES: { value: AnswerMode; label: string }[] = [
+  { value: 'answer', label: 'Megadom' },
+  { value: 'dont_know', label: 'Nem tudom / még nincs tapasztalatom' },
+  { value: 'depends', label: 'Ez helyzettől függ' },
+  { value: 'prefer_not', label: 'Nem szeretnék válaszolni' },
+]
 
 export default function DimensionStep({ dimension, subDimensions, states, onStateChange, isSaving }: Props) {
   return (

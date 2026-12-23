@@ -8,8 +8,8 @@ import { assessQuality, QUALITY_LEVEL_HU } from '../../../../lib/vedett-karrier/
 import type { JobRoleEnvValueRow } from '../../../../lib/vedett-karrier/types/employer'
 import type { VkmmSubDimension, VkmmDimension } from '../../../../lib/vedett-karrier/types/index'
 
-export default function QualityPanel({ envValues, subs, dimensions }: { envValues: JobRoleEnvValueRow[]; subs: VkmmSubDimension[]; dimensions: VkmmDimension[] }) {
-  const q = assessQuality(envValues, subs)
+export default function QualityPanel({ envValues, subs, dimensions, unknownCodes = [] }: { envValues: JobRoleEnvValueRow[]; subs: VkmmSubDimension[]; dimensions: VkmmDimension[]; unknownCodes?: readonly string[] }) {
+  const q = assessQuality(envValues, subs, unknownCodes)
   const subName = new Map(subs.map(s => [s.code, s.name_employer_hu]))
   const dimName = new Map(dimensions.map(d => [d.code, d.name_hu]))
   const LevelIcon: LucideIcon = q.level === 'detailed' ? CheckCircle2 : Info

@@ -12,7 +12,7 @@ import OrdinalInput from '../inputs/OrdinalInput'
 import CategoricalInput from '../inputs/CategoricalInput'
 import BooleanInput from '../inputs/BooleanInput'
 import FrequencyInput from '../inputs/FrequencyInput'
-import { saveJobRoleDimension } from '../../../../lib/vedett-karrier/employer/actions'
+import { saveJobRoleDimension, markJobRoleDimensionUnknown } from '../../../../lib/vedett-karrier/employer/actions'
 import type { EmployerDimensionValue } from '../../../../lib/vedett-karrier/types/employer'
 import type { VkmmSubDimension } from '../../../../lib/vedett-karrier/types/index'
 
@@ -21,6 +21,8 @@ interface Props {
   sub: VkmmSubDimension
   initialValue: EmployerDimensionValue | null
   onSaved?: (code: string, value: EmployerDimensionValue, completionPct: number) => void
+  initialUnknown?: 'dont_know' | 'varies' | null
+  onUnknownChange?: (code: string, reason: 'dont_know' | 'varies' | null, completionPct: number) => void
 }
 
 // Helper to build initial local state from an EmployerDimensionValue
@@ -39,7 +41,7 @@ function extractRawValue(val: EmployerDimensionValue | null): {
   }
 }
 
-export default function DimensionQuestionCard({ roleId, sub, initialValue, onSaved }: Props) {
+export default function DimensionQuestionCard({ roleId, sub, initialValue, onSaved, initialUnknown = null, onUnknownChange }: Props) {
   const raw = extractRawValue(initialValue)
   const [ordinal, setOrdinal] = useState<number | null>(raw.ordinal)
   const [categorical, setCategorical] = useState<string | null>(raw.categorical)
@@ -48,6 +50,18 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [isPending, startTransition] = useTransition()
+  const [unknown, setUnknown] = useState<'dont_know' | 'varies' | null>(initialValue ? null : initialUnknown)
+
+  function handleUnknown(reason: 'dont_know' | 'varies' | null) {
+    setError(null)
+    startTransition(async () => {
+      const result = await markJobRoleDimensionUnknown({ roleId, subDimensionCode: sub.code, reason })
+      if (!result.ok) { setError(result.error); return }
+      setUnknown(reason)
+      if (reason) { setOrdinal(null); setCategorical(null); setBoolVal(null); setFrequency(null) }
+      onUnknownChange?.(sub.code, reason, result.data.completionPct)
+    })
+  }
 
   function getCurrentValue(): EmployerDimensionValue | null {
     if (sub.value_type === 'ordinal' && ordinal !== null)
@@ -72,6 +86,7 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
         value,
       })
       if (!result.ok) { setError(result.error); return }
+      setUnknown(null)
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
       onSaved?.(sub.code, value, result.data.completionPct)
@@ -136,6 +151,15 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
           disabled={isPending}
         />
       )}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Ha nem tudja megadni">
+        <span className="text-gray-600">Ha nem tudja megadni:</span>
+        <button type="button" onClick={() => handleUnknown(unknown === 'dont_know' ? null : 'dont_know')} disabled={isPending} aria-pressed={unknown === 'dont_know'}
+          className={`min-h-[44px] rounded-full border px-3 py-1 ${unknown === 'dont_know' ? 'border-gray-800 bg-gray-100 text-gray-900' : 'border-gray-300 text-gray-700'}`}>Nem tudjuk</button>
+        <button type="button" onClick={() => handleUnknown(unknown === 'varies' ? null : 'varies')} disabled={isPending} aria-pressed={unknown === 'varies'}
+          className={`min-h-[44px] rounded-full border px-3 py-1 ${unknown === 'varies' ? 'border-gray-800 bg-gray-100 text-gray-900' : 'border-gray-300 text-gray-700'}`}>Helyzettől függ</button>
+      </div>
+      {unknown && <p className="mt-2 text-xs text-gray-700" aria-live="polite">Jelölve. Az álláskeresők azt látják, hogy erről érdemes kérdezni. Később értékkel pótolhatja.</p>}
 
       {error && <p className="text-xs text-red-600 mt-2" role="alert">{error}</p>}
 

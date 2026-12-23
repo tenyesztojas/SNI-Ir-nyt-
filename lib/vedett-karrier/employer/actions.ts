@@ -233,6 +233,45 @@ export async function saveJobRoleDimension(
   }
 }
 
+// F11: „Nem tudjuk / helyzettől függ” – nem érték, hanem tudatos jelzés. Nem számít kitöltöttnek, az álláskereső
+// „érdemes rákérdezni” jelzést lát. Érték mentésekor az adatbázis-trigger automatikusan törli a jelzést.
+const MarkUnknownSchema = z.object({
+  roleId: z.string().uuid(),
+  subDimensionCode: z.string().min(1).max(64),
+  reason: z.enum(['dont_know', 'varies']).nullable(),
+  publicNote: z.string().trim().max(300).nullable().optional(),
+})
+
+export async function markJobRoleDimensionUnknown(raw: unknown): Promise<ActionResult<{ completionPct: number }>> {
+  const auth = await getAuthAndEmployer()
+  if (!auth.ok) return { ok: false, error: auth.error }
+  if (!auth.approved) return { ok: false, error: 'A munkáltatói fiók még nincs jóváhagyva.' }
+  const parsed = MarkUnknownSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Érvénytelen adat.' }
+  const { roleId, subDimensionCode, reason, publicNote } = parsed.data
+  const role = await getJobRoleByIdForEmployer(roleId, auth.employerId)
+  if (!role) return { ok: false, error: 'A munkakör nem található.' }
+  const supabase = await createClient()
+  try {
+    if (reason === null) {
+      const { error } = await supabase.from('vk_job_role_env_unknowns').delete().eq('job_role_id', roleId).eq('sub_dimension_code', subDimensionCode)
+      if (error) throw error
+    } else {
+      // a korábban megadott értéket a munkáltató kifejezett választására töröljük (a jelzés és az érték kizárja egymást)
+      const del = await supabase.from('job_role_env_values').delete().eq('job_role_id', roleId).eq('sub_dimension_code', subDimensionCode)
+      if (del.error) throw del.error
+      const { error } = await supabase.from('vk_job_role_env_unknowns')
+        .upsert({ job_role_id: roleId, sub_dimension_code: subDimensionCode, reason, public_note: publicNote ?? null }, { onConflict: 'job_role_id,sub_dimension_code' })
+      if (error) throw error
+    }
+    await refreshCompletionAndHash(roleId, auth.employerId)
+    const envValues = await getEnvValuesByJobRoleId(roleId)
+    return { ok: true, data: { completionPct: computeProfileCompletionPct(envValues) } }
+  } catch {
+    return { ok: false, error: 'Mentés sikertelen.' }
+  }
+}
+
 export async function activateJobRole(
   roleId: string
 ): Promise<ActionResult<void>> {

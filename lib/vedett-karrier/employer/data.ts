@@ -233,6 +233,18 @@ export async function getEnvValuesByJobRoleId(roleId: string): Promise<JobRoleEn
   return withoutNote((data ?? []) as unknown as PublicEnvValueRow[])
 }
 
+/** F11: a munkáltató „nem tudjuk / helyzettől függ” jelzései egy munkakörhöz (nyilvános jellegű adat, belső megjegyzés nélkül). */
+export async function getEnvUnknownsByJobRoleId(roleId: string): Promise<{ sub_dimension_code: string; reason: 'dont_know' | 'varies'; public_note: string | null }[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('vk_job_role_env_unknowns')
+    .select('sub_dimension_code, reason, public_note')
+    .eq('job_role_id', roleId)
+  // a tábla hiánya (régebbi séma) nem akadályozza a kompatibilitás megjelenítését → üres lista
+  if (error) return []
+  return (data ?? []) as { sub_dimension_code: string; reason: 'dont_know' | 'varies'; public_note: string | null }[]
+}
+
 /**
  * A tulajdonos nézete: a publikus értékek + a saját belső megjegyzések
  * (vk_get_own_job_role_env_notes RPC – csak a saját munkakörre ad vissza sort).

@@ -24,18 +24,26 @@ interface Props {
   allFamilies: JobFamilyRow[]
   allSubDimensions: VkmmSubDimension[]
   savedEnvValues: JobRoleEnvValueRow[]
+  savedUnknowns?: { code: string; reason: 'dont_know' | 'varies' }[]
 }
 
-export default function JobRoleWizard({ role: initialRole, workplaces, allFamilies, allSubDimensions, savedEnvValues }: Props) {
+export default function JobRoleWizard({ role: initialRole, workplaces, allFamilies, allSubDimensions, savedEnvValues, savedUnknowns = [] }: Props) {
   // A mentett alapadatok helyi másolata: az ellenőrző és aktiváló lépés ne a betöltéskori állapotot lássa.
   const [role, setRole] = useState<JobRoleRow>(initialRole)
   const [currentStep, setCurrentStep] = useState<number>(Math.max(1, role.last_saved_step || 1))
   const [completionPct, setCompletionPct] = useState<number>(role.profile_completion_pct)
   // Track saved env values locally for review step
   const [localEnvValues, setLocalEnvValues] = useState<JobRoleEnvValueRow[]>(savedEnvValues)
+  const [localUnknowns, setLocalUnknowns] = useState<Record<string, 'dont_know' | 'varies'>>(() => Object.fromEntries(savedUnknowns.map(u => [u.code, u.reason])))
+  const handleUnknownChange = useCallback((code: string, reason: 'dont_know' | 'varies' | null, pct: number) => {
+    setCompletionPct(pct)
+    setLocalUnknowns(prev => { const n = { ...prev }; if (reason) n[code] = reason; else delete n[code]; return n })
+    if (reason) setLocalEnvValues(prev => prev.filter(v => v.sub_dimension_code !== code))
+  }, [])
 
   const handleDimensionSaved = useCallback((code: string, value: EmployerDimensionValue, pct: number) => {
     setCompletionPct(pct)
+    setLocalUnknowns(prev => { if (!(code in prev)) return prev; const n = { ...prev }; delete n[code]; return n })
     // Update local env values for review step display
     setLocalEnvValues(prev => {
       const existing = prev.findIndex(v => v.sub_dimension_code === code)
@@ -127,6 +135,8 @@ export default function JobRoleWizard({ role: initialRole, workplaces, allFamili
             roleId={role.id}
             allSubDimensions={allSubDimensions}
             savedEnvValues={localEnvValues}
+            unknowns={localUnknowns}
+            onUnknownChange={handleUnknownChange}
             dimensionCodes={WIZARD_STEP_DIMENSIONS[currentStep] ?? []}
             onSaved={handleDimensionSaved}
             onNext={() => setCurrentStep(prev => Math.min(7, prev + 1))}
@@ -140,6 +150,7 @@ export default function JobRoleWizard({ role: initialRole, workplaces, allFamili
             workplaces={workplaces}
             allSubDimensions={allSubDimensions}
             savedEnvValues={localEnvValues}
+            unknownCodes={Object.keys(localUnknowns)}
             onBack={() => setCurrentStep(6)}
           />
         )}

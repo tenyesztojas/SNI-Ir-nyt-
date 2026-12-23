@@ -16,7 +16,7 @@
 import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '../../../../lib/supabase/server'
-import { getJobRoleById, getEnvValuesByJobRoleId } from '../../../../lib/vedett-karrier/employer/data'
+import { getJobRoleById, getEnvValuesByJobRoleId, getEnvUnknownsByJobRoleId } from '../../../../lib/vedett-karrier/employer/data'
 import { loadSavedDimensions } from '../../../../lib/vedett-karrier/profile/data'
 import { VKMM_DIMENSIONS, VKMM_SUB_DIMENSIONS } from '../../../../lib/vedett-karrier/seed/vkmm-seed'
 import {
@@ -212,6 +212,13 @@ export default async function KompatibilitasPage(props: Props) {
   // F11: egyszerű nézet (csak az összefoglaló) – a részletes nézet az alapértelmezés, változatlan tartalommal
   const simple = searchParams?.nezet === 'egyszeru'
   const base = `/vedett-karrier/kompatibilitas/${params.jobRoleId}`
+  // F11: bizonytalan válaszok okai – csak magyarázathoz, az eredményt nem módosítják
+  const [envUnknownRows, reasonRows] = await Promise.all([
+    getEnvUnknownsByJobRoleId(params.jobRoleId),
+    loadSavedDimensions(careerProfileId).catch(() => []),
+  ])
+  const employerUnknown = new Map(envUnknownRows.map(r => [r.sub_dimension_code, r.reason]))
+  const userUnknownReason = new Map(reasonRows.filter(r => r.is_unknown && r.unknown_reason).map(r => [r.sub_dimension_code, r.unknown_reason!]))
   const filterLabel: Record<string, string> = {
     all:        'Mind',
     load_point: 'Ez nehéz lehet neked',
@@ -273,7 +280,7 @@ export default async function KompatibilitasPage(props: Props) {
           </nav>
         )}
         {results.length > 0 && (
-          <ExplainedSummary results={results} subDimensions={activeSubs} context={{ source: 'employer' }} detailHref={base} />
+          <ExplainedSummary results={results} subDimensions={activeSubs} context={{ source: 'employer', employerUnknown, userUnknownReason }} detailHref={base} />
         )}
 
         {!simple && (<>

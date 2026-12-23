@@ -29,6 +29,8 @@ export function computeProfileVersionHash(savedRows: SavedDimensionRow[]): strin
       code: row.sub_dimension_code,
       importance: row.importance_level,
       unknown: row.is_unknown,
+      // csak nem-null okot veszünk fel → a meglévő profilok verzióhash-e változatlan marad
+      ...(row.unknown_reason ? { unknown_reason: row.unknown_reason } : {}),
       preferred_max_value: row.preferred_max_value,
       acceptable_max_value: row.acceptable_max_value,
       preferred_min_value: row.preferred_min_value,

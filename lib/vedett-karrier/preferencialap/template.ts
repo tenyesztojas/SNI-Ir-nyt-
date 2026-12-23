@@ -42,6 +42,8 @@ function generateBlockText(
   sub: VkmmSubDimension,
 ): string {
   if (row.is_unknown) {
+    if (row.unknown_reason === 'depends') return `${sub.name_user_hu}: Ez helyzettől függ, szívesen egyeztetem.`
+    if (row.unknown_reason === 'prefer_not') return `${sub.name_user_hu}: Erre nem kívántam válaszolni.`
     return `${sub.name_user_hu}: Ezt a dimenziót még nem töltöttem ki.`
   }
 

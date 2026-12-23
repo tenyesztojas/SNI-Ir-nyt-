@@ -17,6 +17,7 @@ const BaseSchema = z.object({
   subDimensionCode: z.string().min(1).max(100),
   importanceLevel: z.enum(['low', 'medium', 'high', 'essential']),
   unknown: z.boolean(),
+  unknownReason: z.enum(['dont_know', 'depends', 'prefer_not']).nullable().optional(),
   userNote: z.string().max(2000).nullable(),
 })
 

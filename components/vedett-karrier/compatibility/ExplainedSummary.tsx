@@ -6,7 +6,7 @@
  */
 import { CheckCircle2, SlidersHorizontal, MessagesSquare, AlertTriangle, HelpCircle, CircleDashed, type LucideIcon } from 'lucide-react'
 import VkmmIcon from '../VkmmIcon'
-import { explainAll, CATEGORY_ORDER, CATEGORY_LABEL_HU, type UserFacingCategory, type ExplainContext } from '../../../lib/vedett-karrier/compatibility/explain'
+import { explainAll, missingInfo, UNKNOWN_MARK_HU, CATEGORY_ORDER, CATEGORY_LABEL_HU, type UserFacingCategory, type ExplainContext } from '../../../lib/vedett-karrier/compatibility/explain'
 import type { CompatibilityResult, VkmmSubDimension } from '../../../lib/vedett-karrier/types'
 
 export const CATEGORY_ICON: Record<UserFacingCategory, LucideIcon> = {
@@ -28,6 +28,8 @@ export default function ExplainedSummary({ results, subDimensions, context, deta
 }) {
   const ov = explainAll(results, subDimensions, context)
   const subBy = new Map(subDimensions.map(s => [s.code, s]))
+  const miss = missingInfo(ov)
+  const marked = ov.findings.filter(f => f.unknownMark)
   const questions = ov.findings
     .filter(f => f.category === 'NEEDS_DISCUSSION' || f.category === 'POSSIBLE_DIFFICULTY' || f.category === 'UNKNOWN_CONDITION')
     .map(f => subBy.get(f.subDimensionCode)).filter((s): s is VkmmSubDimension => !!s).slice(0, 8)
@@ -60,6 +62,26 @@ export default function ExplainedSummary({ results, subDimensions, context, deta
           )
         })}
       </ul>
+      {(miss.userUnanswered.length > 0 || miss.employerNoData.length > 0 || miss.employerMarked.length > 0) && (
+        <div className="rounded-xl border border-gray-200 bg-white p-3" aria-labelledby="vk-missing-info">
+          <h3 id="vk-missing-info" className="font-medium text-gray-900">Mi hiányzik még?</h3>
+          <ul className="mt-1 list-disc pl-5 text-sm text-gray-800">
+            {miss.employerNoData.length > 0 && <li>A munkáltató {miss.employerNoData.length} körülményről nem adott meg adatot.</li>}
+            {miss.employerMarked.length > 0 && <li>A munkáltató {miss.employerMarked.length} körülménynél jelezte, hogy nem tudja vagy helyzettől függ.</li>}
+            {miss.userUnanswered.length > 0 && <li>{miss.userUnanswered.length} körülménynél nem adtál meg igényt. Ez nem hátrány; a munkaprofilban bármikor pótolhatod.</li>}
+          </ul>
+          {marked.length > 0 && (
+            <ul className="mt-2 space-y-1 text-sm text-gray-700">
+              {marked.slice(0, 8).map(f => (
+                <li key={f.subDimensionCode}>
+                  <span className="font-medium">{subBy.get(f.subDimensionCode)?.name_user_hu ?? f.subDimensionCode}:</span>{' '}
+                  {f.unknownMark!.side === 'employer' ? UNKNOWN_MARK_HU.employer[f.unknownMark!.reason as 'dont_know' | 'varies'] : UNKNOWN_MARK_HU.user[f.unknownMark!.reason as 'dont_know' | 'depends' | 'prefer_not']}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {questions.length > 0 && (
         <div className="rounded-xl border border-blue-100 bg-blue-50 p-3">
           <h3 className="font-medium text-gray-900">Ezekre kérdezhetsz rá</h3>

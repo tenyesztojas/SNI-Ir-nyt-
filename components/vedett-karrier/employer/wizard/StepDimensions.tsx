@@ -28,6 +28,8 @@ interface Props {
   savedEnvValues: JobRoleEnvValueRow[]
   dimensionCodes: string[]
   onSaved: (code: string, value: EmployerDimensionValue, completionPct: number) => void
+  unknowns?: Record<string, 'dont_know' | 'varies'>
+  onUnknownChange?: (code: string, reason: 'dont_know' | 'varies' | null, completionPct: number) => void
   onNext?: () => void
   onBack?: () => void
 }
@@ -57,8 +59,7 @@ export default function StepDimensions({
   dimensionCodes,
   onSaved,
   onNext,
-  onBack,
-}: Props) {
+  onBack, unknowns, onUnknownChange }: Props) {
   const subsForStep = allSubDimensions.filter(s =>
     s.is_active && dimensionCodes.includes(s.dimension_code)
   )
@@ -98,6 +99,8 @@ export default function StepDimensions({
                 sub={sub}
                 initialValue={buildInitialValue(sub, savedEnvValues)}
                 onSaved={onSaved}
+                initialUnknown={unknowns?.[sub.code] ?? null}
+                onUnknownChange={onUnknownChange}
               />
             ))}
           </div>

@@ -22,6 +22,7 @@ interface Props {
   workplaces: WorkplaceRow[]
   allSubDimensions: VkmmSubDimension[]
   savedEnvValues: JobRoleEnvValueRow[]
+  unknownCodes?: string[]
   onBack?: () => void
 }
 
@@ -42,7 +43,7 @@ function getValueLabel(sub: VkmmSubDimension, row: JobRoleEnvValueRow): string {
   return '–'
 }
 
-export default function Step7Review({ role, workplaces, allSubDimensions, savedEnvValues, onBack }: Props) {
+export default function Step7Review({ role, workplaces, allSubDimensions, savedEnvValues, onBack, unknownCodes = [] }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [activated, setActivated] = useState(false)
   const [isPending, startTransition] = useTransition()
@@ -165,7 +166,7 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
       </section>
 
       {/* ─── F12: adatminőségi visszajelzés (nem pontszám, a kaput nem érinti) ─── */}
-      <QualityPanel envValues={savedEnvValues} subs={allSubDimensions} dimensions={VKMM_DIMENSIONS} />
+      <QualityPanel envValues={savedEnvValues} subs={allSubDimensions} dimensions={VKMM_DIMENSIONS} unknownCodes={unknownCodes} />
 
       {/* ─── Aktiválás ─── */}
       {!activated && (

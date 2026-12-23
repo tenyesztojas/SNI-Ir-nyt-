@@ -22,6 +22,7 @@ test('12 szintetikus munkahely: lefedettség, kitöltöttség és aktiválhatós
     assert.equal(q.confirmed + q.selfReported, q.filled, w.key)
     assert.equal(computeProfileCompletionPct(rows as never), Math.round(q.filled / 51 * 100), `${w.key}: a kitöltöttség ugyanazt méri`)
     assert.equal(q.byDimension.reduce((a, d) => a + d.filled, 0), q.filled, w.key)
+    assert.equal(q.level, w.expectLevel, `${w.key}: pontos minőségi szint`)
     if (w.coverage === 1) assert.equal(q.level, 'detailed', w.key)
     if (w.coverage <= 0.5) assert.equal(q.level, 'thin', w.key)
     if (w.coverage < 0.8) assert.equal(isCompletionSufficientForActivation(computeProfileCompletionPct(rows as never)), false, `${w.key}: a kapu nem lazult`)

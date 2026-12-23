@@ -72,6 +72,7 @@ export async function loadSavedDimensions(careerProfileId: string): Promise<Save
       sub_dimension_code,
       importance_level,
       is_unknown,
+      unknown_reason,
       user_note,
       preferred_max_value,
       acceptable_max_value,
@@ -98,6 +99,7 @@ export async function loadSavedDimensions(careerProfileId: string): Promise<Save
     sub_dimension_code: row.sub_dimension_code,
     importance_level: row.importance_level as SavedDimensionRow['importance_level'],
     is_unknown: row.is_unknown,
+    unknown_reason: row.unknown_reason ?? null,
     user_note: row.user_note,
     preferred_max_value: row.preferred_max_value,
     acceptable_max_value: row.acceptable_max_value,
@@ -124,6 +126,7 @@ export interface UpsertDimensionInput {
   sub_dimension_code: string
   importance_level: string
   is_unknown: boolean
+  unknown_reason?: string | null
   user_note: string | null
   preferred_max_value?: number | null
   acceptable_max_value?: number | null
@@ -150,6 +153,7 @@ export async function upsertDimensionPreference(input: UpsertDimensionInput): Pr
         sub_dimension_code: input.sub_dimension_code,
         importance_level: input.importance_level,
         is_unknown: input.is_unknown,
+        unknown_reason: input.is_unknown ? (input.unknown_reason ?? null) : null,
         user_note: input.user_note,
         preferred_max_value: input.preferred_max_value ?? null,
         acceptable_max_value: input.acceptable_max_value ?? null,

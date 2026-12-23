@@ -43,7 +43,13 @@ export interface ExplainContext {
   source: EnvironmentSource
   /** csak source = 'reference' esetén: aldimenzió → validált-e a referenciaérték */
   validatedReference?: ReadonlySet<string>
+  /** F11: a munkáltató tudatosan jelezte, hogy nem tudja / helyzettől függ (konkrét munkahelyi adat, nem referencia) */
+  employerUnknown?: ReadonlyMap<string, EmployerUnknownReason>
+  /** F11: a felhasználó bizonytalan válaszának oka (csak magyarázathoz; az eredményt nem befolyásolja) */
+  userUnknownReason?: ReadonlyMap<string, 'dont_know' | 'depends' | 'prefer_not'>
 }
+
+export type EmployerUnknownReason = 'dont_know' | 'varies'
 
 export interface ExplainedFinding {
   subDimensionCode: string
@@ -58,6 +64,8 @@ export interface ExplainedFinding {
   questionKey?: string
   /** true: a megállapítás nem validált referenciára épül → nem tényként jelenítendő meg */
   preliminary: boolean
+  /** F11: miért nincs adat – csak tájékoztatás, sosem negatív megállapítás */
+  unknownMark?: { side: 'employer'; reason: EmployerUnknownReason } | { side: 'user'; reason: 'dont_know' | 'depends' | 'prefer_not' }
 }
 
 export function categorize(r: CompatibilityResult): UserFacingCategory {
@@ -93,6 +101,34 @@ export function explainResult(r: CompatibilityResult, sub: VkmmSubDimension, ctx
     basis: { preference, environment, rule: sub.comparison_type, evidence: EVIDENCE[environment] },
     questionKey: ask ? (r.clarificationKey ?? sub.clarification_key) : undefined,
     preliminary: environment === 'reference_unvalidated',
+    ...unknownMarkFor(r, preference, environment, ctx),
+  }
+}
+
+function unknownMarkFor(r: CompatibilityResult, preference: ExplainedFinding['basis']['preference'], environment: EnvironmentBasis, ctx: ExplainContext): Pick<ExplainedFinding, 'unknownMark'> {
+  if (environment === 'none' && ctx.source !== 'reference') {
+    const er = ctx.employerUnknown?.get(r.subDimensionCode)
+    if (er) return { unknownMark: { side: 'employer', reason: er } }
+  }
+  if (preference === 'user_unknown') {
+    const ur = ctx.userUnknownReason?.get(r.subDimensionCode)
+    if (ur) return { unknownMark: { side: 'user', reason: ur } }
+  }
+  return {}
+}
+
+export const UNKNOWN_MARK_HU = {
+  employer: { dont_know: 'A munkáltató jelezte, hogy erről most nem tud pontos választ adni. Érdemes rákérdezni.', varies: 'A munkáltató szerint ez helyzettől függ. Érdemes megkérdezni, mitől.' },
+  user: { dont_know: 'Erről még nincs tapasztalatod, ezért itt nem vontunk le következtetést.', depends: 'Jelezted, hogy ez helyzettől függ, ezért itt nem vontunk le következtetést.', prefer_not: 'Erre nem válaszoltál. Ez nem hátrány, és nem vontunk le következtetést.' },
+} as const
+
+/** Mi hiányzik, és mit érdemes megkérdezni – darabszámok, NEM pontszám. */
+export function missingInfo(o: ExplainedOverview) {
+  return {
+    userUnanswered: o.findings.filter(f => f.category === 'INSUFFICIENT_INFO').map(f => f.subDimensionCode),
+    employerNoData: o.findings.filter(f => f.category === 'UNKNOWN_CONDITION' && !f.unknownMark).map(f => f.subDimensionCode),
+    employerMarked: o.findings.filter(f => f.unknownMark?.side === 'employer').map(f => f.subDimensionCode),
+    questionKeys: o.questionKeys,
   }
 }
 

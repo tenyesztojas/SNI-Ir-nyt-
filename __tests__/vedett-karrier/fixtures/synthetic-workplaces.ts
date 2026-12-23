@@ -8,14 +8,15 @@ import { VKMM_SUB_DIMENSIONS } from '../../../lib/vedett-karrier/seed/vkmm-seed.
 type V = number | string | boolean
 export interface SyntheticWorkplace { key: string; title: string; coverage: number; confirmedShare: number; explicit: Record<string, V>; expectLevel: 'detailed' | 'usable' | 'thin' }
 
+// expectLevel a quality.ts szabálya szerint (≥90% részletes, ≥60% használható; a seedben jelenleg nincs kulcskörülmény)
 export const SYNTHETIC_WORKPLACES: SyntheticWorkplace[] = [
   { key: 'raktar', title: 'Szintetikus raktár', coverage: 1, confirmedShare: 0.5, expectLevel: 'detailed', explicit: { env_noise: 4, physical_posture: 'standing' } },
   { key: 'iroda-csendes', title: 'Szintetikus csendes iroda', coverage: 1, confirmedShare: 1, expectLevel: 'detailed', explicit: { env_noise: 1 } },
-  { key: 'ugyfelszolgalat', title: 'Szintetikus ügyfélszolgálat', coverage: 0.95, confirmedShare: 0.2, expectLevel: 'usable', explicit: { env_noise: 3 } },
-  { key: 'kertészet', title: 'Szintetikus kertészet', coverage: 0.9, confirmedShare: 0, expectLevel: 'usable', explicit: {} },
+  { key: 'ugyfelszolgalat', title: 'Szintetikus ügyfélszolgálat', coverage: 0.95, confirmedShare: 0.2, expectLevel: 'detailed', explicit: { env_noise: 3 } },
+  { key: 'kertészet', title: 'Szintetikus kertészet', coverage: 0.9, confirmedShare: 0, expectLevel: 'detailed', explicit: {} },
   { key: 'konyha', title: 'Szintetikus konyha', coverage: 0.8, confirmedShare: 0.3, expectLevel: 'usable', explicit: { env_noise: 4 } },
   { key: 'konyvtar', title: 'Szintetikus könyvtár', coverage: 1, confirmedShare: 0.7, expectLevel: 'detailed', explicit: { env_noise: 1 } },
-  { key: 'labor', title: 'Szintetikus laboratórium', coverage: 0.7, confirmedShare: 0.5, expectLevel: 'thin', explicit: {} },
+  { key: 'labor', title: 'Szintetikus laboratórium', coverage: 0.7, confirmedShare: 0.5, expectLevel: 'usable', explicit: {} },
   { key: 'it-tamogatas', title: 'Szintetikus IT-támogatás', coverage: 1, confirmedShare: 0.1, expectLevel: 'detailed', explicit: { env_noise: 2 } },
   { key: 'gyartosor', title: 'Szintetikus gyártósor', coverage: 0.5, confirmedShare: 0, expectLevel: 'thin', explicit: { env_noise: 5 } },
   { key: 'bolt', title: 'Szintetikus bolt', coverage: 0.3, confirmedShare: 0, expectLevel: 'thin', explicit: {} },

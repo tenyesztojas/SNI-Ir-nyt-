@@ -9,7 +9,7 @@ import type { VkmmSubDimension } from '../types/index'
 
 export type QualityLevel = 'detailed' | 'usable' | 'thin'
 export interface DimensionCoverage { dimensionCode: string; filled: number; total: number }
-export interface QualityHint { kind: 'missing_dimension' | 'missing_key_condition' | 'confirm_values' | 'add_context'; subDimensionCodes: string[]; dimensionCode?: string; text_hu: string }
+export interface QualityHint { kind: 'missing_dimension' | 'missing_key_condition' | 'confirm_values' | 'add_context' | 'marked_unknown'; subDimensionCodes: string[]; dimensionCode?: string; text_hu: string }
 export interface QualityReport {
   filled: number
   total: number
@@ -18,6 +18,8 @@ export interface QualityReport {
   level: QualityLevel
   byDimension: DimensionCoverage[]
   missingKey: string[]
+  /** a munkáltató tudatosan jelezte: nem tudja / helyzettől függ (nem számít kitöltöttnek, de nem is „elfelejtett”) */
+  markedUnknown: string[]
   hints: QualityHint[]
 }
 
@@ -34,7 +36,7 @@ export const isFilled = (ev: Pick<JobRoleEnvValueRow, 'ordinal_value' | 'categor
 export const isKeyCondition = (s: Pick<VkmmSubDimension, 'sensitive_risk' | 'default_importance'>) =>
   s.sensitive_risk === 'high' || s.default_importance === 'high' || s.default_importance === 'essential'
 
-export function assessQuality(envValues: JobRoleEnvValueRow[], subs: VkmmSubDimension[]): QualityReport {
+export function assessQuality(envValues: JobRoleEnvValueRow[], subs: VkmmSubDimension[], unknownCodes: readonly string[] = []): QualityReport {
   const active = subs.filter(s => s.is_active)
   const byCode = new Map<string, JobRoleEnvValueRow>()
   for (const ev of envValues) if (isFilled(ev) && active.some(s => s.code === ev.sub_dimension_code)) byCode.set(ev.sub_dimension_code, ev)
@@ -47,7 +49,11 @@ export function assessQuality(envValues: JobRoleEnvValueRow[], subs: VkmmSubDime
     const ds = active.filter(s => s.dimension_code === d)
     return { dimensionCode: d, filled: ds.filter(s => byCode.has(s.code)).length, total: ds.length }
   })
-  const missingKey = active.filter(s => isKeyCondition(s) && !byCode.has(s.code)).map(s => s.code)
+  const marked = new Set(unknownCodes.filter(c => !byCode.has(c) && active.some(s => s.code === c)))
+  const markedUnknown = [...marked].sort()
+  const missingKey = active.filter(s => isKeyCondition(s) && !byCode.has(s.code) && !marked.has(s.code)).map(s => s.code)
+  // a szint számításánál a „nem tudjuk” jelzés NEM javít: a kulcskörülményről ilyenkor sincs adat
+  const keyWithoutData = missingKey.length + active.filter(s => isKeyCondition(s) && marked.has(s.code)).length
 
   const hints: QualityHint[] = []
   for (const dc of byDimension) if (dc.filled === 0)
@@ -61,7 +67,10 @@ export function assessQuality(envValues: JobRoleEnvValueRow[], subs: VkmmSubDime
   if (noContext.length) hints.push({ kind: 'add_context', subDimensionCodes: noContext,
     text_hu: 'Egy rövid, nyilvános magyarázat (például „a raktárban fülvédő kérhető”) segít megérteni a választ.' })
 
+  if (markedUnknown.length) hints.push({ kind: 'marked_unknown', subDimensionCodes: markedUnknown,
+    text_hu: 'Ezeknél jelezte, hogy nem tudja vagy helyzettől függ. Az álláskeresők azt látják, hogy erről érdemes kérdezni. Ha később kiderül, pótolja.' })
+
   const ratio = total ? filled / total : 0
-  const level: QualityLevel = ratio >= 0.9 && missingKey.length === 0 ? 'detailed' : ratio >= 0.6 && missingKey.length <= 3 ? 'usable' : 'thin'
-  return { filled, total, confirmed, selfReported, level, byDimension, missingKey, hints }
+  const level: QualityLevel = ratio >= 0.9 && keyWithoutData === 0 ? 'detailed' : ratio >= 0.6 && keyWithoutData <= 3 ? 'usable' : 'thin'
+  return { filled, total, confirmed, selfReported, level, byDimension, missingKey, markedUnknown, hints }
 }
