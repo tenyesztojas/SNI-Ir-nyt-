@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * F9 + F11 + F12 – böngészős E2E VALÓDI CSS-sel, helyi `next start` + helyi Docker-Supabase ellen. Csak helyi.
- *   VK_TEST_TARGET=local VK_APP_URL=https://127.0.0.1:3443 VK_APP_BACKEND_URL=http://127.0.0.1:3100 …  (HTTPS-előtét: https-proxy-local.mjs) node --import ./scripts/vk-test-env/render/register.mjs \
+ *   VK_TEST_TARGET=local VK_APP_URL=https://127.0.0.1:3443 VK_APP_BACKEND_URL=http://127.0.0.1:3100 …  (a HTTPS-előtét opcionális: https-proxy-local.mjs) node --import ./scripts/vk-test-env/render/register.mjs \
  *     scripts/vk-test-env/karrier-browser-e2e-local.mjs --package=<v0.6 json> [--out=<json>]
  *
  *  F9   szakértő a böngészőben ment döntést → újratöltés után a döntés és a verziótörténet megmarad (v1 → v2)

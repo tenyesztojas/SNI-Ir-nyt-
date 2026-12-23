@@ -23,7 +23,8 @@ const ok = (c, name, why = '') => { n++; console.log(`${c ? 'PASS' : 'FAIL'}  ${
 const { chromium } = require('playwright')
 const b = await chromium.launch(env.VK_CHROMIUM_PATH ? { executablePath: env.VK_CHROMIUM_PATH } : { channel: env.E2E_BROWSER_CHANNEL || undefined })
 try {
-  const batch = (await db.query('select id from vk_validation_batches where code=$1', [code])).rows[0]; if (!batch) throw new Error('nincs csomag')
+  // --batch-code nélkül a legutóbb importált (helyi, szintetikus) csomag
+  const batch = (code ? await db.query('select id from vk_validation_batches where code=$1', [code]) : await db.query('select id from vk_validation_batches order by created_at desc limit 1')).rows[0]; if (!batch) throw new Error('nincs csomag')
   const email = `vka11y-${Date.now()}@e2e.invalid`, password = `T${Date.now()}!aA1`
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true }); if (error) throw error; uid = data.user.id
   await db.query(`insert into vk_validation_experts (user_id, competences) values ($1,'{environment}')`, [uid])

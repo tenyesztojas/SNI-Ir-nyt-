@@ -274,11 +274,22 @@ try {
   if (Test-Path (Join-Path $Base 'reference\vk-reference-data-v1.json')) {
     Step 'E2E referenciaadat (tenyleges csomag)' -Independent { Run-Step 'E2E referenciaadat (tenyleges csomag)' 'node scripts/e2e/vedett-karrier-reference-e2e.mjs' 1200 }
   } else { Write-Host 'INFO: nincs referenciacsomag – a referencia-E2E nem futott (reference.functional_e2e: BLOCKED)' }
+  # F8–F15: valódi DB/RLS (F11 bizonytalan válaszok, F12 munkáltatói életciklus, F13 pilot), szintetikus v0.6 csomag,
+  # böngészős E2E valódi CSS-sel (F9 döntés mentése + újratöltés, F11 egyszerű/részletes nézet 320 px / 200% / csökkentett mozgás,
+  # F11 varázsló billentyűzettel, F12 automatikus mentés, lábléc-kontraszt), szakértői felület axe lábléccel, CSP-smoke.
+  $env:VK_APP_URL = $env:E2E_BASE_URL
+  Step 'F11-F13 DB/RLS (valodi API)' -Independent { Run-Step 'F11-F13 DB/RLS (valodi API)' "node scripts/vk-test-env/f11-f13-db-test.mjs --out=`"$(Join-Path $Base 'f11-f13-db.json')`"" 600 }
+  Step 'F8 szintetikus v0.6 csomag (valodi pipeline)' -Independent { Run-Step 'F8 szintetikus v0.6 csomag (valodi pipeline)' 'node scripts/vk-test-env/f8-synthetic-package.mjs' 300 }
+  Step 'F9-F12 bongeszo E2E (valodi CSS, axe, lablec)' -Independent {
+    Run-Step 'F9-F12 bongeszo E2E (valodi CSS, axe, lablec)' "node --import ./scripts/vk-test-env/render/register.mjs scripts/vk-test-env/karrier-browser-e2e-local.mjs --package=.vk-test-env/f8-synthetic/out/vk-reference-data-v0.6.0.json --out=`"$(Join-Path $Base 'karrier-browser-e2e.json')`"" 1500
+  }
+  Step 'F9 szakertoi felulet axe (lablec is)' -Independent { Run-Step 'F9 szakertoi felulet axe (lablec is)' 'node scripts/vk-test-env/validation-a11y-local.mjs' 600 }
+  Step 'CSP-smoke (sajat next start)' -Independent { Run-Step 'CSP-smoke (sajat next start)' 'node scripts/vk-test-env/csp-local-smoke.mjs' 600 }
 } catch {
   $Failed = $true; Write-Host "MEGSZAKÍTVA: $($_.Exception.Message)" -ForegroundColor Red
 } finally {
   if ($Dev -and -not $Dev.HasExited) { & taskkill.exe /PID $Dev.Id /T /F 2>$null | Out-Null }   # csak a saját folyamatfa
-  foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'VK_E2E_RUN_ID', 'VK_E2E_COMMIT', 'VK_E2E_SCOPE', 'E2E_TIMEOUT_SCALE', 'NEXT_PUBLIC_SITE_URL', 'RATE_LIMIT_ENV')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+  foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'VK_E2E_RUN_ID', 'VK_E2E_COMMIT', 'VK_E2E_SCOPE', 'E2E_TIMEOUT_SCALE', 'NEXT_PUBLIC_SITE_URL', 'RATE_LIMIT_ENV', 'VK_APP_URL')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
   if ($StackUp -and -not $Keep -and -not $Failed) { Remove-Item -Force -ErrorAction SilentlyContinue $StatePath }   # leállított stackre nem lehet folytatni
   if ($StackUp -and $Failed -and -not $Keep) {
     # hiba után a saját stack fut tovább, hogy az újraindítás a kész lépéseket folytathassa (más projekt erőforrását nem érinti)

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Csak helyi teszthez: HTTPS-előtét a helyi `next start` elé (127.0.0.1), hogy a böngészős teszt a production
- * feltételei szerint fusson (a CSP `upgrade-insecure-requests` http alatt az űrlap-navigációt megszakítaná).
+ * OPCIONÁLIS, csak helyi teszthez: HTTPS-előtét a helyi `next start` elé (127.0.0.1) – production-szerű, proxy mögötti
+ * futás ellenőrzésére (ezzel derült ki, hogy az abszolút 303-as Location a CSP form-action 'self' miatt megszakad;
+ * a végpont azóta relatív Location-t ad). A böngészős E2E sima http-n is fut.
  * A CSP-t és más biztonsági fejlécet NEM módosít. Önaláírt tanúsítvány: a tesztböngésző ignoreHTTPSErrors-szal fogadja.
  *   node scripts/vk-test-env/https-proxy-local.mjs --cert=<pem> --key=<pem> --listen=3443 --target=3100
  */
