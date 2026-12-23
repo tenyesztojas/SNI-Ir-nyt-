@@ -22,7 +22,10 @@ const SHA = /^[0-9a-f]{40}$/
  *   remoteMain, rcContainsRemote,     – távoli main SHA; igaz, ha a remoteMain az RC őse (vagy azonos)
  *   pushError?: {code, retryable},    – a git-push-classify.mjs utolsó eredménye
  *   vercel?: {sha, state, isProduction}, prevProductionDeployment?,
- *   smoke?: 'pass'|'fail'|null, monitorMinutes?: number, monitorRequired?: number, runtimeErrors?: number
+ *   smoke?: 'pass'|'fail'|null, monitorMinutes?: number, monitorRequired?: number, runtimeErrors?: number,
+ *   gatesOpen?: number,               – nyitott vk_settings funkciókapcsolók (read-only)
+ *   hmacKeys?: number,                – VK HMAC-kulcsnevek száma (read-only, titok nélkül)
+ *   releaseId?, expectedReleaseId?    – a DB release-naplóban rögzített és a jóváhagyott release azonosítója
  * }
  * Visszaad: { step, action, stop?: true, reason }
  */
@@ -31,11 +34,18 @@ export function nextAction(f) {
   if (!SHA.test(f.rc ?? '') || !SHA.test(f.prodBase ?? '')) return stop('PRECHECK', 'hiányzó vagy hibás rc/prodBase')
   if (f.db === 'partial') return stop('X1_DB', 'részleges DB-release: kézi vizsgálat (nincs automatikus újrafuttatás vagy visszaállítás)')
   if (f.db === null || f.db === undefined) return stop('PRECHECK', 'a DB release-állapota ismeretlen (read-only lekérdezés szükséges)')
+  if ((f.gatesOpen ?? 0) > 0) return stop('PRECHECK', `nyitott funkciókapu (${f.gatesOpen}): release-folytatás TILOS, kézi vizsgálat`)
+  if (f.expectedReleaseId !== undefined && f.releaseId !== undefined && f.releaseId !== null && f.releaseId !== f.expectedReleaseId)
+    return stop('PRECHECK', 'a DB-ben rögzített release-azonosító eltér a jóváhagyottól')
+  if (f.db === 'complete' && f.hmacKeys !== undefined && f.hmacKeys < 1) return stop('X1_DB', 'complete állapot HMAC-kulcs nélkül: inkonzisztens (új kulcs NEM generálható automatikusan)')
+  const v0 = f.vercel
+  if (v0?.isProduction && v0.sha && v0.sha !== f.rc && v0.sha !== f.prodBase) return stop('X3_VERCEL', 'a production deployment ismeretlen commitról fut (sem RC, sem előző production)')
   if (f.db === 'none') {
     if (f.remoteMain === f.rc) return stop('X1_DB', 'a kód már a main-en van, de a DB-release nincs alkalmazva: inkonzisztens állapot')
     return { step: 'X1_DB', action: 'APPLY_DB_RELEASE', reason: 'a DB-release még nincs alkalmazva (egy tranzakció, a jóváhagyott csomaggal)' }
   }
   // db === 'complete' → a migráció soha nem fut újra
+  if (!SHA.test(f.remoteMain ?? '')) return stop('X2_PUSH', 'a távoli main állapota ismeretlen (git ls-remote sikertelen): nincs push')
   if (f.remoteMain !== f.rc) {
     if (f.remoteMain !== f.prodBase && !f.rcContainsRemote) return stop('X2_PUSH', 'a távoli main eltér és nem őse az RC-nek: force TILOS, kézi vizsgálat')
     if (!f.rcContainsRemote) return stop('X2_PUSH', 'az RC nem tartalmazza a távoli main-t: nem fast-forward')

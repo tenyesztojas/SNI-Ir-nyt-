@@ -4,18 +4,24 @@
 #   bash scripts/vk-release/release.sh --mode hotfix  [--execute --code-deployed]
 #   bash scripts/vk-release/release.sh --mode karrier [--execute]
 #   bash scripts/vk-release/release.sh --mode hotfix|karrier --smoke https://…      (deploy után)
+#   bash scripts/vk-release/release.sh --mode karrier --resume --rc <sha> --prod-base <sha> [--facts f.json] [--execute]
+#     (megszakadt release folytatása: resume.mjs + resume-machine.mjs; complete DB-release SOHA nem fut újra)
 #
 # Környezet: lásd scripts/vk-release/release-check.mjs (VK_RELEASE_ENV, VK_RELEASE_PROJECT_REF, VK_RELEASE_DB_URL, …).
 # Kódot NEM deployol; a deploy külön, jóváhagyott lépés (hotfix: a migrációk ELŐTT; Karrier: a migrációk UTÁN).
 # Minden psql: -v ON_ERROR_STOP=1, egy tranzakció; bármely hiba = megszakítás. A DB URL soha nem kerül kiírásra.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-MODE=""; EXECUTE=0; CODE_DEPLOYED=0; SMOKE=""
+MODE=""; EXECUTE=0; CODE_DEPLOYED=0; SMOKE=""; RESUME=0; RC=""; PROD_BASE=""; FACTS=""
 while [ $# -gt 0 ]; do case "$1" in
-  --mode) MODE="$2"; shift 2;; --execute) EXECUTE=1; shift;; --code-deployed) CODE_DEPLOYED=1; shift;;
+  --mode) MODE="$2"; shift 2;; --execute) EXECUTE=1; shift;; --code-deployed) CODE_DEPLOYED=1; shift;; --resume) RESUME=1; shift;; --rc) RC="$2"; shift 2;; --prod-base) PROD_BASE="$2"; shift 2;; --facts) FACTS="$2"; shift 2;;
   --smoke) SMOKE="$2"; shift 2;; *) echo "Ismeretlen paraméter: $1" >&2; exit 2;; esac; done
 [[ "$MODE" == hotfix || "$MODE" == karrier ]] || { echo "--mode hotfix|karrier kötelező" >&2; exit 2; }
 CHECK="node scripts/vk-release/release-check.mjs --stage=$MODE"
+if [ $RESUME = 1 ]; then
+  [ "$MODE" = karrier ] || { echo "--resume csak --mode karrier mellett" >&2; exit 2; }
+  exec node scripts/vk-release/resume.mjs --rc="$RC" --prod-base="$PROD_BASE" ${FACTS:+--facts="$FACTS"} $( [ $EXECUTE = 1 ] && echo --execute )
+fi
 psql_tx() {  # psql_tx <fájl…> – egy tranzakció, ON_ERROR_STOP
   local args=(); for f in "$@"; do args+=(-f "$f"); done
   PGCONNECT_TIMEOUT=15 psql "$VK_RELEASE_DB_URL" -X -q -v ON_ERROR_STOP=1 --single-transaction "${args[@]}"
