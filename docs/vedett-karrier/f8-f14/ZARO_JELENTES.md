@@ -3,22 +3,23 @@
 - **Ág:** `claude/wizardly-ritchie-cqikhn`, alap `0a57e17`. A production main, a production DB és a production konfiguráció érintetlen.
 - **Szakaszdöntés:** A = GO (változatlan). B = NO-GO. C = NO-GO. A hosztolt tesztkapu: NOT_SATISFIED.
 
-## 1. Állapotmátrix
+## 1. Állapotmátrix (frissítve 2026-12-23 – részletesen: TELJESSEGI_MATRIX.md)
 
 | Csomag | Állapot | Bizonyíték |
 |---|---|---|
-| F8 v0.6 pipeline | Implementálva, tesztelve; **F8.4 környezeti okból BLOCKED** | 12/12 unit, determinisztikus CLI (kétszeri futás bájtazonos) |
-| F9 szakértői validáció | Implementálva, helyben tesztelve; production: nincs alkalmazva | DB/RLS 34/34, HTTP 11/11, unit 5/5, valódi CSS-sel mért axe 6/6 |
-| F10 motoraudit és magyarázóréteg | Implementálva, tesztelve (a motor változatlan) | 13/13 |
-| F11 egyszerű nézet, piktogramok | Részben: összefoglaló és nézetváltó kész | render + axe 16/16 |
-| F12 munkáltatói adatminőség | Implementálva, tesztelve | unit 4/4 (144 kombináció), render + axe 14/14 |
-| F13 pilot readiness | Implementálva, tesztelve | 29/29; B és C NO-GO |
-| F14 üzleti modellek | Privát (`.vk-private/F14`) | képletek LibreOffice-újraszámolással ellenőrizve: PASS |
-| F15.1 push-hibaosztályozó | Implementálva, tesztelve | 3/3; talált hiba: Bearer-token szivárgás (javítva) |
-| F15.2 DEP0190 | Javítva | 3/3; talált hiba: `%VAR%` kifejtési rés (javítva) |
-| F15.3 helyi CSP-smoke | Implementálva, tesztelve | 22/22 (csak 127.0.0.1, a botvédelmet nem kerüli meg) |
-| F15.4 folytatási állapotgép | Implementálva, tesztelve | 4/4; az A szakasz valódi esete lefedve |
-| Regresszió | — | unit 606/606, tsc PASS, build PASS (helyi) |
+| F8 v0.6 pipeline + forráskereső | Kész; **F8.4 BLOCKED** (valódi források hiányoznak) | 12/12 unit, szintetikus csomaggenerátor, forráskereső pwsh 7-próba |
+| F9 szakértői validáció | Kész helyben; production: nincs alkalmazva | DB/RLS 34/34, HTTP 11/11, unit 6/6, böngésző (mentés → újratöltés → v2) PASS, axe lábléccel 12/12 |
+| F10 motor + magyarázat | Kész (a motor változatlan) | 13/13 + „Mi hiányzik még?” |
+| F11 bizonytalan válaszok, nézetek, akadálymentesség | Kész helyben | unit 6/6, DB 42/42 része, böngésző 30/30 (320 px, 200%, csökkentett mozgás, billentyűzet, lábléc) |
+| F12 vezetett munkáltatói adatfelvétel | Kész helyben | 12 munkahely valódi API-n, kérdésenként 1 kattintás (automatikus mentés) |
+| F13 meghívásos pilot | Technikailag kész, **alapból inaktív** | DB/RLS 42/42 része; valódi résztvevő nincs |
+| F14 pénzügyi modell | Privát, kiegészítve (havi modell, 3 forgatókönyv) | LibreOffice = Python-referencia |
+| F15 push + resume + master runner | Kész; **master runner Windows-futása hátravan** | 14/14; PS-parser 0 hiba |
+| Regresszió | — | unit 620/620, tsc 0, lint 0 hiba, build PASS, CSP 22/22 (helyi) |
+
+Talált és javított hibák: szakértői mentés utáni üres oldal (szerverművelet) és abszolút 303-Location vs CSP form-action;
+320 px-en kilógó címkék; „Mentve” jelvény kontrasztja; beágyazott `<main>` 16 Karrier-oldalon; null remoteMain összeomlás.
+Ismert, nem javított (nem Karrier): a közös fejléc 640 CSS px szélességen (200% nagyítás) 205 px-t túllóg.
 
 ## 2. Elkülönítés
 

@@ -16,7 +16,8 @@
     "F8.3": {
       "status": "PASS",
       "artifact": "scripts/vk-test-env/reference-pipeline-v06.mjs",
-      "tests": "__tests__/vedett-karrier/vk-reference-pipeline-v06.test.ts 12/12"
+      "tests": "__tests__/vedett-karrier/vk-reference-pipeline-v06.test.ts 12/12",
+      "note": "pipeline + f8-synthetic-package.mjs + find-reference-sources.ps1"
     },
     "F8.4": {
       "status": "BLOCKED",
@@ -25,7 +26,8 @@
         "O*NET 31.0 Work Context.txt + Abilities.txt",
         "családok→SOC megfeleltetés (vagy a v0.5 forráskövetése)"
       ],
-      "next": "Windows: reference-pipeline-v06.mjs futtatása a valódi fájlokkal"
+      "next": "Windows: reference-pipeline-v06.mjs futtatása a valódi fájlokkal",
+      "note": "valódi források (v0.5 ZIP, O*NET 31.0, ESCO, KSH-PDF) és családok→SOC megfeleltetés hiányzik"
     },
     "F8.5": {
       "status": "PARTIAL",
@@ -50,7 +52,8 @@
         "döntés-mentés szerverművelete böngészőből (a DB-guard/RLS rétege tesztelt; a server action csak build- és típusszinten)",
         "axe/WCAG automatizált mérés (F11-ben)"
       ],
-      "production": "NEM alkalmazva – külön jóváhagyás kell"
+      "production": "NEM alkalmazva – külön jóváhagyás kell",
+      "note": "böngészős mentés→újratöltés PASS; POST-végpont 303+CSRF; axe lábléccel 12/12"
     },
     "F10": {
       "status": "DONE_LOCAL",
@@ -62,7 +65,7 @@
       "note": "motor változatlan; magyarázó réteg (explain.ts) kész, UI-integráció F11"
     },
     "F11": {
-      "status": "PARTIAL_DONE_LOCAL",
+      "status": "DONE_LOCAL",
       "done": [
         "kompatibilitási oldal: 'Röviden' egyszerű összefoglaló az explain.ts hat kategóriájával (motor változatlan)",
         "egyszerű/részletes nézet (?nezet=egyszeru), a részletes nézet tartalma változatlan",
@@ -81,7 +84,8 @@
       ],
       "commits": [
         "d321429"
-      ]
+      ],
+      "note": "bizonytalan válaszok + nézetek + a11y; böngésző 30/30"
     },
     "F12": {
       "status": "DONE_LOCAL",
@@ -94,7 +98,8 @@
       },
       "not_done": [
         "böngészős E2E a 12 munkahellyel a teljes varázslón át (a meglévő employer E2E-be kötendő)"
-      ]
+      ],
+      "note": "12 munkahely valódi API-n; automatikus mentés"
     },
     "F13": {
       "status": "DONE_LOCAL",
@@ -102,7 +107,8 @@
         "7d0cdd1"
       ],
       "tests": "readiness + pilot 29/29",
-      "result": "B és C NO-GO (pilot.expert_validation_prod, reference_expert_validated, feedback_channel BLOCKED)"
+      "result": "B és C NO-GO (pilot.expert_validation_prod, reference_expert_validated, feedback_channel BLOCKED)",
+      "note": "pilot infrastruktúra, alapból inaktív; DB 42/42"
     },
     "F14": {
       "status": "DONE_PRIVATE",
@@ -111,13 +117,14 @@
         "UZLETI_MODELLEK.md": "362212a2b0f8ea22d209392462f439b980a39f10e8bfda611dd49aa66e4d4562",
         "penzugyi-modell.xlsx": "d45f7e936ba6fdd49e77f3d9015fea231a75ab7d34a708abda2cb135ad984b55"
       },
-      "tests": "képletellenőrzés LibreOffice-újraszámolással: PASS"
+      "tests": "képletellenőrzés LibreOffice-újraszámolással: PASS",
+      "note": "havi modell, 3 forgatókönyv, fedezeti pont"
     },
     "F15.1": {
       "status": "DONE_LOCAL",
       "tests": "3/3 PASS (11 hibatípus, titokmaszkolás)",
       "file": "scripts/vk-release/git-push-classify.mjs",
-      "note": "talált és javított hiba: 'Authorization: Bearer <token>' maszkolása; a PS-telepítőbe kötés a következő runner-csomagban",
+      "note": "push-ff.mjs integrálva",
       "commits": [
         "43ebc14"
       ]
@@ -146,7 +153,13 @@
       "commits": [
         "dd35971"
       ],
-      "tests": "4/4"
+      "tests": "4/4",
+      "note": "release.sh --resume; 10 eset"
+    },
+    "F15.5": {
+      "status": "NOT_RUN",
+      "artifact": "scripts/vk-test-env/vk-master-runner.ps1",
+      "note": "valódi Windows PS 5.1 futás hátravan"
     }
   },
   "migrations": [
@@ -156,13 +169,48 @@
       "additive": true,
       "local_applied": true,
       "production_applied": false
+    },
+    {
+      "version": "20261223000100",
+      "name": "vedett_karrier_uncertain_answers",
+      "additive": true,
+      "local_applied": true,
+      "production_applied": false
+    },
+    {
+      "version": "20261223000200",
+      "name": "vedett_karrier_pilot",
+      "additive": true,
+      "local_applied": true,
+      "production_applied": false
     }
   ],
-  "known_issues": [],
-  "next_step": "Windows: vk-f8-f14-runner.ps1 futtatása; F8.4 forrásadatok; F9 migráció production-alkalmazása külön jóváhagyással; F11 'Nem tudom' adatmodell; lábléc-kontraszt döntés",
+  "known_issues": [
+    {
+      "issue": "közös fejléc túllóg 640 CSS px-en (200% nagyítás) – nem Karrier, tulajdonosi döntés",
+      "date": "2026-12-23"
+    },
+    {
+      "issue": "seedben 0 kulcsfeltétel → F12 kulcsfeltétel-jelzés élesben nem aktiválódik",
+      "date": "2026-12-23"
+    },
+    {
+      "issue": "F13 admin-felület nincs (RPC/SQL szint)",
+      "date": "2026-12-23"
+    }
+  ],
+  "next_step": "Windows: vk-master-runner.ps1 valódi futtatása; F8.4: a hiányzó források bemásolása után forráskereső + pipeline",
   "regression": {
-    "unit": "606/606 PASS",
+    "unit": "620/620",
     "tsc": "PASS",
-    "build": "PASS (RATE_LIMIT_ENV=development, helyi)"
+    "lint": "0 hiba",
+    "build": "PASS",
+    "csp": "22/22",
+    "browser_e2e": "30/30",
+    "f9_axe": "12/12",
+    "f11_f13_db": "42/42",
+    "f15_integration": "14/14",
+    "date": "2026-12-23",
+    "scope": "LOCAL"
   }
 }
