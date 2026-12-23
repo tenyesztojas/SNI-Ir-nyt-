@@ -171,6 +171,36 @@
     },
     {
       "order": 16,
+      "id": "f9-expert-validation",
+      "path": "supabase/migrations/20261223000000_vedett_karrier_expert_validation.sql",
+      "kind": "F9 (szakértői validáció, additív)",
+      "depends_on": [
+        "f5-legal-consent"
+      ],
+      "sha256": "357f51b2a744d33274bc3e0e7e29f63435dd69f3b8968a75e171d2542ddf363f"
+    },
+    {
+      "order": 17,
+      "id": "f11-uncertain-answers",
+      "path": "supabase/migrations/20261223000100_vedett_karrier_uncertain_answers.sql",
+      "kind": "F11 (bizonytalan válaszok, additív)",
+      "depends_on": [
+        "f1-atomic"
+      ],
+      "sha256": "afa6c70991dc5497ab8f4296f1d683bee3c1923d13dc65e56a1e6c8978a30fcf"
+    },
+    {
+      "order": 18,
+      "id": "f13-pilot",
+      "path": "supabase/migrations/20261223000200_vedett_karrier_pilot.sql",
+      "kind": "F13 (meghívásos pilot, alapból inaktív)",
+      "depends_on": [
+        "f5-legal-consent"
+      ],
+      "sha256": "7f1edaaec65d46f28c5b0e98ad57746cc1876ee6028215ea5a7a3d0afe7fb474"
+    },
+    {
+      "order": 19,
       "id": "test-feature-flags",
       "path": "supabase/test-env/karrier/95_local_feature_flags.sql",
       "kind": "csak helyi teszt: funkciókapcsolók nyitása (productionben tilos)",
