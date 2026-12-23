@@ -56,6 +56,7 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
     setError(null)
     startTransition(async () => {
       const result = await markJobRoleDimensionUnknown({ roleId, subDimensionCode: sub.code, reason })
+        .catch(() => ({ ok: false as const, error: 'Hálózati hiba: a jelölés nem mentődött. Próbálja újra.' }))
       if (!result.ok) { setError(result.error); return }
       setUnknown(reason)
       if (reason) { setOrdinal(null); setCategorical(null); setBoolVal(null); setFrequency(null) }
@@ -75,22 +76,27 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
     return null
   }
 
-  function handleSave() {
-    const value = getCurrentValue()
-    if (!value) { setError('Kérjük, válassz egy értéket.'); return }
+  // F12 egyszerűsítés: a választás azonnal mentődik (aldimenziónként egy interakció a korábbi kettő helyett)
+  function persist(value: EmployerDimensionValue) {
     setError(null)
     startTransition(async () => {
       const result = await saveJobRoleDimension({
         roleId,
         subDimensionCode: sub.code,
         value,
-      })
+      }).catch(() => ({ ok: false as const, error: 'Hálózati hiba: a mentés nem sikerült. A választás megmaradt, próbálja újra.' }))
       if (!result.ok) { setError(result.error); return }
       setUnknown(null)
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
       onSaved?.(sub.code, value, result.data.completionPct)
     })
+  }
+
+  function handleSave() {
+    const value = getCurrentValue()
+    if (!value) { setError('Kérjük, válassz egy értéket.'); return }
+    persist(value)
   }
 
   // Parse ordinal labels from seed
@@ -116,7 +122,7 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
           min={sub.ordinal_min ?? 1}
           max={sub.ordinal_max ?? 5}
           labels={ordinalLabels}
-          onChange={v => { setOrdinal(v); setSaved(false) }}
+          onChange={v => { setOrdinal(v); setSaved(false); if (v !== null) persist({ type: 'ordinal', value: v, dataSource: 'SELF_REPORTED' }) }}
           disabled={isPending}
         />
       )}
@@ -127,7 +133,7 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
           value={categorical}
           options={catOptions}
           labels={catLabels}
-          onChange={v => { setCategorical(v); setSaved(false) }}
+          onChange={v => { setCategorical(v); setSaved(false); if (v !== null) persist({ type: 'categorical', value: v, dataSource: 'SELF_REPORTED' }) }}
           disabled={isPending}
         />
       )}
@@ -136,7 +142,7 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
         <BooleanInput
           code={sub.code}
           value={boolVal}
-          onChange={v => { setBoolVal(v); setSaved(false) }}
+          onChange={v => { setBoolVal(v); setSaved(false); if (v !== null) persist({ type: 'boolean', value: v, dataSource: 'SELF_REPORTED' }) }}
           disabled={isPending}
         />
       )}
@@ -147,7 +153,7 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
           value={frequency}
           options={freqOptions}
           labels={freqLabels}
-          onChange={v => { setFrequency(v); setSaved(false) }}
+          onChange={v => { setFrequency(v); setSaved(false); if (v !== null) persist({ type: 'frequency', value: v, dataSource: 'SELF_REPORTED' }) }}
           disabled={isPending}
         />
       )}
@@ -164,15 +170,15 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
       {error && <p className="text-xs text-red-600 mt-2" role="alert">{error}</p>}
 
       <div className="mt-4 flex items-center gap-3">
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={isPending || getCurrentValue() === null}
-          className="rounded-full bg-sni-brand-teal px-5 py-2 text-xs font-semibold text-gray-900 hover:opacity-90 disabled:opacity-50 transition-opacity"
-        >
-          {isPending ? 'Mentés…' : saved ? '✓ Mentve' : 'Mentés'}
-        </button>
-        {saved && <span className="text-xs text-teal-600">Sikeresen mentve</span>}
+        <span className="text-xs text-gray-700" role="status" aria-live="polite">
+          {isPending ? 'Mentés…' : saved ? '✓ Mentve' : error ? '' : 'A választás automatikusan mentődik.'}
+        </span>
+        {error && (
+          <button type="button" onClick={handleSave} disabled={isPending || getCurrentValue() === null}
+            className="min-h-[44px] rounded-full bg-sni-brand-teal px-5 py-2 text-xs font-semibold text-gray-900 hover:opacity-90 disabled:opacity-50">
+            Újrapróbálás
+          </button>
+        )}
       </div>
     </div>
   )

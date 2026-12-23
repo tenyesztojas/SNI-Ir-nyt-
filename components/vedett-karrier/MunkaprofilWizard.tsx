@@ -8,7 +8,7 @@
  * Adatvesztés védelem: unsaved changes figyelmeztetés.
  */
 
-import { useState, useCallback, useTransition, useEffect } from 'react'
+import { useState, useCallback, useTransition, useEffect, useRef } from 'react'
 import type { WizardInitData, SubDimState, DimensionValueInput, SavedDimensionRow } from '@/lib/vedett-karrier/profile/types'
 import type { VkmmSubDimension } from '@/lib/vedett-karrier/types/index'
 import { saveDimensionPreference } from '@/lib/vedett-karrier/profile/actions'
@@ -137,11 +137,11 @@ export default function MunkaprofilWizard({ initData }: Props) {
 
   // ── Save dirty dimensions in current dimension ──────────────────────────
 
-  const saveDirtyForCurrentDim = useCallback(async () => {
+  const saveDirtyForCurrentDim = useCallback(async (): Promise<boolean> => {
     const dim = dimensions[currentDimIdx]
     const dimSubs = subDimensions.filter(s => s.dimension_code === dim.code)
     const dirtyStates = dimSubs.filter(sub => subStates[sub.code]?.dirty)
-    if (dirtyStates.length === 0) return
+    if (dirtyStates.length === 0) return true
 
     setGlobalSaveError(null)
     let anyError = false
@@ -151,7 +151,8 @@ export default function MunkaprofilWizard({ initData }: Props) {
         const state = subStates[sub.code]
         if (!state) return
         const payload = buildPayload(careerProfileId, sub.code, state, sub)
-        const result = await saveDimensionPreference(payload)
+        // hálózati hiba: a válasz a böngészőben megmarad (dirty), semmi nem vész el
+        const result = await saveDimensionPreference(payload).catch(() => ({ ok: false as const, error: 'Hálózati hiba', completionPct: undefined }))
 
         setSubStates(prev => ({
           ...prev,
@@ -173,29 +174,40 @@ export default function MunkaprofilWizard({ initData }: Props) {
     if (!anyError) {
       setLastSavedAt(new Date())
     } else {
-      setGlobalSaveError('Néhány adat mentése nem sikerült. Ellenőrizd a piros mezőket.')
+      setGlobalSaveError('Néhány válasz mentése nem sikerült (például hálózati hiba miatt). A válaszaid megmaradtak ezen az oldalon. Próbáld újra a „Mentés” gombbal.')
     }
+    return !anyError
   }, [careerProfileId, currentDimIdx, dimensions, subDimensions, subStates])
 
   // ── Navigation ──────────────────────────────────────────────────────────
 
+  // csökkentett mozgás tisztelete + fókusz a lépés címére (képernyőolvasó és billentyűzet)
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null)
+  const [focusPending, setFocusPending] = useState(false)
+  useEffect(() => { if (focusPending) { stepHeadingRef.current?.focus(); setFocusPending(false) } }, [focusPending, currentDimIdx, showSummary])
+  function scrollTop() {
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+  }
+
   async function goToNext() {
-    await saveDirtyForCurrentDim()
+    // sikertelen mentésnél nem lépünk tovább: a hibaüzenet és a nem mentett válaszok a helyükön maradnak
+    if (!(await saveDirtyForCurrentDim())) return
     if (currentDimIdx < dimensions.length - 1) {
       setCurrentDimIdx(i => i + 1)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
     } else {
       // Last dim → show summary
       setShowSummary(true)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
     }
+    scrollTop(); setFocusPending(true)
   }
 
   async function goToPrev() {
+    // visszalépés mentési hiba esetén is megengedett: a nem mentett válaszok a memóriában maradnak (dirty)
     await saveDirtyForCurrentDim()
     if (currentDimIdx > 0) {
       setCurrentDimIdx(i => i - 1)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      scrollTop(); setFocusPending(true)
     }
   }
 
@@ -308,17 +320,20 @@ export default function MunkaprofilWizard({ initData }: Props) {
         </div>
       )}
       {lastSavedAt && !hasDirty && (
-        <div className="mb-2 text-xs text-green-600">
+        <div className="mb-2 text-xs text-green-800" role="status">
           ✓ Mentve: {lastSavedAt.toLocaleTimeString('hu-HU')}
         </div>
       )}
       {hasDirty && (
-        <div className="mb-2 text-xs text-amber-600">
+        <div className="mb-2 text-xs text-amber-800" role="status">
           Nem mentett változás – lépés váltásakor automatikusan menti.
         </div>
       )}
 
       {/* Current dimension */}
+      <h2 ref={stepHeadingRef} tabIndex={-1} className="sr-only focus:not-sr-only focus:mb-2 focus:block focus:text-base focus:font-semibold focus:outline-none">
+        {currentDimIdx + 1}. rész: {dim.name_hu}
+      </h2>
       <DimensionStep
         dimension={dim}
         subDimensions={dimSubs}

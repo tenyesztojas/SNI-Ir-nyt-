@@ -70,10 +70,10 @@ function SubDimCard({
       <div className="flex items-start justify-between mb-1">
         <h3 className="font-semibold text-gray-800 text-sm">{sub.user_question_hu}</h3>
         {state.saved && !state.dirty && (
-          <span className="ml-2 flex-shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-600">Mentve</span>
+          <span className="ml-2 flex-shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-800">Mentve</span>
         )}
         {state.saveError && (
-          <span className="ml-2 flex-shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-600">Hiba</span>
+          <span className="ml-2 flex-shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-800">Hiba</span>
         )}
       </div>
 
@@ -165,7 +165,7 @@ function SubDimCard({
       </div>
 
       {state.saveError && (
-        <p role="alert" className="mt-2 text-xs text-red-600">{state.saveError}</p>
+        <p role="alert" className="mt-2 text-xs text-red-700">{state.saveError}</p>
       )}
     </div>
   )

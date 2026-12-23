@@ -145,7 +145,7 @@ export default async function KompatibilitasPage(props: Props) {
   // Ha nincs profil → CTA
   if (!profileData) {
     return (
-      <main className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-gray-50">
         <div className="max-w-2xl mx-auto px-4 py-16 text-center">
           <p className="text-xs text-gray-500 uppercase tracking-wide mb-2">Védett Karrier</p>
           <h1 className="text-xl font-bold text-gray-900 mb-4">Kompatibilitási Térkép</h1>
@@ -161,7 +161,7 @@ export default async function KompatibilitasPage(props: Props) {
             </Link>
           </div>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -227,7 +227,7 @@ export default async function KompatibilitasPage(props: Props) {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50">
       <div className="max-w-3xl mx-auto px-4 py-8">
 
         {/* Header */}
@@ -391,9 +391,9 @@ export default async function KompatibilitasPage(props: Props) {
                                  role="img"
                                  aria-label={cfg.label} />
                             <div className="flex-1 min-w-0">
-                              <div className="flex items-start justify-between gap-2 mb-1">
-                                <p className="text-sm font-medium text-gray-800">{sub.name_user_hu}</p>
-                                <span className={`flex-shrink-0 text-xs border rounded-full px-2 py-0.5 ${cfg.badge}`}>
+                              <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 mb-1">
+                                <p className="min-w-0 break-words text-sm font-medium text-gray-800">{sub.name_user_hu}</p>
+                                <span className={`max-w-full text-xs border rounded-full px-2 py-0.5 ${cfg.badge}`}>
                                   {cfg.label}
                                 </span>
                               </div>
@@ -452,6 +452,6 @@ export default async function KompatibilitasPage(props: Props) {
         </div>
 
       </div>
-    </main>
+    </div>
   )
 }
