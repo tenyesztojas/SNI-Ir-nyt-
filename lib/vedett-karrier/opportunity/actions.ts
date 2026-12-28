@@ -156,6 +156,9 @@ export async function activateJobOpportunity(
   const existing = await getOpportunityByIdForEmployer(opportunityId, employer.id)
   if (!existing) return { ok: false, error: 'A lehetőség nem található vagy nincs jogosultság.' }
   if (existing.status !== 'draft') return { ok: false, error: 'Csak piszkozat státuszú lehetőség aktiválható.' }
+  // F12: szüneteltetett vagy archivált munkakör lehetősége nem tehető nyilvánossá (a nyilvános oldal nem létező munkakörre mutatna)
+  const role = await getJobRoleByIdForEmployer(existing.job_role_id, employer.id)
+  if (!role || role.status !== 'active') return { ok: false, error: 'A lehetőség csak aktív munkakörhöz aktiválható. Előbb aktiváld újra a munkakört.' }
 
   // Aktiválás előtt: description_hu és application_method kötelező
   if (!existing.description_hu?.trim()) return { ok: false, error: 'A leírás kitöltése kötelező az aktiváláshoz.' }

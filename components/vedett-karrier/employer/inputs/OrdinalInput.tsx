@@ -48,8 +48,9 @@ export default function OrdinalInput({ code, value, min, max, labels, onChange, 
           </label>
         ))}
       </div>
+      {/* F12: semleges visszajelzés – a korábbi „3 / 5” forma pontszámnak/értékelésnek hatott (kedvezőbb értékre ösztönözhetett) */}
       {value !== null && (
-        <p className="text-xs text-teal-700 mt-1">Kiválasztott érték: {value} / {max}</p>
+        <p className="text-xs text-gray-700 mt-1">Kiválasztva: {labels.find(l => l.v === value)?.label ?? value}</p>
       )}
     </fieldset>
   )

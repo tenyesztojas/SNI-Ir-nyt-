@@ -7,6 +7,7 @@
  */
 
 import { redirect, notFound } from 'next/navigation'
+import Link from 'next/link'
 import { createClient } from '../../../../../../lib/supabase/server'
 import { getEmployerByUserId, getJobRoleByIdForEmployer, getWorkplacesByEmployerId, getEnvValuesForOwner, getEnvUnknownsByJobRoleId } from '../../../../../../lib/vedett-karrier/employer/data'
 import { getAllJobFamilies } from '../../../../../../lib/vedett-karrier/families/data'
@@ -33,18 +34,29 @@ export default async function JobRoleEditPage(props: Props) {
     redirect('/vedett-karrier/munkaltato')
   }
 
-  const [role, workplaces, allFamilies, savedEnvValues, savedUnknowns] = await Promise.all([
-    getJobRoleByIdForEmployer(params.id, employer.id),
+  // Előbb a tulajdonjog (idegen vagy nem létező azonosítónál semmit nem kérünk le) – F12: URL-manipuláció
+  const role = await getJobRoleByIdForEmployer(params.id, employer.id).catch(() => null)
+  if (!role) notFound()
+
+  // Archivált munkakör csak olvasható (a szerveroldali műveletek is elutasítják az írást)
+  if (role.status === 'archived') {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16">
+        <h1 className="text-xl font-bold text-gray-900 mb-2">{role.title_hu}</h1>
+        <p className="text-sm text-gray-700" role="status">Ez a munkakör archivált, ezért nem szerkeszthető.</p>
+        <Link href={`/vedett-karrier/munkaltato/munkakorok/${role.id}`} className="mt-4 inline-block text-sm font-semibold text-teal-800 underline">Munkakör-Térkép megtekintése</Link>
+      </div>
+    )
+  }
+
+  const [workplaces, allFamilies, savedEnvValues, savedUnknowns] = await Promise.all([
     getWorkplacesByEmployerId(employer.id),
     getAllJobFamilies(),
     getEnvValuesForOwner(params.id),
     getEnvUnknownsByJobRoleId(params.id),
   ])
 
-  if (!role) notFound()
-
-  // Only draft roles can be edited via wizard; archived stays read-only
-  // Active roles: wizard allowed for updating, activation gate re-checked
+  // Piszkozat, aktív és szüneteltetett munkakör a varázslóban szerkeszthető; aktiváláskor a kapu újra ellenőriz
   const allSubDimensions = VKMM_SUB_DIMENSIONS.filter((s: VkmmSubDimension) => s.is_active)
 
   return (

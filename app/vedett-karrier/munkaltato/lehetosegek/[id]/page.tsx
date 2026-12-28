@@ -13,17 +13,32 @@ import { createClient } from '../../../../../lib/supabase/server'
 import { getEmployerByUserId, isEmployerApproved } from '../../../../../lib/vedett-karrier/employer/data'
 import { getOpportunityByIdForEmployer } from '../../../../../lib/vedett-karrier/opportunity/data'
 import { activateJobOpportunity, closeJobOpportunity } from '../../../../../lib/vedett-karrier/opportunity/actions'
+import { pauseJobOpportunity } from '../../../../../lib/vedett-karrier/employer/actions'
 import { buildLoginRedirect } from '../../../../../lib/vedett-karrier/returnTo'
 import { ConfirmSubmitButton } from '@/components/vedett-karrier/employer/ConfirmSubmitButton'
 
 interface Props {
   params: Promise<{ id: string }>
+  searchParams?: Promise<{ ok?: string; hiba?: string }>
 }
 
 const STATUS_LABELS: Record<string, string> = {
-  draft:  'Piszkozat',
+  draft:  'Nem nyilvános (piszkozat / szüneteltetve)',
   active: 'Aktív',
   closed: 'Lezárt',
+}
+
+// F12: a műveletek eredménye látható visszajelzést ad (korábban hiba esetén csendben ugyanoda irányított)
+const OK_HU: Record<string, string> = {
+  aktiv: 'A lehetőség aktív és nyilvános.',
+  szunetel: 'A lehetőség szüneteltetve – most nem nyilvános. Bármikor újra aktiválhatod.',
+  lezar: 'A lehetőség lezárva.',
+  mentve: 'A módosítások mentve.',
+}
+const ERR_HU: Record<string, string> = {
+  aktiv: 'Az aktiválás nem sikerült. A lehetőség csak aktív munkakörhöz és jóváhagyott munkáltatói fiókkal aktiválható.',
+  szunetel: 'A szüneteltetés nem sikerült.',
+  lezar: 'A lezárás nem sikerült.',
 }
 
 const METHOD_LABELS: Record<string, string> = {
@@ -34,6 +49,7 @@ const METHOD_LABELS: Record<string, string> = {
 
 export default async function EmployerOpportunityDetailPage(props: Props) {
   const params = await props.params;
+  const sp = (await props.searchParams) ?? {}
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(buildLoginRedirect(`/vedett-karrier/munkaltato/lehetosegek/${params.id}`))
@@ -45,15 +61,18 @@ export default async function EmployerOpportunityDetailPage(props: Props) {
   if (!opp) notFound()
 
   const statusLabel = STATUS_LABELS[opp.status] ?? opp.status
+  const approved = isEmployerApproved(employer)
+  const self = `/vedett-karrier/munkaltato/lehetosegek/${params.id}`
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-10">
-      <Link
-        href="/vedett-karrier/munkaltato"
-        className="text-sm text-blue-600 hover:underline mb-6 inline-block"
-      >
-        ← Vissza a dashboardra
-      </Link>
+      <nav className="mb-6 flex flex-wrap gap-4 text-sm" aria-label="Vissza">
+        <Link href={`/vedett-karrier/munkaltato/munkakorok/${opp.job_role_id}`} className="text-blue-700 hover:underline">← Vissza a munkakörre</Link>
+        <Link href="/vedett-karrier/munkaltato" className="text-blue-700 hover:underline">Munkáltatói felület</Link>
+      </nav>
+
+      {sp.ok && OK_HU[sp.ok] && <p className="mb-4 rounded-lg bg-teal-50 px-4 py-2 text-sm text-teal-900" role="status">{OK_HU[sp.ok]}</p>}
+      {sp.hiba && ERR_HU[sp.hiba] && <p className="mb-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-800" role="alert">{ERR_HU[sp.hiba]}</p>}
 
       <div className="flex items-start justify-between gap-4 mb-4">
         <h1 className="text-2xl font-semibold text-gray-900">
@@ -103,26 +122,45 @@ export default async function EmployerOpportunityDetailPage(props: Props) {
 
       {/* Actions */}
       <div className="pt-4 flex flex-wrap gap-3 border-t border-gray-200">
-        {opp.status === 'draft' && isEmployerApproved(employer) && (
+        {opp.status !== 'closed' && approved && (
+          <Link href={`${self}/szerkesztes`}
+            className="px-4 py-2 border border-gray-300 text-gray-800 text-sm font-medium rounded hover:bg-gray-50">
+            Módosítás
+          </Link>
+        )}
+
+        {opp.status === 'active' && approved && (
           <form action={async () => {
             'use server'
-            await activateJobOpportunity(params.id)
-            redirect(`/vedett-karrier/munkaltato/lehetosegek/${params.id}`)
+            const r = await pauseJobOpportunity(params.id)
+            redirect(`${self}?${r.ok ? 'ok' : 'hiba'}=szunetel`)
+          }}>
+            <button type="submit" className="px-4 py-2 border border-gray-400 text-gray-800 text-sm font-medium rounded hover:bg-gray-50">
+              Szüneteltetés
+            </button>
+          </form>
+        )}
+
+        {opp.status === 'draft' && approved && (
+          <form action={async () => {
+            'use server'
+            const r = await activateJobOpportunity(params.id)
+            redirect(`${self}?${r.ok ? 'ok' : 'hiba'}=aktiv`)
           }}>
             <button
               type="submit"
-              className="px-4 py-2 bg-teal-600 text-white text-sm font-medium rounded hover:bg-teal-700"
+              className="px-4 py-2 bg-teal-700 text-white text-sm font-medium rounded hover:bg-teal-800"
             >
               Aktiválás (nyilvánosra)
             </button>
           </form>
         )}
 
-        {opp.status === 'active' && (
+        {opp.status === 'active' && approved && (
           <form action={async () => {
             'use server'
-            await closeJobOpportunity(params.id)
-            redirect(`/vedett-karrier/munkaltato/lehetosegek/${params.id}`)
+            const r = await closeJobOpportunity(params.id)
+            redirect(`${self}?${r.ok ? 'ok' : 'hiba'}=lezar`)
           }}>
             <ConfirmSubmitButton
               message="Biztosan lezárod ezt a lehetőséget? Ez nem vonható vissza."

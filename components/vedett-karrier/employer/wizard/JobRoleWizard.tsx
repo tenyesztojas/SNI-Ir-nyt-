@@ -8,7 +8,8 @@
  * Nincs: suitability, score, autizmusbarát, neurodivergens-barát.
  */
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
+import { saveWizardStep } from '../../../../lib/vedett-karrier/employer/actions'
 import type { JobRoleRow, WorkplaceRow, EmployerDimensionValue } from '../../../../lib/vedett-karrier/types/employer'
 import type { VkmmSubDimension } from '../../../../lib/vedett-karrier/types/index'
 import type { JobFamilyRow } from '../../../../lib/vedett-karrier/types/discovery'
@@ -41,6 +42,16 @@ export default function JobRoleWizard({ role: initialRole, workplaces, allFamili
     if (reason) setLocalEnvValues(prev => prev.filter(v => v.sub_dimension_code !== code))
   }, [])
 
+  // F12: kiegészítő adatok (adatforrás, nyilvános magyarázat, belső megjegyzés) a helyi állapotban is frissülnek
+  const handleDetailsSaved = useCallback((code: string, d: { dataSource?: 'SELF_REPORTED' | 'CONFIRMED'; publicContextNote?: string | null; employerNote?: string | null }) => {
+    setLocalEnvValues(prev => prev.map(v => v.sub_dimension_code !== code ? v : {
+      ...v,
+      ...(d.dataSource !== undefined && { data_source: d.dataSource }),
+      ...(d.publicContextNote !== undefined && { public_context_note: d.publicContextNote }),
+      ...(d.employerNote !== undefined && { employer_note: d.employerNote }),
+    }))
+  }, [])
+
   const handleDimensionSaved = useCallback((code: string, value: EmployerDimensionValue, pct: number) => {
     setCompletionPct(pct)
     setLocalUnknowns(prev => { if (!(code in prev)) return prev; const n = { ...prev }; delete n[code]; return n })
@@ -56,8 +67,9 @@ export default function JobRoleWizard({ role: initialRole, workplaces, allFamili
         boolean_value: value?.type === 'boolean' ? value.value : null,
         frequency_value: value?.type === 'frequency' ? value.value : null,
         data_source: (value?.dataSource as 'SELF_REPORTED' | 'CONFIRMED') ?? 'SELF_REPORTED',
-        employer_note: null,
-        public_context_note: null,
+        // értékmódosítás nem törli a megjegyzéseket (a szerver sem írja felül őket)
+        employer_note: existing >= 0 ? prev[existing].employer_note : null,
+        public_context_note: existing >= 0 ? prev[existing].public_context_note : null,
         last_reviewed_at: new Date().toISOString(),
         created_at: existing >= 0 ? prev[existing].created_at : new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -70,6 +82,17 @@ export default function JobRoleWizard({ role: initialRole, workplaces, allFamili
   }, [role.id])
 
   const steps = Object.keys(WIZARD_STEP_LABELS).map(Number).sort((a, b) => a - b)
+
+  // F12 navigáció: lépésváltáskor a lap tetejére ugrunk és a címre visszük a fókuszt (korábban a lap alján maradt a nézet,
+  // mobilon az új lépés eleje nem látszott); a lépést elmentjük, hogy a szerkesztés ott folytatódjon, ahol abbamaradt.
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const firstRender = useRef(true)
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return }
+    window.scrollTo({ top: 0 })
+    headingRef.current?.focus()
+    if (role.status !== 'archived') void saveWizardStep(role.id, currentStep).catch(() => {})
+  }, [currentStep, role.id, role.status])
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -108,12 +131,13 @@ export default function JobRoleWizard({ role: initialRole, workplaces, allFamili
             </div>
             <span className="text-xs text-gray-500 flex-shrink-0">{completionPct}% kitöltve</span>
           </div>
+          <p className="mt-1 text-xs text-gray-500">A kitöltöttség a leírás teljességét mutatja – nem a munkahely minőségét és nem alkalmasságot.</p>
         </div>
       </div>
 
       {/* Step content */}
       <div className="max-w-3xl mx-auto px-4 py-6">
-        <h1 className="text-xl font-bold text-gray-900 mb-1">
+        <h1 ref={headingRef} tabIndex={-1} className="text-xl font-bold text-gray-900 mb-1 focus:outline-none">
           {currentStep}. {WIZARD_STEP_LABELS[currentStep]}
         </h1>
 
@@ -137,6 +161,7 @@ export default function JobRoleWizard({ role: initialRole, workplaces, allFamili
             savedEnvValues={localEnvValues}
             unknowns={localUnknowns}
             onUnknownChange={handleUnknownChange}
+            onDetailsSaved={handleDetailsSaved}
             dimensionCodes={WIZARD_STEP_DIMENSIONS[currentStep] ?? []}
             onSaved={handleDimensionSaved}
             onNext={() => setCurrentStep(prev => Math.min(7, prev + 1))}
@@ -155,25 +180,7 @@ export default function JobRoleWizard({ role: initialRole, workplaces, allFamili
           />
         )}
 
-        {/* Navigation */}
-        {currentStep >= 2 && currentStep <= 5 && (
-          <div className="mt-6 flex justify-between">
-            <button
-              type="button"
-              onClick={() => setCurrentStep(prev => Math.max(1, prev - 1))}
-              className="rounded-full border border-gray-200 px-5 py-2 text-sm text-gray-600 hover:bg-gray-50"
-            >
-              ← Vissza
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrentStep(prev => Math.min(7, prev + 1))}
-              className="rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-gray-900 hover:opacity-90"
-            >
-              Következő →
-            </button>
-          </div>
-        )}
+        {/* Navigáció: a 2–6. lépés gombjai a StepDimensions-ben vannak (korábban duplikálva jelentek meg) */}
       </div>
     </div>
   )
