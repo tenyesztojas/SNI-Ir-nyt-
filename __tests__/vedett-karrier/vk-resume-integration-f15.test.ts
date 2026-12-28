@@ -11,6 +11,9 @@ import { mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { realpathSync } from 'node:fs'
+// @ts-expect-error – .mjs modul típusdeklaráció nélkül
+import { findBash, bashEnv, isWslLauncher } from '../../scripts/vk-release/find-bash.mjs'
 // @ts-expect-error – .mjs modul típusdeklaráció nélkül
 import { pushFastForward, parseArgs } from '../../scripts/vk-release/push-ff.mjs'
 // @ts-expect-error – .mjs modul típusdeklaráció nélkül
@@ -118,9 +121,29 @@ test('invariáns: complete DB-release mellett semmilyen tény-kombináció nem a
 })
 
 test('release.sh --resume: a valódi orchestrátor-útvonal a resume.mjs-t hívja (production nélkül, read-only)', () => {
-  const r = spawnSync('bash', ['scripts/vk-release/release.sh', '--mode', 'hotfix', '--resume'], { encoding: 'utf8' })
-  assert.equal(r.status, 2); assert.match(r.stderr, /csak --mode karrier/)
+  // Windows: determinisztikusan Git Bash (WSL-indító kizárva); a gyermek PATH-ja elején a futó Node könyvtára
+  const fb = findBash(); assert.ok(fb, 'Git Bash nem található (git --exec-path, ProgramFiles, LOCALAPPDATA, VK_BASH) – a teszt nem futtatható, ezért FAIL')
+  const env = bashEnv({ ...process.env, VK_RELEASE_ENV: '', VK_RELEASE_DB_URL: '' })
+  // a release.sh által feloldott `node` ugyanaz a bináris, mint a tesztet futtató (process.execPath)
+  const which = spawnSync(fb.bash, ['-c', process.platform === 'win32' ? 'cygpath -w "$(command -v node)"' : 'command -v node'], { encoding: 'utf8', env })
+  assert.equal(which.status, 0, which.stderr)
+  const norm = (p: string) => { const t = p.trim().replace(/\.exe$/i, ''); return process.platform === 'win32' ? t.toLowerCase() : realpathSync(t) }
+  assert.equal(norm(which.stdout), process.platform === 'win32' ? process.execPath.replace(/\.exe$/i, '').toLowerCase() : realpathSync(process.execPath))
+  const r = spawnSync(fb.bash, ['scripts/vk-release/release.sh', '--mode', 'hotfix', '--resume'], { encoding: 'utf8', env })
+  assert.equal(r.status, 2, r.stderr); assert.match(r.stderr, /csak --mode karrier/)
   // érvénytelen rc → a resume-machine PRECHECK STOP-ja (a DB-állapot lekérdezése cél nélkül hibát ad → ismeretlen → STOP)
-  const r2 = spawnSync('bash', ['scripts/vk-release/release.sh', '--mode', 'karrier', '--resume', '--rc', 'x', '--prod-base', 'y'], { encoding: 'utf8', env: { ...process.env, VK_RELEASE_ENV: '', VK_RELEASE_DB_URL: '' } })
-  assert.equal(r2.status, 3, r2.stderr); assert.match(r2.stdout, /"action":"STOP"/)
+  const r2 = spawnSync(fb.bash, ['scripts/vk-release/release.sh', '--mode', 'karrier', '--resume', '--rc', 'x', '--prod-base', 'y'], { encoding: 'utf8', env })
+  assert.equal(r2.status, 3, `${fb.bash}: ${r2.stderr}`); assert.match(r2.stdout, /"action":"STOP"/)
+})
+
+test('F15 Bash-feloldás: Git Bash a git telepítéséből; WSL-indító elutasítva; PATH egyetlen kulccsal, Node elöl', () => {
+  const gx = 'C:\\Program Files\\Git\\mingw64\\libexec\\git-core', gb = 'C:\\Program Files\\Git\\bin\\bash.exe'
+  assert.deepEqual(findBash({ platform: 'win32', env: {}, gitExecPath: gx, exists: (p: string) => p === gb }), { bash: gb, kind: 'git-bash', source: 'git --exec-path' })
+  assert.equal(findBash({ platform: 'win32', env: { ProgramFiles: 'C:\\Windows\\System32\\..' }, gitExecPath: '', exists: () => false }), null)
+  assert.ok(isWslLauncher('C:\\Windows\\System32\\bash.exe') && isWslLauncher('C:\\Users\\u\\AppData\\Local\\Microsoft\\WindowsApps\\bash.exe') && !isWslLauncher(gb))
+  assert.throws(() => findBash({ platform: 'win32', env: { VK_BASH: 'C:\\Windows\\System32\\bash.exe' }, gitExecPath: '', exists: () => true }), /WSL/)
+  assert.deepEqual(findBash({ platform: 'linux' }), { bash: 'bash', kind: 'posix' })
+  const e = bashEnv({ Path: 'C:\\Windows', PATH: 'X', Foo: 'á é' }, { platform: 'win32', execPath: 'C:\\Program Files\\nodejs\\node.exe' })
+  assert.deepEqual(Object.keys(e).filter(k => k.toUpperCase() === 'PATH'), ['PATH'])
+  assert.equal(e.PATH, 'C:\\Program Files\\nodejs;C:\\Windows'); assert.equal(e.Foo, 'á é')
 })
