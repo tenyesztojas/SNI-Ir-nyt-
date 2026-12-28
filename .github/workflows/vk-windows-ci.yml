@@ -1,12 +1,16 @@
-# Védett Karrier – natív Windows CI (GitHub-hosted windows-latest, nyilvános repó: 0 Ft). NEM AKTÍV.
-# Aktiválás: tulajdonosi döntés – a fájlt át kell másolni a .github/workflows/ mappába (csak kézi indítás: workflow_dispatch).
+# Védett Karrier – natív Windows CI (GitHub-hosted windows-latest; nyilvános repó → a GitHub Actions ingyenes, fizetős runner és
+# túlköltés nincs). Tulajdonosi döntés D1 (2026-12-28): aktiválva, KIZÁRÓLAG a fejlesztési ágon. Nincs deploy, nincs titok,
+# nincs production-hozzáférés; jogosultság: csak olvasás.
 # Lefedi: Windows PowerShell 5.1 worktree-biztonsági önteszt (valódi NTFS-junction), teljes unit-csomag natív Windows Node-dal
 # (köztük spawn-safe, Git Bash-felismerés, Windows-útvonalak), TypeScript, ESLint, production build.
 # NEM fedi le: a Docker-alapú helyi Supabase-t és a böngészős E2E-t – a GitHub windows-latest futtató Linux-konténert nem
 # futtat. Ezek LOCAL-WINDOWS bizonyítéka továbbra is a tulajdonos gépén futó master runnerből származik.
 # Csak szintetikus adat; nincs titok, nincs production-kapcsolat; a naplók nyilvánosak (v0.5/F3/KSH anyag TILOS).
 name: vk-windows-ci
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/wizardly-ritchie-cqikhn]
 permissions:
   contents: read
 concurrency: { group: vk-windows-ci, cancel-in-progress: true }
@@ -24,7 +28,9 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vk-test-env\test\master-runner-worktree.test.ps1
       - name: Unit (natív Windows Node, TAP)
         shell: bash
-        run: node --test --test-reporter=tap --experimental-strip-types '__tests__/vedett-karrier/*.test.ts' | tee unit.tap
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap --experimental-strip-types '__tests__/vedett-karrier/*.test.ts' | tee unit.tap
       - run: node node_modules/typescript/bin/tsc --noEmit -p .
       - run: node node_modules/next/dist/bin/next lint
       - run: node node_modules/next/dist/bin/next build

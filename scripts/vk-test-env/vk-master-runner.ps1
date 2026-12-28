@@ -305,6 +305,21 @@ function Resume-Worktree($repo, $wt, $commit) {   # folytatás: érvényes marke
   Lock-OwnWorktree $repo $wt $o
   $o
 }
+function Test-UatGate($wt) {
+  $mr = Join-Path $script:Base 'master-report.json'
+  if (-not (Test-Path -LiteralPath $mr)) { return 'nincs korábbi teljes automatizált futás (master-report.json)' }
+  $j = $null; try { $j = Get-Content -LiteralPath $mr -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return 'olvashatatlan master-report.json' }
+  if ("$($j.commit)" -ne $ExpectedHead) { return "a legutóbbi teljes futás más commitra vonatkozik ($($j.commit))" }
+  $bad = @($j.results | Where-Object { $_.status -ne 'PASS' -and $_.name -notlike 'UAT*' })
+  if ("$($j.overall)" -ne 'PASS' -or $bad.Count) { return "a teljes futás nem PASS (nem PASS lépés: $($bad.Count); pl. $(if ($bad.Count) { $bad[0].name + ' = ' + $bad[0].status } else { $j.overall }))" }
+  $fz = Join-Path $wt 'docs\vedett-karrier\release\RC_FREEZE.json'
+  if (-not (Test-Path -LiteralPath $fz)) { return 'nincs befagyasztott Release Candidate (RC_FREEZE.json hiányzik)' }
+  $f = $null; try { $f = Get-Content -LiteralPath $fz -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return 'olvashatatlan RC_FREEZE.json' }
+  if ("$($f.status)" -ne 'FROZEN_RC') { return "az RC_FREEZE.json állapota nem FROZEN_RC ($($f.status))" }
+  if (@($f.open_critical_items).Count) { return "nyitott kritikus tétel: $(@($f.open_critical_items)[0])" }
+  if (-not $f.reference_data_processed) { return 'a referenciaadatok technikai feldolgozása nincs igazolva (reference_data_processed)' }
+  return ''
+}
 function Open-RunLock($base) {   # kizárólagos fájlzár: egy repón egyszerre egy runner (a folyamat végén az OS elengedi)
   try { [IO.File]::Open((Join-Path $base 'master-runner.lock'), [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
   catch { throw 'egy másik master runner már fut ezen a repón (master-runner.lock foglalt) – STOP' }
@@ -436,6 +451,12 @@ try {
 
 try {
 if ($Uat) {
+  # UAT-KAPU (szigorú): csak befagyasztott RC-n és csak akkor, ha UGYANERRE a commitra a teljes automatizált futás
+  # minden lépése PASS volt (nincs FAIL, BLOCKED, BLOCKED_DEPENDENCY vagy SKIP), és az RC_FREEZE.json nyitott kritikus tétel nélkül
+  # FROZEN_RC. Az UAT nem hibakereső alkalom és nem helyettesíti a fejlesztői tesztelést.
+  $why = Test-UatGate $Wt
+  if ($why) { Add-Result 'UAT-kapu' 'BLOCKED' $why; throw "UAT-kapu zárva: $why" }
+  Add-Result 'UAT-kapu' 'PASS' 'befagyasztott RC, azonos commiton teljes PASS'
   # UAT – egyetlen tulajdonosi elfogadási alkalom: saját stack, migrációk, szintetikus szerepkörök, next start, böngésző.
   # A gyermekfolyamat a konzolt örökli (a kérdések láthatók, a válaszok beírhatók); az automatizált tesztek NEM futnak.
   $q = { param($x) if ($x -match '[\s"]') { '"' + ($x -replace '"', '\"') + '"' } else { $x } }

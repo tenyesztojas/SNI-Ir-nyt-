@@ -143,6 +143,26 @@ try {
   Ok (& $nmOk) 'v3→v5: a repó node_modules mindhárom esetben érintetlen'
   Ok ((& $foreignState) -eq $foreignBefore) 'v3→v5: idegen worktree-k regisztrációja változatlan'
 
+  # UAT-kapu: csak befagyasztott RC-n, azonos commiton teljes PASS után
+  $ExpectedHead = $c2; $gw = Join-Path $tmp 'gatewt'; New-Item -ItemType Directory (Join-Path $gw 'docs\vedett-karrier\release') -Force | Out-Null
+  $mr = Join-Path $script:Base 'master-report.json'; Remove-Item -Force -ErrorAction SilentlyContinue $mr
+  $wr = { param($o) [IO.File]::WriteAllText($mr, ($o | ConvertTo-Json -Depth 5), $Utf8) }
+  $fzp = Join-Path $gw 'docs\vedett-karrier\release\RC_FREEZE.json'
+  Ok ((Test-UatGate $gw) -match 'nincs korábbi') 'UAT-kapu: teljes futás nélkül zárva'
+  & $wr @{ commit = $c2; overall = 'NEM TELJES'; results = @(@{ name = 'F8.4'; status = 'BLOCKED' }) }
+  Ok ((Test-UatGate $gw) -match 'nem PASS') 'UAT-kapu: BLOCKED lépés mellett zárva (nincs FAIL, de nem PASS)'
+  & $wr @{ commit = $c1; overall = 'PASS'; results = @(@{ name = 'x'; status = 'PASS' }) }
+  Ok ((Test-UatGate $gw) -match 'más commitra') 'UAT-kapu: más commit PASS-a nem számít'
+  & $wr @{ commit = $c2; overall = 'PASS'; results = @(@{ name = 'x'; status = 'PASS' }) }
+  Ok ((Test-UatGate $gw) -match 'RC_FREEZE') 'UAT-kapu: befagyasztott RC nélkül zárva'
+  [IO.File]::WriteAllText($fzp, '{"status":"FROZEN_RC","open_critical_items":["F12 hiányzik"],"reference_data_processed":true}', $Utf8)
+  Ok ((Test-UatGate $gw) -match 'nyitott kritikus') 'UAT-kapu: nyitott kritikus tétellel zárva'
+  [IO.File]::WriteAllText($fzp, '{"status":"FROZEN_RC","open_critical_items":[],"reference_data_processed":false}', $Utf8)
+  Ok ((Test-UatGate $gw) -match 'referenciaadat') 'UAT-kapu: feldolgozatlan referenciaadattal zárva'
+  [IO.File]::WriteAllText($fzp, '{"status":"FROZEN_RC","open_critical_items":[],"reference_data_processed":true}', $Utf8)
+  Ok ((Test-UatGate $gw) -eq '') 'UAT-kapu: minden feltétel teljesül → nyitva'
+  Remove-Item -Force $mr
+
   # I–J. idegen munkaterületek
   Ok ((Throws { Remove-Worktree $repo $foreign } 'nem saját') -and (Test-Path $foreign)) 'idegen worktree-útvonal: elutasítva, nem törlődött'
   [void](Git @('-C', $repo, 'worktree', 'add', '--detach', $wt, $c1))   # idegen, REGISZTRÁLT wt-master tulajdonosi rekord nélkül
