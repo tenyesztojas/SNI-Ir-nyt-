@@ -56,8 +56,8 @@ export default function PreferenceSheetBuilder({ previews, initial }: { previews
     if (!r.ok || !('data' in r) || !r.data) { setError(r.error ?? 'A mentés nem sikerült.'); return }
     const q = new URLSearchParams({ mentve: r.data.id })
     if ('shareRevoked' in r && r.shareRevoked) q.set('link', 'megszunt')
-    router.replace(`/vedett-karrier/preferencialap?${q.toString()}#lap-${r.data.id}`)
-    router.refresh()
+    // teljes újratöltés: a mentett lap biztosan a friss, szerveren számolt tartalommal jelenik meg
+    window.location.assign(`/vedett-karrier/preferencialap?${q.toString()}#lap-${r.data.id}`)
   }
 
   if (step === 'preview') {

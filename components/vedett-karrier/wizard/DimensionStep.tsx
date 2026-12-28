@@ -20,6 +20,8 @@ interface Props {
   states: Record<string, SubDimState>
   onStateChange: (code: string, state: SubDimState) => void
   isSaving: boolean
+  /** F11: részletes nézetben a fontosság és a saját megjegyzés is látszik (a felhasználó választja) */
+  detailed?: boolean
 }
 
 function initValueForSub(sub: VkmmSubDimension, existing?: SubDimState): DimensionValueInput {
@@ -37,11 +39,13 @@ function SubDimCard({
   state,
   onChange,
   disabled,
+  detailed,
 }: {
   sub: VkmmSubDimension
   state: SubDimState
   onChange: (next: SubDimState) => void
   disabled: boolean
+  detailed: boolean
 }) {
   const isUnknown = state.unknown
 
@@ -137,17 +141,19 @@ function SubDimCard({
             />
           )}
 
-          <ImportanceSelect
-            value={state.importanceLevel}
-            onChange={handleImportanceChange}
-            disabled={disabled}
-            name={`importance-${sub.code}`}
-          />
+          {detailed && (
+            <ImportanceSelect
+              value={state.importanceLevel}
+              onChange={handleImportanceChange}
+              disabled={disabled}
+              name={`importance-${sub.code}`}
+            />
+          )}
         </div>
       )}
 
-      {/* Optional user note – private */}
-      <div className="mt-3">
+      {/* Optional user note – private (részletes nézet; egyszerű nézetben a meglévő megjegyzés megmarad) */}
+      {detailed && <div className="mt-3">
         <label className="block text-xs text-gray-500 mb-1" htmlFor={`note-${sub.code}`}>
           Saját megjegyzés <span className="text-gray-500">(opcionális, privát)</span>
         </label>
@@ -162,7 +168,7 @@ function SubDimCard({
           className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sni-brand-teal resize-none"
           aria-label="Saját megjegyzés"
         />
-      </div>
+      </div>}
 
       {state.saveError && (
         <p role="alert" className="mt-2 text-xs text-red-700">{state.saveError}</p>
@@ -179,7 +185,7 @@ const ANSWER_MODES: { value: AnswerMode; label: string }[] = [
   { value: 'prefer_not', label: 'Nem szeretnék válaszolni' },
 ]
 
-export default function DimensionStep({ dimension, subDimensions, states, onStateChange, isSaving }: Props) {
+export default function DimensionStep({ dimension, subDimensions, states, onStateChange, isSaving, detailed = true }: Props) {
   return (
     <section aria-labelledby={`dim-heading-${dimension.code}`}>
       <h2 id={`dim-heading-${dimension.code}`} className="text-lg font-bold text-gray-800 mb-1">
@@ -205,6 +211,7 @@ export default function DimensionStep({ dimension, subDimensions, states, onStat
             state={state}
             onChange={next => onStateChange(sub.code, next)}
             disabled={isSaving}
+            detailed={detailed}
           />
         )
       })}

@@ -215,11 +215,11 @@ export default function HeaderClient({
               key={link.href}
               href={link.href}
               onClick={(e) => handlePilotLinkClick(e, link.key)}
-              className="relative flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-sni-brand-teal transition-colors hover:bg-sni-brand-teal/10"
+              className="relative flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-teal-800 transition-colors hover:bg-sni-brand-teal/10"
             >
               {link.label}
               {link.badge && (
-                <span className="rounded bg-sni-brand-teal/15 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-sni-brand-teal">
+                <span className="rounded bg-sni-brand-teal/15 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-teal-900">
                   {link.badge}
                 </span>
               )}
@@ -309,7 +309,7 @@ export default function HeaderClient({
           ) : (
             <Link
               href="/belepes"
-              className="ml-2 inline-flex items-center rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-bold text-white shadow-md transition-all hover:bg-sni-brand-blue hover:shadow-lg"
+              className="ml-2 inline-flex items-center rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-bold text-sni-brand-navy shadow-md transition-all hover:bg-sni-brand-navy hover:text-white hover:shadow-lg"
             >
               Belépés
             </Link>
@@ -344,7 +344,7 @@ export default function HeaderClient({
 
       {/* ── MOBIL menü ─────────────────────────────────────────────────── */}
       {mobileOpen && (
-        <nav aria-label="Mobil navigáció" className="max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-gray-100 bg-white px-4 pb-4 lg:hidden">
+        <nav aria-label="Mobil navigáció" className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain border-t border-gray-100 bg-white px-4 pb-4 lg:hidden">
           <div className="flex flex-col gap-1 pt-2">
 
             {/* Védett Helyek accordion */}
@@ -405,11 +405,11 @@ export default function HeaderClient({
                 key={link.href}
                 href={link.href}
                 onClick={(e) => { handlePilotLinkClick(e, link.key); closeMobile(); }}
-                className="flex items-center gap-1.5 rounded-xl px-4 py-3 text-base font-semibold text-sni-brand-teal hover:bg-sni-brand-teal/10"
+                className="flex items-center gap-1.5 rounded-xl px-4 py-3 text-base font-semibold text-teal-800 hover:bg-sni-brand-teal/10"
               >
                 {link.label}
                 {link.badge && (
-                  <span className="rounded bg-sni-brand-teal/15 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-sni-brand-teal">
+                  <span className="rounded bg-sni-brand-teal/15 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-teal-900">
                     {link.badge}
                   </span>
                 )}
@@ -455,7 +455,7 @@ export default function HeaderClient({
                 <Link
                   href="/profil"
                   onClick={closeMobile}
-                  className="rounded-xl px-4 py-3 text-base font-semibold text-sni-brand-blue"
+                  className="rounded-xl px-4 py-3 text-base font-semibold text-sni-brand-navy"
                 >
                   {displayName ?? "Profilom"}
                 </Link>
@@ -471,7 +471,7 @@ export default function HeaderClient({
                 <form action={signOutAction}>
                   <button
                     type="submit"
-                    className="w-full rounded-xl px-4 py-3 text-left text-base font-semibold text-red-500"
+                    className="w-full rounded-xl px-4 py-3 text-left text-base font-semibold text-red-700"
                   >
                     Kijelentkezés
                   </button>
@@ -481,7 +481,7 @@ export default function HeaderClient({
               <Link
                 href="/belepes"
                 onClick={closeMobile}
-                className="mt-2 flex items-center justify-center rounded-full bg-sni-brand-teal py-3 text-base font-bold text-white"
+                className="mt-2 flex items-center justify-center rounded-full bg-sni-brand-teal py-3 text-base font-bold text-sni-brand-navy"
               >
                 Belépés / Regisztráció
               </Link>

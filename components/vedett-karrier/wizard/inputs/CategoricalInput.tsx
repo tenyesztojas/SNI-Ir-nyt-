@@ -58,8 +58,9 @@ export default function CategoricalInput({ options, labels, value, onChange, dis
           const isAcc = accSet.has(opt)
           const label = labels[opt] ?? opt
           return (
-            <div key={opt} className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2">
-              <span className="flex-1 text-sm text-gray-700">{label}</span>
+            <div key={opt} className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2">
+              {/* F11: keskeny kijelzőn (320 px, 200%) a gombok a felirat alá törnek – nincs vízszintes túlcsordulás */}
+              <span className="min-w-[8rem] flex-1 break-words text-sm text-gray-700">{label}</span>
               {/* Preferred toggle */}
               <button
                 type="button"

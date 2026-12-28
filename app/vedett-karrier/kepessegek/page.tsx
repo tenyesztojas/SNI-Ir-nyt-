@@ -10,8 +10,10 @@ import { getAllSkills } from '@/lib/vedett-karrier/skills/data'
 import { loadUserSkills } from '@/lib/vedett-karrier/skills/data'
 import SkillMapClient from '@/components/vedett-karrier/kepessegek/SkillMapClient'
 import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
+import { KarrierFlowNav, KarrierNextStep, KarrierPrivacyNote, KarrierWhy } from '@/components/vedett-karrier/KarrierFlowNav'
 
 export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Képességtérkép – Védett Karrier', robots: { index: false, follow: false } }
 
 export default async function KepessegekPage() {
   const supabase = await createClient()
@@ -26,13 +28,16 @@ export default async function KepessegekPage() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
+      <KarrierFlowNav current="kepessegek" />
       <h1 className="text-2xl font-bold text-gray-900 mb-1">Képességtérkép</h1>
-      <p className="text-sm font-semibold text-teal-700 mb-4">Mit tudok megcsinálni?</p>
-      <p className="text-sm text-gray-500 mb-6">
+      <p className="text-sm font-semibold text-teal-800 mb-3">Mit tudok megcsinálni?</p>
+      <p className="text-sm text-gray-600 mb-2">
         Megjelölöd, mit tudsz megcsinálni. Ez nem vizsga. Nincs jó vagy rossz válasz.
-        A válaszaidat csak te látod. A munkáltató nem látja automatikusan.
       </p>
+      <div className="mb-4"><KarrierWhy step="kepessegek" /></div>
+      <KarrierPrivacyNote />
       <SkillMapClient allSkills={allSkills} initialUserSkills={userSkills} />
+      <KarrierNextStep from="kepessegek" />
     </div>
   )
 }
