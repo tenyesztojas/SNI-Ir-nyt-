@@ -61,7 +61,9 @@ describe('Migrációs verziók', () => {
     assert.deepEqual(f5.map(f => f.split('_')[0]), ['20261215000000'])
     const f9 = files.filter(f => /^20261223\d{6}_/.test(f))
     assert.deepEqual(f9.map(f => f.split('_')[0]), ['20261223000000', '20261223000100', '20261223000200'])
-    const mine = [...hotfix, ...f1, ...f2, ...f4, ...f5, ...f9]
+    // F16–F24 (2026-12-29-i munkafolyamatok): 14 jegyű, egyedi verzió, az F9 után; a kiosztott tartományokban
+    const f16 = files.filter(f => /^20261229\d{6}_/.test(f))
+    const mine = [...hotfix, ...f1, ...f2, ...f4, ...f5, ...f9, ...f16]
     const versions = files.map(f => f.split('_')[0])
     for (const f of mine) assert.equal(versions.filter(v => v === f.split('_')[0]).length, 1, f)
     const older = files.filter(f => !mine.includes(f)).map(f => f.split('_')[0].padEnd(14, '0'))
@@ -69,5 +71,6 @@ describe('Migrációs verziók', () => {
     for (const h of hotfix) for (const x of f1) assert.ok(x > h, 'az F1 a hotfix után fut')
     for (const x of f1) for (const y of f2) assert.ok(y > x, 'az F2 az F1 után fut')
     for (const x of f5) for (const y of f9) assert.ok(y > x, 'az F9 (szakértői validáció) az F5 után fut')
+    for (const x of f9) for (const y of f16) assert.ok(y.split('_')[0] > x.split('_')[0], 'az F16–F24 migrációk az F9 után futnak')
   })
 })

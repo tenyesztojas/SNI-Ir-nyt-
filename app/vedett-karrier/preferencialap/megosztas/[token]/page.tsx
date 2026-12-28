@@ -1,61 +1,64 @@
 /**
  * Védett Karrier – Megosztott Preferencialap (publikus nézet)
- * Sprint 6
+ * Sprint 6 → F19
  *
- * Anon is elérheti, ha a user explicit megosztotta (is_shared=true + share_token).
- * NEM mutat user_id-t, NEM mutat karrierprofil ID-t.
- * Employer NEM kap automatikus hozzáférést – csak az a link alapján éri el,
- * amelyet a user küldött neki.
+ * Anon is elérheti, ha a user explicit megosztotta (érvényes, nem lejárt, nem visszavont token + élő hozzájárulás).
+ * NEM mutat user_id-t, NEM mutat karrierprofil ID-t. Noindex, no-referrer, no-store (middleware + next.config).
+ * Employer NEM kap automatikus hozzáférést – csak az a link alapján éri el, amelyet a user küldött neki.
  */
 
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
+import { Download } from 'lucide-react'
 import { getSharedPreferenceDocument } from '../../../../../lib/vedett-karrier/preferencialap/data'
+import PreferenceSheetText from '@/components/vedett-karrier/PreferenceSheetText'
 
 interface Props {
   params: Promise<{ token: string }>
 }
 
-export async function generateMetadata(props: Props) {
-  const params = await props.params;
-  const doc = await getSharedPreferenceDocument(params.token).catch(() => null)
+export const dynamic = 'force-dynamic'
+
+export async function generateMetadata() {
+  // A cím szándékosan általános: a felhasználó által adott cím nem kerül a böngészőelőzménybe / fülcímbe.
   return {
-    title: doc ? `${doc.title_hu} – Védett Karrier` : 'Munkakörülményeim – Védett Karrier',
-    // Noindex: a share token oldalak személyes adatot tartalmaznak,
-    // nem kerülhetnek keresőindexbe.
-    // Az X-Robots-Tag HTTP headert a middleware is beállítja (megbízhatóbb crawlerek számára).
-    robots: {
-      index:  false,
-      follow: false,
-    },
+    title: 'Megosztott munkakörülmény-összefoglaló – Védett Karrier',
+    robots: { index: false, follow: false, nocache: true },
     referrer: 'no-referrer',
   }
 }
 
+const fmt = (iso: string) => new Date(iso).toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Europe/Budapest' })
+
 export default async function SharedPreferenceDocPage(props: Props) {
-  const params = await props.params;
+  const params = await props.params
   const doc = await getSharedPreferenceDocument(params.token).catch(() => null)
   if (!doc) notFound()
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-10">
-      <div className="mb-6 p-3 bg-amber-50 border border-amber-200 rounded text-xs text-amber-800">
-        Ez valakinek a munkakörülményekről szóló összefoglalója. Ő osztotta meg veled.
-        Ez nem alkalmassági értékelés és nem rangsor.
+    <div className="mx-auto max-w-2xl px-4 py-10 print:max-w-none print:p-0">
+      <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 print:hidden">
+        Ezt az összefoglalót a készítője osztotta meg veled. Arról szól, milyen munkakörülmények segítik a munkában.
+        Nem alkalmassági értékelés, nem diagnózis és nem rangsor.
       </div>
 
-      <h1 className="text-2xl font-semibold text-gray-900 mb-1">{doc.title_hu}</h1>
-      <p className="text-xs text-gray-500 mb-6">
-        Utoljára frissítve: {new Date(doc.updated_at).toLocaleDateString('hu-HU')}
+      <h1 className="mb-1 break-words text-2xl font-semibold text-gray-900">{doc.title_hu}</h1>
+      <p className="mb-4 text-xs text-gray-600">
+        Utoljára frissítve: {fmt(doc.updated_at)} · A link {fmt(doc.share_expires_at)}-ig érvényes.
       </p>
 
-      <div className="p-4 bg-gray-50 border border-gray-200 rounded">
-        <pre className="text-sm text-gray-800 whitespace-pre-wrap font-sans">
-          {doc.generated_text_hu}
-        </pre>
+      <div className="rounded-lg border border-gray-200 bg-white p-4 print:border-0 print:p-0">
+        <PreferenceSheetText text={doc.generated_text_hu} showTitle={false} />
       </div>
 
-      <div className="mt-8 text-xs text-gray-500">
+      <p className="mt-6 print:hidden">
+        <a href={`/vedett-karrier/preferencialap/megosztas/${params.token}/pdf`} rel="nofollow noreferrer" download
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-gray-800 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">
+          <Download size={16} aria-hidden="true" focusable="false" /> Letöltés PDF-ben
+        </a>
+      </p>
+
+      <div className="mt-8 text-xs text-gray-600 print:hidden">
         Készült a <Link href="/vedett-karrier" className="underline">Védett Karrier</Link> rendszerben.
       </div>
     </div>

@@ -28,7 +28,69 @@ import type {
   PreferenceDocumentActionResult,
   GeneratePreferenceDocumentInput,
   SavePreferenceDocumentInput,
+  SavePreferenceSheetInput,
 } from '../types/preferencialap'
+import { revalidatePath } from 'next/cache'
+import { assembleSheet, buildTopicPreviews, SHEET_TEMPLATE_VERSION } from './sheet'
+import { getKarrierConsentStatus } from '../legal/consent'
+
+/** A nyers adatbázis-hibaüzenet nem jut ki a felületre (F19/F21): rövid, érthető magyar szöveg. */
+function friendlyShareError(e: unknown): string {
+  const m = e instanceof Error ? e.message : ''
+  if (/personalization_consent_required/.test(m)) return 'A megosztáshoz be kell kapcsolnod a személyre szabást a Hozzájárulás oldalon.'
+  if (/not_found/.test(m)) return 'Ez az összefoglaló nem található, vagy üres.'
+  return 'A művelet nem sikerült. Próbáld újra.'
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// F19 – Preferencialap 2.0 mentése (témák + saját szöveg; a szerver újraszámol)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export async function savePreferenceSheet(
+  input: SavePreferenceSheetInput,
+): Promise<PreferenceDocumentActionResult & { shareRevoked?: boolean }> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { ok: false, error: 'Bejelentkezés szükséges.' }
+  const consent = await getKarrierConsentStatus(user.id)
+  if (!consent.personalization) return { ok: false, error: 'Ehhez be kell kapcsolnod a személyre szabást a Hozzájárulás oldalon.' }
+
+  const { data: profile } = await supabase
+    .from('career_profiles').select('id').eq('user_id', user.id).eq('is_active', true).maybeSingle()
+  if (!profile) return { ok: false, error: 'Előbb töltsd ki a Munkaprofilodat.' }
+
+  let savedRows
+  try { savedRows = await loadSavedDimensions(profile.id) } catch { return { ok: false, error: 'A Munkaprofil betöltése nem sikerült. Próbáld újra.' } }
+
+  const previews = buildTopicPreviews(savedRows, VKMM_SUB_DIMENSIONS.filter(s => s.is_active))
+  const sheet = assembleSheet({ title: input?.title, intro: input?.intro, topics: input?.topics, ownTexts: input?.ownTexts }, previews)
+  if (sheet.sections.length === 0) return { ok: false, error: 'Válassz legalább egy témát, amelyhez van adat vagy saját szöveg.' }
+
+  let wasShared = false
+  if (input.id) {
+    const { data: prev } = await supabase.from('work_preference_documents').select('is_shared, generated_text_hu')
+      .eq('id', input.id).eq('user_id', user.id).maybeSingle()
+    if (!prev) return { ok: false, error: 'Ez az összefoglaló nem található.' }
+    wasShared = !!prev.is_shared && prev.generated_text_hu !== sheet.text
+  }
+  try {
+    const data = await upsertPreferenceDocument({
+      id: input.id,
+      userId: user.id,
+      careerProfileId: profile.id,
+      titleHu: sheet.title,
+      selectedDimensionCodes: sheet.selectedDimensionCodes,
+      generatedTextHu: sheet.text,
+      shareItems: sheet.shareItems,
+      ownTexts: sheet.intro ? { ...sheet.ownTexts, intro: sheet.intro } : sheet.ownTexts,
+      templateVersion: SHEET_TEMPLATE_VERSION,
+    })
+    revalidatePath('/vedett-karrier/preferencialap')
+    return { ok: true, data, shareRevoked: wasShared }
+  } catch {
+    return { ok: false, error: 'A mentés nem sikerült. A szöveged ezen az oldalon megmaradt, próbáld újra.' }
+  }
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // generateAndSavePreferenceDocument
@@ -110,9 +172,10 @@ export async function shareDocument(
 
   try {
     const { shareToken, shareExpiresAt } = await sharePreferenceDocument(documentId, user.id)
+    revalidatePath('/vedett-karrier/preferencialap')
     return { ok: true, shareToken, shareExpiresAt }
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'Megosztási hiba.' }
+    return { ok: false, error: friendlyShareError(e) }
   }
 }
 
@@ -125,9 +188,10 @@ export async function unshareDocument(
 
   try {
     await unsharePreferenceDocument(documentId, user.id)
+    revalidatePath('/vedett-karrier/preferencialap')
     return { ok: true }
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'Hiba.' }
+    return { ok: false, error: friendlyShareError(e) }
   }
 }
 
@@ -144,8 +208,9 @@ export async function deletePreferenceDocument(
 
   try {
     await dbDelete(documentId, user.id)
+    revalidatePath('/vedett-karrier/preferencialap')
     return { ok: true }
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'Törlési hiba.' }
+  } catch {
+    return { ok: false, error: 'A törlés nem sikerült. Próbáld újra.' }
   }
 }

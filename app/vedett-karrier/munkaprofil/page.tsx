@@ -6,10 +6,12 @@ import MunkaprofilWizard from '@/components/vedett-karrier/MunkaprofilWizard'
 import type { WizardInitData } from '@/lib/vedett-karrier/profile/types'
 import type { Metadata } from 'next'
 import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
+import { KarrierFlowNav, KarrierNextStep, KarrierPrivacyNote, KarrierWhy } from '@/components/vedett-karrier/KarrierFlowNav'
 
 export const metadata: Metadata = {
   title: 'Munkaprofilom – Védett Karrier',
   description: 'Add meg, milyen munkakörülmények jók neked. Nem teszt, nem diagnózis.',
+  robots: { index: false, follow: false },
 }
 
 export const dynamic = 'force-dynamic'
@@ -29,9 +31,10 @@ export default async function MunkaprofilPage() {
     // DB hiba esetén hibaoldal helyett egyszerű üzenet
     return (
       <div className="flex min-h-[60vh] items-center justify-center px-4">
-        <div className="max-w-md rounded-xl bg-white p-8 shadow text-center">
+        <div role="alert" className="max-w-md rounded-xl bg-white p-8 shadow text-center">
           <h1 className="text-xl font-bold text-gray-800 mb-2">Átmeneti hiba</h1>
-          <p className="text-gray-600 text-sm">A profilod betöltése nem sikerült. Kérjük, frissítsd az oldalt.</p>
+          <p className="text-gray-700 text-sm">A profilod betöltése nem sikerült. A korábban mentett válaszaid megmaradtak. Frissítsd az oldalt egy kis idő múlva.</p>
+          <p className="mt-4 text-sm"><a href="/vedett-karrier/munkaprofil" className="underline">Újrapróbálom</a> · <a href="/vedett-karrier" className="underline">Védett Karrier kezdőoldal</a></p>
         </div>
       </div>
     )
@@ -50,15 +53,30 @@ export default async function MunkaprofilPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
-      <div className="mb-6">
+      <KarrierFlowNav current="munkaprofil" />
+      <div className="mb-4">
         <h1 className="text-2xl font-bold text-gray-900">Munkaprofilom</h1>
-        <p className="mt-1 text-sm font-semibold text-teal-700">Milyen munkakörülmények jók nekem?</p>
-        <p className="mt-1 text-sm text-gray-500">
+        <p className="mt-1 text-sm font-semibold text-teal-800">Milyen munkakörülmények jók nekem?</p>
+        <p className="mt-1 text-sm text-gray-600">
           Ez nem teszt, nem diagnózis és nem vizsga.
           Itt megadhatod, milyen munkakörülmények jók neked.
         </p>
+        <div className="mt-2"><KarrierWhy step="munkaprofil" /></div>
       </div>
+      {savedRows.length === 0 && (
+        <section aria-labelledby="mp-onboarding" className="mb-6 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-950">
+          <h2 id="mp-onboarding" className="font-semibold">Így működik</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>10 rész, mindegyikben néhány kérdés. Bármikor abbahagyhatod és később folytathatod.</li>
+            <li>A válaszaid részenként automatikusan mentődnek, amikor továbblépsz.</li>
+            <li>Minden kérdésnél választhatod: „Nem tudom”, „Ez helyzettől függ” vagy „Nem szeretnék válaszolni”. Ez nem számít hátránynak.</li>
+            <li>Egyszerű nézetben kevesebb mezőt látsz. A részletes nézetben a fontosságot és saját megjegyzést is megadhatod.</li>
+          </ul>
+        </section>
+      )}
+      <KarrierPrivacyNote />
       <MunkaprofilWizard initData={initData} />
+      <KarrierNextStep from="munkaprofil" extra={{ href: '/vedett-karrier/preferencialap', label: 'Munkakörülményeim összefoglaló' }} />
     </div>
   )
 }

@@ -37,7 +37,7 @@ function categoricalLabel(sub: VkmmSubDimension, code: string): string {
 // Per-dimenzió szöveg generálás
 // ─────────────────────────────────────────────────────────────────────────────
 
-function generateBlockText(
+export function generateBlockText(
   row: SavedDimensionRow,
   sub: VkmmSubDimension,
 ): string {

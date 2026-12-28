@@ -160,7 +160,7 @@ export default function HeaderClient({
 
   return (
     <header className="sticky top-0 z-40 bg-white shadow-md">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
 
         {/* Logó */}
         <Link href="/" className="flex shrink-0 items-center" onClick={closeMobile}>
@@ -168,7 +168,10 @@ export default function HeaderClient({
         </Link>
 
         {/* ── DESKTOP navigáció ──────────────────────────────────────── */}
-        <nav className="hidden items-center gap-1 sm:flex">
+        {/* Megjelenítési javítás (F11/B-10, 2026-12-29): a teljes vízszintes menü csak lg (1024 CSS px) felett
+            jelenik meg, és ott is tördelhető (flex-wrap) – 200%-os nagyításnál (pl. 1280 px → 640 CSS px) és
+            tableten a mobilmenü látszik, így a fejléc nem lóg túl. Üzleti logika (láthatóság, linkek) változatlan. */}
+        <nav aria-label="Fő navigáció" className="hidden min-w-0 flex-wrap items-center justify-end gap-1 whitespace-nowrap lg:flex">
 
           {/* 1. Védett Helyek dropdown */}
           <div className="relative" ref={vhRef}>
@@ -189,7 +192,7 @@ export default function HeaderClient({
               <div
                 id="vh-dropdown"
                 role="menu"
-                className="absolute left-0 top-full z-50 mt-2 w-52 rounded-2xl border border-gray-100 bg-white py-2 shadow-xl"
+                className="absolute left-0 top-full z-50 mt-2 w-52 whitespace-normal rounded-2xl border border-gray-100 bg-white py-2 shadow-xl"
               >
                 {VEDETT_HELYEK.map((item) => (
                   <Link
@@ -260,7 +263,7 @@ export default function HeaderClient({
               <div
                 id="tb-dropdown"
                 role="menu"
-                className="absolute left-0 top-full z-50 mt-2 w-64 rounded-2xl border border-gray-100 bg-white py-2 shadow-xl"
+                className="absolute right-0 top-full z-50 mt-2 w-64 whitespace-normal rounded-2xl border border-gray-100 bg-white py-2 shadow-xl"
               >
                 {TUDASBAZIS.map((item) => (
                   <Link
@@ -319,7 +322,7 @@ export default function HeaderClient({
         </nav>
 
         {/* ── Hamburger + akadálymentességi gomb — mobil ────────────── */}
-        <div className="flex items-center gap-2 sm:hidden">
+        <div className="flex shrink-0 items-center gap-2 lg:hidden">
           <AccessibilityButton />
           <div className="relative">
             <button
@@ -341,7 +344,7 @@ export default function HeaderClient({
 
       {/* ── MOBIL menü ─────────────────────────────────────────────────── */}
       {mobileOpen && (
-        <nav className="border-t border-gray-100 bg-white px-4 pb-4 sm:hidden">
+        <nav aria-label="Mobil navigáció" className="max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-gray-100 bg-white px-4 pb-4 lg:hidden">
           <div className="flex flex-col gap-1 pt-2">
 
             {/* Védett Helyek accordion */}

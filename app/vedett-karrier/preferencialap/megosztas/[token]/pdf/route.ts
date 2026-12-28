@@ -1,0 +1,17 @@
+/**
+ * F19 – megosztott preferencialap PDF-ben. Ugyanaz a szabály, mint a megosztott oldalon: csak érvényes, nem lejárt,
+ * nem visszavont token és a tulajdonos élő hozzájárulása mellett (vk_get_shared_preference_document); minden más 404.
+ * A middleware a megosztási útvonalat sebességkorlátozza.
+ */
+import { getSharedPreferenceDocument } from '@/lib/vedett-karrier/preferencialap/data'
+import { pdfError, pdfResponse, preferencePdfBytes } from '@/lib/vedett-karrier/pdf/response'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+export async function GET(_req: Request, props: { params: Promise<{ token: string }> }) {
+  const { token } = await props.params
+  const doc = await getSharedPreferenceDocument(token).catch(() => null)
+  if (!doc) return pdfError(404, 'A link lejárt, visszavonták, vagy nem létezik.')
+  return pdfResponse(preferencePdfBytes(doc.generated_text_hu, true), false)
+}
