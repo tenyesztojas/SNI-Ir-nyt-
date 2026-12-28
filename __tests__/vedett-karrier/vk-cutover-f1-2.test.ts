@@ -64,7 +64,8 @@ describe('Migrációs verziók', () => {
     const mine = [...hotfix, ...f1, ...f2, ...f4, ...f5, ...f9]
     const versions = files.map(f => f.split('_')[0])
     for (const f of mine) assert.equal(versions.filter(v => v === f.split('_')[0]).length, 1, f)
-    const older = files.filter(f => !mine.includes(f)).map(f => f.split('_')[0].padEnd(14, '0'))
+    // a későbbi, additív Karrier-migrációk (F13/F20 stb., *_vedett_karrier_*) szándékosan később futnak – nem „régebbiek”
+    const older = files.filter(f => !mine.includes(f) && !/_vedett_karrier_/.test(f)).map(f => f.split('_')[0].padEnd(14, '0'))
     for (const f of mine) for (const o of older) assert.ok(f.split('_')[0] > o, `${f} <= ${o}`)
     for (const h of hotfix) for (const x of f1) assert.ok(x > h, 'az F1 a hotfix után fut')
     for (const x of f1) for (const y of f2) assert.ok(y > x, 'az F2 az F1 után fut')

@@ -66,8 +66,9 @@ ALTER TABLE public.vk_pilot_feedback ADD CONSTRAINT vk_pilot_feedback_kind_check
 ALTER TABLE public.vk_pilot_feedback DROP CONSTRAINT IF EXISTS vk_pilot_feedback_bug_fields;
 ALTER TABLE public.vk_pilot_feedback ADD CONSTRAINT vk_pilot_feedback_bug_fields CHECK (
   (kind = 'feedback' AND bug_category IS NULL AND severity IS NULL)
-  OR (kind = 'bug' AND bug_category IN ('nem_mukodik', 'hibas_adat', 'erthetetlen', 'akadalymentesseg', 'lassu', 'egyeb')
-      AND severity IN ('low', 'medium', 'high') AND rating IS NULL));
+  OR (kind = 'bug' AND bug_category IS NOT NULL AND severity IS NOT NULL AND rating IS NULL   -- NULL-biztos (az IN NULL-ra nem bukik el)
+      AND bug_category IN ('nem_mukodik', 'hibas_adat', 'erthetetlen', 'akadalymentesseg', 'lassu', 'egyeb')
+      AND severity IN ('low', 'medium', 'high')));
 -- az eredeti (névtelen) tartalmi CHECK: hibajelzésnél a strukturált kategória is elég
 ALTER TABLE public.vk_pilot_feedback DROP CONSTRAINT IF EXISTS vk_pilot_feedback_check;
 ALTER TABLE public.vk_pilot_feedback DROP CONSTRAINT IF EXISTS vk_pilot_feedback_content_check;
