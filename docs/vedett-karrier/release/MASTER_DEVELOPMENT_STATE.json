@@ -1,0 +1,25 @@
+{
+  "schema": "vk-master-state/1",
+  "updated": "2026-12-28",
+  "branch": "claude/wizardly-ritchie-cqikhn",
+  "production_main": "0a57e17a65cead2ac80b9f82a557ed6786d29d18",
+  "production_untouched": true,
+  "technical_status": "TECHNICAL NO-GO (teljes program hatóköre)",
+  "evidence": {
+    "linux_local": {
+      "unit": "646/646", "tsc": 0, "lint_errors": 0, "worktree_selftest": "45/45 (pwsh 7)",
+      "f10_profiles": "30x20 = 600 párosítás, 8/8", "sql_audit": "6/6", "db_rls_f11_f13": "PASS",
+      "uat_smoke": "10/10", "load": "docs/vedett-karrier/release/RC_JELENTESEK.md#6",
+      "carried_from_8c1294b_app_unchanged": ["build", "browser E2E 30/30", "employer E2E desktop+mobile 17/17", "axe 12/12", "CSP 22/22"]
+    },
+    "windows_local": "nincs (v5 nem futott)", "ci": "nincs", "hosted": "nincs", "production": "csak az A szakasz (0a57e17)"
+  },
+  "workpackages": {
+    "infra_v5": "TESTED", "F8": "BLOCKED (valódi v0.6) / VERIFIED (pipeline, szintetikus)", "F9": "VERIFIED (életciklus) / NOT_STARTED (dashboard)",
+    "F10": "VERIFIED", "F11": "VERIFIED részben", "F12": "VERIFIED (1 böngészős forgatókönyv) / IN_PROGRESS (12)", "F13": "VERIFIED (DB) / NOT_STARTED (UI)",
+    "F14": "DEFERRED", "F15": "TESTED", "F16": "NOT_STARTED", "F17": "NOT_STARTED", "F18": "NOT_STARTED", "F19": "NOT_STARTED", "F20": "NOT_STARTED",
+    "F21": "VERIFIED (statikus + terhelés) / IN_PROGRESS (negatív lista)", "F22": "NOT_STARTED", "F23": "NOT_STARTED", "F24": "IN_PROGRESS", "UAT": "TESTED"
+  },
+  "running_resources": "a munkamenet végén leállítva (saját next, saját vk-karrier-parity stack, saját dockerd)",
+  "continuation": "docs/vedett-karrier/release/CONTINUATION_PROMPT.md"
+}

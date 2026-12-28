@@ -1,0 +1,34 @@
+# Védett Karrier – natív Windows CI (GitHub-hosted windows-latest, nyilvános repó: 0 Ft). NEM AKTÍV.
+# Aktiválás: tulajdonosi döntés – a fájlt át kell másolni a .github/workflows/ mappába (csak kézi indítás: workflow_dispatch).
+# Lefedi: Windows PowerShell 5.1 worktree-biztonsági önteszt (valódi NTFS-junction), teljes unit-csomag natív Windows Node-dal
+# (köztük spawn-safe, Git Bash-felismerés, Windows-útvonalak), TypeScript, ESLint, production build.
+# NEM fedi le: a Docker-alapú helyi Supabase-t és a böngészős E2E-t – a GitHub windows-latest futtató Linux-konténert nem
+# futtat. Ezek LOCAL-WINDOWS bizonyítéka továbbra is a tulajdonos gépén futó master runnerből származik.
+# Csak szintetikus adat; nincs titok, nincs production-kapcsolat; a naplók nyilvánosak (v0.5/F3/KSH anyag TILOS).
+name: vk-windows-ci
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: { group: vk-windows-ci, cancel-in-progress: true }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Worktree-biztonsági önteszt (Windows PowerShell 5.1, NTFS-junction)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vk-test-env\test\master-runner-worktree.test.ps1
+      - name: Unit (natív Windows Node, TAP)
+        shell: bash
+        run: node --test --test-reporter=tap --experimental-strip-types '__tests__/vedett-karrier/*.test.ts' | tee unit.tap
+      - run: node node_modules/typescript/bin/tsc --noEmit -p .
+      - run: node node_modules/next/dist/bin/next lint
+      - run: node node_modules/next/dist/bin/next build
+        env: { NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:55321', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'ci-dummy-not-a-key' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: vk-windows-ci, path: unit.tap, retention-days: 14 }
