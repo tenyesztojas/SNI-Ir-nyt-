@@ -107,7 +107,7 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
   const freqLabels = sub.frequency_labels ?? {}
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-5 mb-4">
+    <div className="rounded-xl border border-gray-200 bg-white p-5 mb-4" data-testid="vk-dimension-card" data-subdimension={sub.code}>
       <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
         {sub.name_employer_hu}
       </p>

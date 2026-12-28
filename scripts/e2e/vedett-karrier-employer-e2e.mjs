@@ -97,7 +97,8 @@ async function step(no, name, page, fn, { dependsOnPrevious = true } = {}) {
 function expect(cond, msg) { if (!cond) throw new Error(msg) }
 
 // E2E_BROWSER_CHANNEL=msedge: rendszer-Edge (Windows); üres: Playwright Chromium
-const browser = await chromium.launch(env.E2E_BROWSER_CHANNEL ? { channel: env.E2E_BROWSER_CHANNEL } : {})
+// E2E_CHROMIUM_EXECUTABLE: meglévő Chromium-bináris (pl. Linux CI-konténer); üres: a Playwright saját böngészője
+const browser = await chromium.launch(env.E2E_BROWSER_CHANNEL ? { channel: env.E2E_BROWSER_CHANNEL } : env.E2E_CHROMIUM_EXECUTABLE ? { executablePath: env.E2E_CHROMIUM_EXECUTABLE } : {})
 const ctxOptions = VIEWPORT === 'mobile' ? { ...devices['Pixel 7'], locale: 'hu-HU' } : { viewport: { width: 1366, height: 900 }, locale: 'hu-HU' }
 // A mobilos telepítési ajánló késleltetve jelenik meg és takarja az űrlapot: a tesztben előre
 // „elutasítottnak” jelöljük (ugyanaz a kulcs, amit a „Most nem” gomb ír; csak a teszt böngészőjében).
@@ -203,25 +204,48 @@ await step(6, 'Munkakör létrehozása (alapadatok)', emp, async () => {
   await emp.getByText(/^2\. /).first().waitFor({ timeout: T(15000) })
 })
 
-await step(7, 'Munkakörnyezeti értékek rögzítése és aktiválás', emp, async () => {
-  // 2–6. lépés: minden DimensionQuestionCard (rádiógombok + saját „Mentés” gomb)
+await step(7, 'Munkakörnyezeti értékek: automatikus mentés, perzisztencia, adatminőség, aktiválás', emp, async () => {
+  // F12 (8238ef7): a DimensionQuestionCard a választást AZONNAL menti (nincs külön „Mentés” gomb; „Újrapróbálás” csak hibánál).
+  // Stabil lokátorok: data-testid + szerep; a mentés a szerveroldali POST válaszáig vár (postDone), hibás válasz = FAIL.
+  const pct = async () => Number(((await emp.getByText(/\d+% kitöltve/).first().textContent()) ?? '').match(/(\d+)%/)?.[1] ?? NaN)
+  const radioCards = () => emp.getByTestId('vk-dimension-card').filter({ has: emp.locator('input[type="radio"]') })
+  const pctBefore = await pct()
+  expect(Number.isFinite(pctBefore), 'a kitöltöttség-jelző nem olvasható')
+  const saved = {}
   for (let s = 2; s <= 6; s++) {
-    const cards = emp.locator('div.rounded-xl.border.bg-white.p-5.mb-4').filter({ has: emp.locator('input[type="radio"]') })
+    const cards = radioCards()
     await cards.first().waitFor({ timeout: T(15000) })
     await dismissCookies(emp)
     const n = await cards.count()
     expect(n > 0, `a(z) ${s}. lépésen nincs kitölthető kérdés`)
+    saved[s] = []
     for (let i = 0; i < n; i++) {
       const card = cards.nth(i)
-      await card.locator('label:has(input[type="radio"])').first().click()
-      await card.getByRole('button', { name: /^Mentés$/ }).click()
-      // Sikeres mentés után 2 mp-ig „✓ Mentve” / „Sikeresen mentve” látszik
-      await card.getByText(/Sikeresen mentve|✓ Mentve/).first().waitFor({ timeout: T(15000) })
+      const radio = card.locator('input[type="radio"]').first()
+      await postDone(emp, () => card.locator('label:has(input[type="radio"])').first().click())
+      // a folyamatjelző a mentés végén elhagyja a „Mentés…” állapotot; hibaüzenet (role=alert) nem lehet
+      await card.getByRole('status').filter({ hasNotText: 'Mentés…' }).waitFor({ timeout: T(15000) })
+      expect((await card.getByRole('alert').count()) === 0, `a(z) ${s}. lépés ${i + 1}. kérdésénél mentési hiba`)
+      expect(await radio.isChecked(), `a(z) ${s}. lépés ${i + 1}. kérdésénél a választás nem maradt kijelölve`)
+      saved[s].push(await card.getAttribute('data-subdimension'))
     }
-    // 2–5. lépésen két „Következő →” gomb van (lépés + varázsló), a 6.-on egy; mindkettő továbblép
     await emp.getByRole('button', { name: /Következő/ }).last().click()
     await emp.getByText(new RegExp(`^${s + 1}\\. `)).first().waitFor({ timeout: T(15000) })
   }
+  // adatbázis-perzisztencia: teljes oldal-újratöltés után a szerver visszaolvasott értékei
+  await emp.reload()
+  for (let s = 2; s <= 6; s++) {
+    await emp.getByRole('button', { name: new RegExp(`^${s}\\. lépés`) }).click()
+    for (const code of saved[s]) {
+      const card = emp.locator(`[data-testid="vk-dimension-card"][data-subdimension="${code}"]`)
+      await card.waitFor({ timeout: T(15000) })
+      expect((await card.locator('input[type="radio"]:checked').count()) === 1, `újratöltés után a(z) ${code} értéke nem olvasható vissza`)
+    }
+  }
+  const pctAfter = await pct()
+  expect(pctAfter > pctBefore, `az adatminőség (kitöltöttség) nem nőtt: ${pctBefore}% → ${pctAfter}%`)
+  state.quality = { before: pctBefore, after: pctAfter, saved: Object.values(saved).flat().length }
+  await emp.getByRole('button', { name: /^7\. lépés/ }).click()
   await postDone(emp, () => emp.getByRole('button', { name: /Munkakör aktiválása/ }).click())
   await emp.goto(`${BASE}/vedett-karrier/munkaltato`)
   await emp.getByText(ROLE_TITLE).first().waitFor({ timeout: T(10000) })
