@@ -17,3 +17,12 @@ describe('apply-db manifest teljessége', () => {
     for (const f of files) assert.ok(json.includes(`supabase/migrations/${f}`), `${f} hiányzik a MANIFEST.json-ból (futtasd: node scripts/vk-test-env/manifest.mjs)`)
   })
 })
+
+describe('Preferencialap megjelenítés (integrációs regresszió)', () => {
+  it('a címsort csak akkor hagyja el, ha azonos a már megjelenített címmel (egysoros/régi lap tartalma nem tűnhet el)', () => {
+    const src = readFileSync('components/vedett-karrier/PreferenceSheetText.tsx', 'utf8')
+    assert.match(src, /omitTitleIfEquals !== undefined && b\.text === omitTitleIfEquals\.trim\(\)/)
+    for (const f of ['app/vedett-karrier/preferencialap/megosztas/[token]/page.tsx', 'app/vedett-karrier/preferencialap/PreferenceDocumentViewer.tsx'])
+      assert.doesNotMatch(readFileSync(f, 'utf8'), /showTitle=\{false\}/, f)
+  })
+})

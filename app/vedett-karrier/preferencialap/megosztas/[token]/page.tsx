@@ -51,7 +51,7 @@ export default async function SharedPreferenceDocPage(props: Props) {
       </p>
 
       <div className="rounded-lg border border-gray-200 bg-white p-4 print:border-0 print:p-0">
-        <PreferenceSheetText text={doc.generated_text_hu} showTitle={false} />
+        <PreferenceSheetText text={doc.generated_text_hu} omitTitleIfEquals={doc.title_hu} />
       </div>
 
       <p className="mt-6 print:hidden">

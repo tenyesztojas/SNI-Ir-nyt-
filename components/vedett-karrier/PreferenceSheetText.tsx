@@ -6,7 +6,11 @@
 import { textToBlocks } from '@/lib/vedett-karrier/pdf/blocks'
 import { SHEET_HEADINGS } from '@/lib/vedett-karrier/preferencialap/sheet'
 
-export default function PreferenceSheetText({ text, showTitle = true, headingLevel = 2 }: { text: string; showTitle?: boolean; headingLevel?: 2 | 3 }) {
+/**
+ * omitTitleIfEquals: a címsort csak akkor hagyja el, ha az megegyezik a máshol (pl. h1-ben) már megjelenített címmel –
+ * különben (régi vagy egysoros lap) az első sor tartalom, és el nem tűnhet.
+ */
+export default function PreferenceSheetText({ text, showTitle = true, omitTitleIfEquals, headingLevel = 2 }: { text: string; showTitle?: boolean; omitTitleIfEquals?: string; headingLevel?: 2 | 3 }) {
   const blocks = textToBlocks(text, SHEET_HEADINGS)
   const H = headingLevel === 2 ? 'h2' : 'h3'
   const out: JSX.Element[] = []
@@ -19,7 +23,7 @@ export default function PreferenceSheetText({ text, showTitle = true, headingLev
   blocks.forEach((b, i) => {
     if (b.kind === 'bullet') { bullets.push(b.text); return }
     flush(i)
-    if (b.kind === 'title') { if (showTitle) out.push(<p key={i} className="text-lg font-semibold text-gray-900">{b.text}</p>) }
+    if (b.kind === 'title') { if (showTitle && !(omitTitleIfEquals !== undefined && b.text === omitTitleIfEquals.trim())) out.push(<p key={i} className="text-lg font-semibold text-gray-900">{b.text}</p>) }
     else if (b.kind === 'heading') out.push(<H key={i} className="mt-4 text-base font-semibold text-gray-900">{b.text}</H>)
     else if (b.kind === 'meta') out.push(<p key={i} className="mt-1 text-xs text-gray-600">{b.text}</p>)
     else if (b.kind === 'para') out.push(<p key={i} className="my-1 whitespace-pre-wrap break-words text-sm text-gray-800">{b.text}</p>)

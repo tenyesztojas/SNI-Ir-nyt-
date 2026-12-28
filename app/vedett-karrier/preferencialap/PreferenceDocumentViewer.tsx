@@ -182,7 +182,7 @@ export default function PreferenceDocumentViewer({ doc, highlight = false }: Pro
 
       {expanded && (
         <div id={`lap-szoveg-${doc.id}`} className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-3">
-          <PreferenceSheetText text={doc.generated_text_hu} showTitle={false} headingLevel={3} />
+          <PreferenceSheetText text={doc.generated_text_hu} omitTitleIfEquals={doc.title_hu} headingLevel={3} />
         </div>
       )}
     </li>
