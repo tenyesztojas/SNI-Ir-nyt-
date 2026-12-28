@@ -1,6 +1,7 @@
 /**
  * F5 – szerveroldali hozzájárulási kapu (a valódi védelem az adatbázis RESTRICTIVE RLS-e, ez a felületi réteg).
  */
+import { cache } from 'react'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { isKarrierPersonalOpen } from './gate'
@@ -17,8 +18,19 @@ export async function getKarrierConsentStatus(userId: string): Promise<KarrierCo
   return { open: true, access: a.data === true, personalization: p.data === true }
 }
 
+/**
+ * Érvényes személyre szabási hozzájárulás (fail-closed). A vk_personalization_active a belépési feltételeket
+ * (vk__access_ok) is magában foglalja, ezért egyetlen RPC elég. Kérésen belül React cache()-sel deduplikálva
+ * (layout + page + metadata ugyanazt a választ kapja; kérések között NINCS gyorsítótár).
+ */
+export const isKarrierPersonalizationActive = cache(async (userId: string): Promise<boolean> => {
+  if (!isKarrierPersonalOpen()) return false
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('vk_personalization_active', { p_user: userId })
+  return !error && data === true
+})
+
 /** Személyre szabott oldal elején: hozzájárulás nélkül a hozzájárulási oldalra irányít (fail-closed). */
 export async function requireKarrierPersonalization(userId: string, next: string): Promise<void> {
-  const s = await getKarrierConsentStatus(userId)
-  if (!s.personalization) redirect(`/vedett-karrier/hozzajarulas?next=${encodeURIComponent(next)}`)
+  if (!(await isKarrierPersonalizationActive(userId))) redirect(`/vedett-karrier/hozzajarulas?next=${encodeURIComponent(next)}`)
 }
