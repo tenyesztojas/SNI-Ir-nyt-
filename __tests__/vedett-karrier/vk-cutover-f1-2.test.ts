@@ -64,21 +64,16 @@ describe('Migrációs verziók', () => {
     const mine = [...hotfix, ...f1, ...f2, ...f4, ...f5, ...f9]
     const versions = files.map(f => f.split('_')[0])
     for (const f of mine) assert.equal(versions.filter(v => v === f.split('_')[0]).length, 1, f)
-<<<<<<< HEAD
-    // „Régebbi”: a Karrier-hotfix előtti (más modulok) migrációi. A későbbi (F16–F24) migrációk az F9 után, 14 jegyű egyedi verzióval jönnek.
-    const older = files.filter(f => !mine.includes(f) && f.split('_')[0].padEnd(14, '0') < '20261211000000').map(f => f.split('_')[0].padEnd(14, '0'))
-    const later = files.filter(f => !mine.includes(f) && f.split('_')[0].padEnd(14, '0') >= '20261211000000')
+    // Egységes szabály (integráció): a Karrier-hotfix előtti, más modulokhoz tartozó migrációk „régebbiek”; minden
+    // későbbi (F16–F24) migráció 14 jegyű, egyedi verziójú, *_vedett_karrier_* nevű, és az F9 után fut.
+    const v14 = (f: string) => f.split('_')[0].padEnd(14, '0')
+    const older = files.filter(f => !mine.includes(f) && v14(f) < '20261211000000').map(v14)
+    const later = files.filter(f => !mine.includes(f) && v14(f) >= '20261211000000')
     for (const f of later) {
-      assert.match(f, /^\d{14}_/, `${f}: 14 jegyű verzió`)
+      assert.match(f, /^\d{14}_vedett_karrier_/, `${f}: 14 jegyű verzió, Karrier-migráció`)
       assert.equal(versions.filter(v => v === f.split('_')[0]).length, 1, f)
       for (const y of f9) assert.ok(f.split('_')[0] > y.split('_')[0], `${f}: az F9 után fut`)
     }
-=======
-    // későbbi (F9 utáni) additív Karrier-migrációk: 14 jegyű, egyedi verzió, a fenti F9-migrációk után
-    const later = files.filter(f => /^\d{14}_vedett_karrier_/.test(f) && f.split('_')[0] > '20261223999999')
-    for (const f of later) { assert.equal(versions.filter(v => v === f.split('_')[0]).length, 1, f); for (const y of f9) assert.ok(f > y, `${f} az F9 után fut`) }
-    const older = files.filter(f => !mine.includes(f) && !later.includes(f)).map(f => f.split('_')[0].padEnd(14, '0'))
->>>>>>> worktree-agent-a5ee6d32a528db770
     for (const f of mine) for (const o of older) assert.ok(f.split('_')[0] > o, `${f} <= ${o}`)
     for (const h of hotfix) for (const x of f1) assert.ok(x > h, 'az F1 a hotfix után fut')
     for (const x of f1) for (const y of f2) assert.ok(y > x, 'az F2 az F1 után fut')
