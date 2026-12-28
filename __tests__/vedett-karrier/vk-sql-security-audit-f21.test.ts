@@ -47,6 +47,9 @@ test('RLS: minden Karrier-migrációban létrehozott tábla RLS-sel védett', ()
 
 // Átnézett, indokolt kivételek: csak olvasó predikátumok (RLS-kiértékeléshez az anon szerepkörnek is kell a végrehajtás),
 // amelyek a vk__caller_may_ask révén anon hívónak mindig false-t adnak, illetve a tokenes, lejáró megosztás lekérése.
+// F21 felülvizsgálat (2026-12-29): a lista változatlanul indokolt. Ez a statikus teszt csak a migrációk EXPLICIT GRANT-jait látja;
+// a REVOKE nélküli függvények PUBLIC-alapjogát az élő DB-ellenőrzés (scripts/vk-test-env/security-negative-f21.mjs, A5) fedi le,
+// ott a vk_share_preference_document és a vk_revoke_preference_share is átnézett (anon hívónál 42501).
 const ANON_EXECUTE_REVIEWED = new Set([
   'public.vk_employer_is_public(uuid)',        // csak azt adja vissza, hogy egy munkáltató jóváhagyott-e (nyilvános tény)
   'public.vk_setting_enabled(text)',           // funkciókapu-állapot (fail-closed), személyes adat nélkül
