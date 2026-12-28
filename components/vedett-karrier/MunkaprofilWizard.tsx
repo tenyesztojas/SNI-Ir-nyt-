@@ -123,6 +123,10 @@ export default function MunkaprofilWizard({ initData }: Props) {
   const [isSaving, startSaving] = useTransition()
   const [globalSaveError, setGlobalSaveError] = useState<string | null>(null)
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null)
+  // F11: egyszerű / részletes nézet – a felhasználó választja (nem diagnózis alapján); a böngészőben megmarad
+  const [view, setView] = useState<'egyszeru' | 'reszletes'>('egyszeru')
+  useEffect(() => { const v = window.localStorage.getItem('vk-nezet'); if (v === 'egyszeru' || v === 'reszletes') setView(v) }, [])
+  const chooseView = (v: 'egyszeru' | 'reszletes') => { setView(v); try { window.localStorage.setItem('vk-nezet', v) } catch { /* privát mód */ } }
 
   const hasDirty = Object.values(subStates).some(s => s.dirty)
 
@@ -313,6 +317,16 @@ export default function MunkaprofilWizard({ initData }: Props) {
         </div>
       </div>
 
+      {/* Nézetválasztó */}
+      <fieldset className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+        <legend className="mb-1 w-full text-xs font-semibold text-gray-700">Nézet</legend>
+        {([['egyszeru', 'Egyszerű nézet'], ['reszletes', 'Részletes nézet (fontosság, megjegyzés)']] as const).map(([v, l]) => (
+          <label key={v} className={`inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full border px-3 py-1 focus-within:ring-2 focus-within:ring-teal-700 ${view === v ? 'border-teal-700 bg-teal-50 text-teal-900' : 'border-gray-300 text-gray-700'}`}>
+            <input type="radio" name="munkaprofil-nezet" value={v} checked={view === v} onChange={() => chooseView(v)} className="accent-teal-700" /> {l}
+          </label>
+        ))}
+      </fieldset>
+
       {/* Save feedback */}
       {globalSaveError && (
         <div role="alert" className="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
@@ -340,6 +354,7 @@ export default function MunkaprofilWizard({ initData }: Props) {
         states={subStates}
         onStateChange={handleStateChange}
         isSaving={isSaving}
+        detailed={view === 'reszletes'}
       />
 
       {/* Navigation */}

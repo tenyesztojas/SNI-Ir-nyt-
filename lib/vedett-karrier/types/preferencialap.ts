@@ -23,6 +23,10 @@ export interface PreferenceDocumentRow {
   generated_text_hu:        string      // determinisztikus sablon, NEM AI
   is_shared:                boolean
   share_token:              string | null  // uuid, ha shared
+  share_expires_at?:        string | null  // F5: 7 napos szerveroldali lejárat
+  share_items?:             string[]       // F19: kiválasztott témák (2.0)
+  own_texts?:               Record<string, string>  // F19: saját szöveg témánként; 'intro' = bemutatkozás
+  template_version?:        number         // 1 = régi dimenzió-lista, 2 = Preferencialap 2.0
   created_at:               string
   updated_at:               string
 }
@@ -63,4 +67,16 @@ export interface PreferenceDocumentActionResult {
   ok:     boolean
   error?: string
   data?:  PreferenceDocumentRow
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// F19 – Preferencialap 2.0 mentési bemenet
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface SavePreferenceSheetInput {
+  id?:      string
+  title:    string
+  intro:    string
+  topics:   string[]
+  ownTexts: Record<string, string>
 }

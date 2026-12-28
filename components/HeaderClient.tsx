@@ -160,7 +160,7 @@ export default function HeaderClient({
 
   return (
     <header className="sticky top-0 z-40 bg-white shadow-md">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
 
         {/* Logó */}
         <Link href="/" className="flex shrink-0 items-center" onClick={closeMobile}>
@@ -168,7 +168,10 @@ export default function HeaderClient({
         </Link>
 
         {/* ── DESKTOP navigáció ──────────────────────────────────────── */}
-        <nav className="hidden items-center gap-1 sm:flex">
+        {/* Megjelenítési javítás (F11/B-10, 2026-12-29): a teljes vízszintes menü csak lg (1024 CSS px) felett
+            jelenik meg, és ott is tördelhető (flex-wrap) – 200%-os nagyításnál (pl. 1280 px → 640 CSS px) és
+            tableten a mobilmenü látszik, így a fejléc nem lóg túl. Üzleti logika (láthatóság, linkek) változatlan. */}
+        <nav aria-label="Fő navigáció" className="hidden min-w-0 flex-wrap items-center justify-end gap-1 whitespace-nowrap lg:flex">
 
           {/* 1. Védett Helyek dropdown */}
           <div className="relative" ref={vhRef}>
@@ -189,7 +192,7 @@ export default function HeaderClient({
               <div
                 id="vh-dropdown"
                 role="menu"
-                className="absolute left-0 top-full z-50 mt-2 w-52 rounded-2xl border border-gray-100 bg-white py-2 shadow-xl"
+                className="absolute left-0 top-full z-50 mt-2 w-52 whitespace-normal rounded-2xl border border-gray-100 bg-white py-2 shadow-xl"
               >
                 {VEDETT_HELYEK.map((item) => (
                   <Link
@@ -212,11 +215,11 @@ export default function HeaderClient({
               key={link.href}
               href={link.href}
               onClick={(e) => handlePilotLinkClick(e, link.key)}
-              className="relative flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-sni-brand-teal transition-colors hover:bg-sni-brand-teal/10"
+              className="relative flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-teal-800 transition-colors hover:bg-sni-brand-teal/10"
             >
               {link.label}
               {link.badge && (
-                <span className="rounded bg-sni-brand-teal/15 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-sni-brand-teal">
+                <span className="rounded bg-sni-brand-teal/15 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-teal-900">
                   {link.badge}
                 </span>
               )}
@@ -260,7 +263,7 @@ export default function HeaderClient({
               <div
                 id="tb-dropdown"
                 role="menu"
-                className="absolute left-0 top-full z-50 mt-2 w-64 rounded-2xl border border-gray-100 bg-white py-2 shadow-xl"
+                className="absolute right-0 top-full z-50 mt-2 w-64 whitespace-normal rounded-2xl border border-gray-100 bg-white py-2 shadow-xl"
               >
                 {TUDASBAZIS.map((item) => (
                   <Link
@@ -306,7 +309,7 @@ export default function HeaderClient({
           ) : (
             <Link
               href="/belepes"
-              className="ml-2 inline-flex items-center rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-bold text-white shadow-md transition-all hover:bg-sni-brand-blue hover:shadow-lg"
+              className="ml-2 inline-flex items-center rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-bold text-sni-brand-navy shadow-md transition-all hover:bg-sni-brand-navy hover:text-white hover:shadow-lg"
             >
               Belépés
             </Link>
@@ -319,7 +322,7 @@ export default function HeaderClient({
         </nav>
 
         {/* ── Hamburger + akadálymentességi gomb — mobil ────────────── */}
-        <div className="flex items-center gap-2 sm:hidden">
+        <div className="flex shrink-0 items-center gap-2 lg:hidden">
           <AccessibilityButton />
           <div className="relative">
             <button
@@ -341,7 +344,7 @@ export default function HeaderClient({
 
       {/* ── MOBIL menü ─────────────────────────────────────────────────── */}
       {mobileOpen && (
-        <nav className="border-t border-gray-100 bg-white px-4 pb-4 sm:hidden">
+        <nav aria-label="Mobil navigáció" className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain border-t border-gray-100 bg-white px-4 pb-4 lg:hidden">
           <div className="flex flex-col gap-1 pt-2">
 
             {/* Védett Helyek accordion */}
@@ -402,11 +405,11 @@ export default function HeaderClient({
                 key={link.href}
                 href={link.href}
                 onClick={(e) => { handlePilotLinkClick(e, link.key); closeMobile(); }}
-                className="flex items-center gap-1.5 rounded-xl px-4 py-3 text-base font-semibold text-sni-brand-teal hover:bg-sni-brand-teal/10"
+                className="flex items-center gap-1.5 rounded-xl px-4 py-3 text-base font-semibold text-teal-800 hover:bg-sni-brand-teal/10"
               >
                 {link.label}
                 {link.badge && (
-                  <span className="rounded bg-sni-brand-teal/15 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-sni-brand-teal">
+                  <span className="rounded bg-sni-brand-teal/15 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-teal-900">
                     {link.badge}
                   </span>
                 )}
@@ -452,7 +455,7 @@ export default function HeaderClient({
                 <Link
                   href="/profil"
                   onClick={closeMobile}
-                  className="rounded-xl px-4 py-3 text-base font-semibold text-sni-brand-blue"
+                  className="rounded-xl px-4 py-3 text-base font-semibold text-sni-brand-navy"
                 >
                   {displayName ?? "Profilom"}
                 </Link>
@@ -468,7 +471,7 @@ export default function HeaderClient({
                 <form action={signOutAction}>
                   <button
                     type="submit"
-                    className="w-full rounded-xl px-4 py-3 text-left text-base font-semibold text-red-500"
+                    className="w-full rounded-xl px-4 py-3 text-left text-base font-semibold text-red-700"
                   >
                     Kijelentkezés
                   </button>
@@ -478,7 +481,7 @@ export default function HeaderClient({
               <Link
                 href="/belepes"
                 onClick={closeMobile}
-                className="mt-2 flex items-center justify-center rounded-full bg-sni-brand-teal py-3 text-base font-bold text-white"
+                className="mt-2 flex items-center justify-center rounded-full bg-sni-brand-teal py-3 text-base font-bold text-sni-brand-navy"
               >
                 Belépés / Regisztráció
               </Link>

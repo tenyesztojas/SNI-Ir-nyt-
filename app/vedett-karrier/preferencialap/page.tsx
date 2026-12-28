@@ -1,194 +1,134 @@
 /**
- * Védett Karrier – Preferencialap oldal
- * Sprint 6
+ * Védett Karrier – Preferencialap oldal (Munkakörülményeim)
+ * Sprint 6 → F19 Preferencialap 2.0
  *
- * Auth-only. User látja meglévő dokumentumait és újat hozhat létre.
- * PDF export: böngésző print dialógus (CSS @media print), nincs npm dependency.
+ * Auth-only. A felhasználó témánként kiválasztja, mit tegyen a lapra, saját szöveget írhat, teljes előnézetet lát,
+ * menti, majd – külön hozzájárulással – lejáró, visszavonható linkkel megoszthatja vagy PDF-ben letöltheti.
  *
  * KRITIKUS:
  * - Determinisztikus szöveg (NEM AI)
  * - Privát alapértelmezés (is_shared = false)
  * - Employer NEM fér hozzá (RLS backstop)
  * - User explicit dönt a megosztásról
- * - NEM önéletrajz, NEM alkalmassági dokumentum
+ * - NEM önéletrajz, NEM alkalmassági dokumentum; diagnózis nem kerül bele automatikusan
  */
 
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '../../../lib/supabase/server'
 import { loadSavedDimensions } from '../../../lib/vedett-karrier/profile/data'
-import { VKMM_DIMENSIONS, VKMM_SUB_DIMENSIONS } from '../../../lib/vedett-karrier/seed/vkmm-seed'
+import { VKMM_SUB_DIMENSIONS } from '../../../lib/vedett-karrier/seed/vkmm-seed'
 import { getPreferenceDocumentsByUser } from '../../../lib/vedett-karrier/preferencialap/data'
-import { generateAndSavePreferenceDocument } from '../../../lib/vedett-karrier/preferencialap/actions'
+import { buildTopicPreviews, TOPIC_CODES } from '../../../lib/vedett-karrier/preferencialap/sheet'
 import PreferenceDocumentViewer from './PreferenceDocumentViewer'
-import type { PreferenceDocumentRow } from '../../../lib/vedett-karrier/types/preferencialap'
-import VkmmIcon from '@/components/vedett-karrier/VkmmIcon'
+import PreferenceSheetBuilder, { type BuilderInitial } from './PreferenceSheetBuilder'
 import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
+import { KarrierFlowNav, KarrierNextStep, KarrierPrivacyNote, KarrierWhy } from '@/components/vedett-karrier/KarrierFlowNav'
 
+export const dynamic = 'force-dynamic'
 export const metadata = {
   title: 'Munkakörülményeim – Védett Karrier',
+  robots: { index: false, follow: false },
 }
 
-export default async function PreferencialapPage() {
+export default async function PreferencialapPage(props: { searchParams: Promise<{ szerkeszt?: string; mentve?: string; link?: string }> }) {
+  const searchParams = await props.searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/belepes?next=/vedett-karrier/preferencialap')
   await requireKarrierPersonalization(user.id, '/vedett-karrier/preferencialap')   // F5: hozzájárulás nélkül nincs személyre szabott adat
 
-  // Aktív karrierprofil
   const { data: profile } = await supabase
     .from('career_profiles')
-    .select('id, profile_version_hash')
+    .select('id')
     .eq('user_id', user.id)
     .eq('is_active', true)
     .maybeSingle()
 
+  const header = (
+    <>
+      <KarrierFlowNav current="preferencialap" />
+      <h1 className="mb-1 text-2xl font-semibold text-gray-900">Munkakörülményeim</h1>
+      <p className="mb-3 text-sm font-semibold text-teal-800">Mit szeretnék megosztani?</p>
+      <div className="mb-4 space-y-2">
+        <KarrierWhy step="preferencialap" />
+        <p className="text-sm text-gray-600">Rövid összefoglaló arról, mi segít neked a munkában. Nincs benne AI: mindig a Munkaprofilod válaszaiból és a saját szövegedből készül.</p>
+      </div>
+      <KarrierPrivacyNote shareable />
+    </>
+  )
+
   if (!profile) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-12">
-        <h1 className="text-xl font-semibold text-gray-900 mb-3">Munkakörülményeim</h1>
-        <div className="p-4 bg-amber-50 border border-amber-200 rounded text-sm text-amber-800">
-          Ehhez először töltsd ki a{' '}
-          <Link href="/vedett-karrier/munkaprofil" className="underline font-medium">Munkaprofilodat</Link>.
+      <div className="mx-auto max-w-3xl px-4 py-10">
+        {header}
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          Ehhez először töltsd ki a <Link href="/vedett-karrier/munkaprofil" className="font-medium underline">Munkaprofilodat</Link>. Néhány kérdés is elég.
         </div>
+        <KarrierNextStep from="preferencialap" extra={{ href: '/vedett-karrier/munkaprofil', label: 'Munkaprofil kitöltése' }} />
       </div>
     )
   }
 
   const [savedRows, existingDocs] = await Promise.all([
     loadSavedDimensions(profile.id).catch(() => []),
-    getPreferenceDocumentsByUser(user.id).catch(() => []),
+    getPreferenceDocumentsByUser(user.id).catch(() => null),
   ])
+  const previews = buildTopicPreviews(savedRows, VKMM_SUB_DIMENSIONS.filter(s => s.is_active))
+  const hasAnyData = previews.some(p => p.lines.length > 0)
 
-  const activeSubs  = VKMM_SUB_DIMENSIONS.filter(s => s.is_active)
-  const answeredCodes = savedRows
-    .filter(r => !r.is_unknown)
-    .map(r => r.sub_dimension_code)
+  const editDoc = searchParams.szerkeszt ? existingDocs?.find(d => d.id === searchParams.szerkeszt) : undefined
+  const initial: BuilderInitial | undefined = editDoc ? {
+    id: editDoc.id,
+    title: editDoc.title_hu,
+    intro: editDoc.own_texts?.intro ?? '',
+    topics: editDoc.template_version === 2 ? (editDoc.share_items ?? []) : TOPIC_CODES.slice(),
+    ownTexts: Object.fromEntries(Object.entries(editDoc.own_texts ?? {}).filter(([k]) => k !== 'intro')),
+    isShared: editDoc.is_shared,
+  } : undefined
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-10">
-      <h1 className="text-2xl font-semibold text-gray-900 mb-1">Munkakörülményeim</h1>
-      <p className="text-sm font-semibold text-teal-700 mb-4">Mit szeretnék megosztani?</p>
+    <div className="mx-auto max-w-3xl px-4 py-10">
+      {header}
 
-      <div className="mb-6 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
-        <p className="font-semibold">Ezt alapból csak te látod.</p>
-        <p className="mt-1">A munkáltató nem látja.</p>
-        <p>Az adminisztrátor nem látja.</p>
-        <p className="mt-1">Te döntöd el, hogy megosztasz-e belőle valamit.</p>
-      </div>
+      {searchParams.mentve && (
+        <div role="status" className="mb-4 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">
+          Mentve. A lapot alább találod: letöltheted PDF-ben, vagy ha szeretnéd, megoszthatod.
+          {searchParams.link === 'megszunt' && ' A korábbi megosztási link megszűnt, mert módosítottad a tartalmat.'}
+        </div>
+      )}
 
-      <p className="text-sm text-gray-600 mb-6">
-        Ez egy rövid összefoglaló arról, milyen munkakörülmények jók neked. Nincs benne AI –
-        mindig a Munkaprofilod adataiból készül.
-      </p>
+      {existingDocs === null && (
+        <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          A mentett lapjaidat most nem sikerült betölteni. Frissítsd az oldalt egy kis idő múlva.
+        </p>
+      )}
 
-      {/* Meglévő dokumentumok */}
-      {existingDocs.length > 0 && (
-        <section className="mb-8">
-          <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">
-            Mentett dokumentumaid
-          </h2>
+      {existingDocs && existingDocs.length > 0 && (
+        <section aria-labelledby="pl-saved" className="mb-8">
+          <h2 id="pl-saved" className="mb-3 text-lg font-semibold text-gray-900">Mentett lapjaid</h2>
           <ul className="space-y-3">
             {existingDocs.map(doc => (
-              <PreferenceDocumentViewer key={doc.id} doc={doc} />
+              <PreferenceDocumentViewer key={doc.id} doc={doc} highlight={doc.id === searchParams.mentve} />
             ))}
           </ul>
         </section>
       )}
 
-      {/* Új dokumentum készítő */}
-      <section>
-        <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">
-          Új összefoglaló készítése
+      <section id="szerkeszto" aria-labelledby="pl-new" className="scroll-mt-24">
+        <h2 id="pl-new" className="mb-3 text-lg font-semibold text-gray-900">
+          {initial ? 'Lap szerkesztése' : existingDocs && existingDocs.length ? 'Új lap készítése' : 'Első lapod elkészítése'}
         </h2>
-
-        {answeredCodes.length === 0 ? (
-          <div className="p-4 bg-amber-50 border border-amber-200 rounded text-sm text-amber-800">
-            Még egyetlen munkakörülményt sem töltöttél ki a Munkaprofilban. Töltsd ki{' '}
-            <Link href="/vedett-karrier/munkaprofil" className="underline">itt</Link>.
-          </div>
-        ) : (
-          <form
-            action={async (formData: FormData) => {
-              'use server'
-              const selected = formData.getAll('dimension_codes') as string[]
-              const title    = (formData.get('title_hu') as string) || 'Munkapreferencia-lapom'
-              await generateAndSavePreferenceDocument({
-                careerProfileId:        profile.id,
-                selectedDimensionCodes: selected,
-                title_hu:               title,
-                generatedTextHu:        '',  // actions.ts generálja
-              })
-            }}
-            className="space-y-5"
-          >
-            <div>
-              <label htmlFor="title_hu" className="block text-sm font-medium text-gray-700 mb-1">
-                Dokumentum neve
-              </label>
-              <input
-                id="title_hu" name="title_hu"
-                type="text"
-                defaultValue="Munkapreferencia-lapom"
-                maxLength={200}
-                className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <p className="text-sm font-medium text-gray-700 mb-3">
-                Válaszd ki, mely munkakörülményeket szeretnéd szerepeltetni az összefoglalóban:
-              </p>
-              <div className="space-y-4">
-                {VKMM_DIMENSIONS.filter(d => d.is_active).map(dim => {
-                  const subs = activeSubs.filter(s => s.dimension_code === dim.code)
-                  return (
-                    <div key={dim.code}>
-                      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
-                        <VkmmIcon code={dim.code} /> {dim.name_hu}
-                      </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        {subs.map(sub => {
-                          const isAnswered = answeredCodes.includes(sub.code)
-                          return (
-                            <label
-                              key={sub.code}
-                              className={`flex items-center gap-2 text-sm cursor-pointer ${!isAnswered ? 'opacity-40' : ''}`}
-                            >
-                              <input
-                                type="checkbox"
-                                name="dimension_codes"
-                                value={sub.code}
-                                disabled={!isAnswered}
-                                className="w-4 h-4 text-teal-600"
-                              />
-                              <span className={isAnswered ? 'text-gray-800' : 'text-gray-500'}>
-                                {sub.name_user_hu}
-                              </span>
-                              {!isAnswered && (
-                                <span className="text-xs text-gray-500">(nem kitöltött)</span>
-                              )}
-                            </label>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div className="pt-2">
-              <button
-                type="submit"
-                className="px-5 py-2 bg-teal-600 text-white text-sm font-medium rounded hover:bg-teal-700 transition-colors"
-              >
-                Összefoglaló elkészítése és mentése
-              </button>
-            </div>
-          </form>
+        {!hasAnyData && (
+          <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            A Munkaprofilodban még nincs olyan válasz, ami a lapra kerülhetne. <Link href="/vedett-karrier/munkaprofil" className="underline">Töltsd ki a Munkaprofilt</Link>,
+            vagy írj saját szöveget a részletes nézetben.
+          </p>
         )}
+        <PreferenceSheetBuilder key={initial?.id ?? 'uj'} previews={previews} initial={initial} />
       </section>
+
+      <KarrierNextStep from="preferencialap" extra={{ href: '/vedett-karrier/lehetosegek', label: 'Munkalehetőségek böngészése' }} />
     </div>
   )
 }

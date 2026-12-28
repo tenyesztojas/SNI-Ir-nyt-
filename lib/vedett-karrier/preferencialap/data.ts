@@ -83,6 +83,9 @@ export async function upsertPreferenceDocument(input: {
   titleHu:                   string
   selectedDimensionCodes:    string[]
   generatedTextHu:           string
+  shareItems?:               string[]
+  ownTexts?:                 Record<string, string>
+  templateVersion?:          number
 }): Promise<PreferenceDocumentRow> {
   const supabase = await createClient()
 
@@ -92,6 +95,7 @@ export async function upsertPreferenceDocument(input: {
     title_hu:                 input.titleHu,
     selected_dimension_codes: input.selectedDimensionCodes,
     generated_text_hu:        input.generatedTextHu,
+    ...(input.templateVersion ? { share_items: input.shareItems ?? [], own_texts: input.ownTexts ?? {}, template_version: input.templateVersion } : {}),
   }
 
   if (input.id) {

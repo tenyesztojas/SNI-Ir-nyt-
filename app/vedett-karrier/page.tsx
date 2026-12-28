@@ -14,6 +14,7 @@
 
 import Link from 'next/link'
 import type { Metadata } from 'next'
+import { KarrierPrivacyNote } from '@/components/vedett-karrier/KarrierFlowNav'
 
 export const metadata: Metadata = {
   title: 'Védett Karrier',
@@ -116,6 +117,8 @@ export default function VedettKarrierLanding() {
         Nem vizsga és nem diagnózis.
         A rendszer csak segít a döntésedben.
       </div>
+
+      <div className="mt-4"><KarrierPrivacyNote shareable /></div>
 
       {/* ── HOW IT WORKS ─────────────────────────────────────── */}
       <section className="mt-14">

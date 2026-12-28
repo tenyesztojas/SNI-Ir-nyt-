@@ -23,8 +23,9 @@ body {
   }
 }
 
+/* F11 (2026-12-29): csak szín – fehér helyett sötétkék szöveg a türkiz háttéren (WCAG AA kontraszt); hover: sötétkék háttér, fehér szöveg */
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-full bg-sni-brand-teal px-6 py-3 text-base font-bold text-white shadow-md transition-all duration-200 hover:bg-sni-brand-blue hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sni-brand-teal focus-visible:ring-offset-2 active:scale-95;
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-sni-brand-teal px-6 py-3 text-base font-bold text-sni-brand-navy shadow-md transition-all duration-200 hover:bg-sni-brand-navy hover:text-white hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sni-brand-teal focus-visible:ring-offset-2 active:scale-95;
 }
 
 .btn-secondary {

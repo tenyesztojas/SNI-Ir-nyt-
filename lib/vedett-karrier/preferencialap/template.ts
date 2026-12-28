@@ -37,7 +37,7 @@ function categoricalLabel(sub: VkmmSubDimension, code: string): string {
 // Per-dimenzió szöveg generálás
 // ─────────────────────────────────────────────────────────────────────────────
 
-function generateBlockText(
+export function generateBlockText(
   row: SavedDimensionRow,
   sub: VkmmSubDimension,
 ): string {
@@ -49,6 +49,15 @@ function generateBlockText(
 
   // HIGHER_IS_MORE_DEMANDING / RANGE_PREFERENCE → ordinal
   if (sub.value_type === 'ordinal') {
+    // F19 javítás: a HIGHER_IS_MORE_DEMANDING kérdéseknél csak felső határ van (min mindig NULL) – korábban
+    // ezekre tévesen „Nincs megadott preferencia” készült.
+    if (sub.comparison_type === 'HIGHER_IS_MORE_DEMANDING' && row.preferred_min_value === null && row.acceptable_min_value === null) {
+      if (row.preferred_max_value === null && row.acceptable_max_value === null) return `${sub.name_user_hu}: Nincs megadott preferencia.`
+      const parts: string[] = []
+      if (row.preferred_max_value !== null) parts.push(`Számomra legjobb: legfeljebb ${ordinalLabel(sub, row.preferred_max_value)}.`)
+      if (row.acceptable_max_value !== null && row.acceptable_max_value !== row.preferred_max_value) parts.push(`Még elfogadható: legfeljebb ${ordinalLabel(sub, row.acceptable_max_value)}.`)
+      return `${sub.name_user_hu}: ${parts.join(' ')}`
+    }
     const pref = row.preferred_min_value !== null && row.preferred_max_value !== null
     const acc  = row.acceptable_min_value !== null && row.acceptable_max_value !== null
 
