@@ -26,6 +26,39 @@ $Deny = @('swrhxhbjkrbjrhlcepjb', 'csyjctsgmmxubibwrapv')
 $results = New-Object System.Collections.ArrayList
 function Mask([string]$t) { if (-not $t) { return $t }; $t = $t -replace 'eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{5,}', 'eyJ***'; $t = $t -replace '(postgres(ql)?://[^:/@\s]+:)[^@\s]+@', '$1***@'; $t -replace '(sb_(secret|publishable)_)[A-Za-z0-9_\-]+', '$1***' }
 function Add-Result($name, $status, $detail) { [void]$results.Add([pscustomobject]@{ Name = $name; Status = $status; Detail = (Mask "$detail") }); Write-Host ("[{0}] {1,-7} {2} {3}" -f (Get-Date -Format HH:mm:ss), $status, $name, (Mask "$detail")) }
+# MINDEN natív parancs ezen megy át (Process API): PS 5.1 alatt az `& exe 2>$null` + ErrorActionPreference=Stop
+# a natív stderr-t NativeCommandError-rá alakítja és megszakít (7b2a6d6 Windows-futás: `git worktree remove` nem létező worktree-n).
+function Exec([string]$file, [string[]]$argv, [int]$timeoutSec = 120, [string]$Raw = '') {
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $file; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+  $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
+  # -Raw: a cmd.exe a parancssorát nyersen értelmezi (a \" jelölést nem ismeri) – ott a hívó adja a pontos szöveget
+  $psi.Arguments = if ($Raw) { $Raw } else { ($argv | ForEach-Object { if ($_ -eq '' -or $_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' ' }
+  try { $p = [System.Diagnostics.Process]::Start($psi) } catch { return [pscustomobject]@{ Code = 127; Out = ''; Err = "nem indítható: $file" } }
+  $p.StandardInput.Close()
+  $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
+  if (-not $p.WaitForExit($timeoutSec * 1000)) { try { $p.Kill() } catch {}; return [pscustomobject]@{ Code = 124; Out = ''; Err = "időtúllépés ($timeoutSec mp): $file" } }
+  $p.WaitForExit()
+  [pscustomobject]@{ Code = $p.ExitCode; Out = $o.Result; Err = $e.Result }
+}
+function Git([string[]]$argv, [int]$timeoutSec = 120) { Exec 'git' $argv $timeoutSec }
+function Norm-Path([string]$p) {   # git Windows-on C:/… alakot ad; összehasonlítás kis-nagybetű-függetlenül, záró perjel nélkül
+  if (-not $p) { return '' }
+  try { $f = [IO.Path]::GetFullPath(($p -replace '/', [IO.Path]::DirectorySeparatorChar)) } catch { $f = $p }
+  $f = $f.TrimEnd('\', '/'); if ($env:OS -eq 'Windows_NT') { $f.ToLowerInvariant() } else { $f }
+}
+function Get-WorktreeInfo($repo, $wt) {   # a TÉNYLEGES git-regisztráció (git worktree list --porcelain)
+  $r = Git @('-C', $repo, 'worktree', 'list', '--porcelain')
+  if ($r.Code -ne 0) { throw "git worktree list sikertelen: $($r.Err.Trim())" }
+  $target = Norm-Path $wt; $cur = $null; $found = $null
+  foreach ($line in (($r.Out -replace "`r", '') -split "`n")) {
+    if ($line -like 'worktree *') { $cur = [pscustomobject]@{ Path = $line.Substring(9); Head = ''; Locked = $false; Prunable = $false }; if ((Norm-Path $cur.Path) -eq $target) { $found = $cur } }
+    elseif ($cur -and $line -like 'HEAD *') { $cur.Head = $line.Substring(5) }
+    elseif ($cur -and $line -like 'locked*') { $cur.Locked = $true }
+    elseif ($cur -and $line -like 'prunable*') { $cur.Prunable = $true }
+  }
+  [pscustomobject]@{ Registered = [bool]$found; Exists = (Test-Path -LiteralPath $wt); Head = $(if ($found) { $found.Head } else { '' }); Locked = $(if ($found) { $found.Locked } else { $false }); Prunable = $(if ($found) { $found.Prunable } else { $false }) }
+}
 function Invoke-Native([string]$file, [string[]]$argv, [string]$cwd, [int]$timeoutSec, [string]$log, [string]$label) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = $file; $psi.WorkingDirectory = $cwd; $psi.UseShellExecute = $false
@@ -36,25 +69,54 @@ function Invoke-Native([string]$file, [string[]]$argv, [string]$cwd, [int]$timeo
   $sw = [Diagnostics.Stopwatch]::StartNew()
   while (-not $p.WaitForExit(30000)) {
     Write-Host ("    … {0} fut: {1} mp" -f $label, [int]$sw.Elapsed.TotalSeconds)   # életjel
-    if ($sw.Elapsed.TotalSeconds -ge $timeoutSec) { & taskkill.exe /PID $p.Id /T /F 2>$null | Out-Null; [IO.File]::WriteAllText($log, "IDOTULLEPES ($timeoutSec mp)", $Utf8); return 124 }   # csak a saját folyamatfa
+    if ($sw.Elapsed.TotalSeconds -ge $timeoutSec) { [void](Exec 'taskkill.exe' @('/PID', "$($p.Id)", '/T', '/F') 30); [IO.File]::WriteAllText($log, "IDOTULLEPES ($timeoutSec mp)", $Utf8); return 124 }   # csak a saját folyamatfa
   }
   $p.WaitForExit()
   [IO.File]::WriteAllText($log, (Mask ($outTask.Result + "`n--- stderr ---`n" + $errTask.Result)), $Utf8)
   return $p.ExitCode
 }
+function Test-Reparse($path) { (Test-Path -LiteralPath $path) -and ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) }
 function Remove-Junction($path) {
-  if (Test-Path $path) { $it = Get-Item -LiteralPath $path -Force; if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { & cmd.exe /d /c "rmdir `"$path`"" | Out-Null } }
-  if (Test-Path $path) { throw "a junction nem bontható: $path – kézi vizsgálat (semmit nem töröltem)" }
+  # a junction CSAK hivatkozásként törölhető (cmd rmdir); Remove-Item -Recurse PS 5.1 alatt követheti a célt (a repó node_modules-ára)
+  if (Test-Reparse $path) { if ($path -match '["%^&|<>]') { throw "nem biztonságos útvonal a cmd.exe-nek: $path" }
+    $r = Exec 'cmd.exe' @() 60 "/d /c rmdir `"$path`""; if ($r.Code -ne 0) { throw "a junction nem bontható: $path – $($r.Err.Trim())" } }
+  elseif (Test-Path -LiteralPath $path) { throw "$path nem junction (valódi mappa) – nem törlöm, kézi vizsgálat" }
+}
+function Assert-OwnWorktreePath($wt) {   # csak a saját, rögzített helyű worktree-t kezeljük
+  if ((Norm-Path $wt) -ne (Norm-Path (Join-Path $script:Base 'wt-master'))) { throw "nem saját worktree-útvonal: $wt" }
 }
 function Remove-Worktree($repo, $wt) {
-  Remove-Junction (Join-Path $wt 'node_modules')
-  & git -C $repo worktree remove --force $wt 2>$null | Out-Null
-  if (Test-Path $wt) {
+  Assert-OwnWorktreePath $wt
+  $i = Get-WorktreeInfo $repo $wt
+  if ($i.Exists) {
+    $nm = Join-Path $wt 'node_modules'; if (Test-Path -LiteralPath $nm) { Remove-Junction $nm }
+  }
+  if ($i.Registered -and $i.Locked) { $r = Git @('-C', $repo, 'worktree', 'unlock', $wt); if ($r.Code -ne 0) { throw "worktree unlock sikertelen: $($r.Err.Trim())" } }
+  if ($i.Registered -and $i.Exists) {          # létező, regisztrált
+    $r = Git @('-C', $repo, 'worktree', 'remove', '--force', $wt) 300
+    if ($r.Code -ne 0) { throw "git worktree remove sikertelen: $($r.Err.Trim())" }
+  } elseif ($i.Registered) {                   # nem létező, de regisztrált (korábbi megszakítás / kézi törlés)
+    $r = Git @('-C', $repo, 'worktree', 'prune'); if ($r.Code -ne 0) { throw "git worktree prune sikertelen: $($r.Err.Trim())" }
+  }
+  if (Test-Path -LiteralPath $wt) {            # létező, nem (vagy már nem) regisztrált könyvtár
     $rp = @(Get-ChildItem -LiteralPath $wt -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue)
-    if ($rp.Count) { throw "a worktree-ben ismeretlen junction maradt: $($rp[0].FullName) – nem törlöm" }
+    if ($rp.Count) { throw "a(z) $wt alatt ismeretlen junction/link maradt: $($rp[0].FullName) – nem törlöm" }
     Remove-Item -LiteralPath $wt -Recurse -Force
   }
-  & git -C $repo worktree prune | Out-Null
+  [void](Git @('-C', $repo, 'worktree', 'prune'))
+  $after = Get-WorktreeInfo $repo $wt
+  if ($after.Registered -or $after.Exists) { throw "a worktree takarítása nem teljes (regisztrált: $($after.Registered), létezik: $($after.Exists))" }
+}
+function New-Worktree($repo, $wt, $commit) {
+  $r = Git @('-C', $repo, 'worktree', 'add', '--detach', $wt, $commit) 300
+  if ($r.Code -ne 0) { throw "git worktree add sikertelen: $($r.Err.Trim())" }
+  $i = Get-WorktreeInfo $repo $wt
+  if (-not ($i.Registered -and $i.Exists -and $i.Head -eq $commit)) { throw 'az új worktree nem a várt állapotú' }
+}
+function New-Junction($link, $target) {
+  if ("$link$target" -match '["%^&|<>]') { throw "nem biztonságos útvonal a cmd.exe-nek: $link" }
+  $r = Exec 'cmd.exe' @() 60 "/d /c mklink /J `"$link`" `"$target`""
+  if ($r.Code -ne 0 -or -not (Test-Reparse $link)) { throw "a node_modules junction nem hozható létre: $($r.Err.Trim())" }
 }
 function Last-Match($log, $pattern) { $m = Select-String -Path $log -Pattern $pattern -ErrorAction SilentlyContinue | Select-Object -Last 1; if ($m) { $m.Line.Trim() } else { '' } }
 function Save-Checkpoint { [IO.File]::WriteAllText($script:Ckpt, (@{ head = $ExpectedHead; done = @($script:Done) } | ConvertTo-Json), $Utf8) }
@@ -81,9 +143,11 @@ if (-not $Fresh -and (Test-Path $script:Ckpt)) { try { $c = Get-Content $script:
 # tiltólista: semmilyen környezeti változó nem mutathat production vagy a családi tesztprojekt felé
 foreach ($v in (Get-ChildItem Env:)) { foreach ($d in $Deny) { if ("$($v.Value)" -match $d) { Stop-Run "a(z) $($v.Name) környezeti változó tiltott projektre mutat ($d) – zárd be ezt az ablakot, és új PowerShellben indítsd" } } }
 if (-not (Get-Command git -ErrorAction SilentlyContinue) -or -not (Get-Command node -ErrorAction SilentlyContinue) -or -not (Get-Command docker -ErrorAction SilentlyContinue)) { Stop-Run 'git, node vagy docker hiányzik' }
-$nv = (& node -p "process.versions.node.split('.')[0]") 2>$null; if ([int]$nv -lt 22) { Stop-Run "node $nv < 22" }
-Add-Result 'előfeltételek' 'PASS' "node $(& node -v) · $(& git --version) · PowerShell $($PSVersionTable.PSVersion)"
-$dirty = (& git -C $Repo status --porcelain --untracked-files=no) -join "`n"
+$nvr = Exec 'node' @('-p', "process.versions.node.split('.')[0]"); $nv = 0; [void][int]::TryParse("$($nvr.Out)".Trim(), [ref]$nv)
+if ($nv -lt 22) { Stop-Run "node $nv < 22" }
+Add-Result 'előfeltételek' 'PASS' "node $((Exec 'node' @('-v')).Out.Trim()) · $((Git @('--version')).Out.Trim()) · PowerShell $($PSVersionTable.PSVersion)"
+$st = Git @('-C', $Repo, 'status', '--porcelain', '--untracked-files=no'); if ($st.Code -ne 0) { Stop-Run "git status sikertelen: $($st.Err.Trim())" }
+$dirty = $st.Out.Trim()
 if ($dirty) { Stop-Run "a repo nem tiszta: $($dirty.Substring(0, [Math]::Min(120, $dirty.Length)))" }
 
 # 1–2. integritás + kiinduló commit
@@ -93,27 +157,34 @@ if ($Bundle) {
   $rc = Invoke-Native 'git' @('-C', $Repo, 'fetch', $Bundle, "+refs/heads/$($Branch):refs/vk-master/test") $Repo 300 (Join-Path $Logs 'fetch.log') 'fetch'
 } else { $rc = Invoke-Native 'git' @('-C', $Repo, 'fetch', 'origin', "+refs/heads/$($Branch):refs/vk-master/test") $Repo 300 (Join-Path $Logs 'fetch.log') 'fetch' }
 if ($rc -ne 0) { Stop-Run 'git fetch sikertelen (master-logs\fetch.log)' }
-$got = (& git -C $Repo rev-parse refs/vk-master/test).Trim()
+$got = (Git @('-C', $Repo, 'rev-parse', 'refs/vk-master/test')).Out.Trim()
 if ($got -ne $ExpectedHead) { Stop-Run "a letöltött ág $got, várt: $ExpectedHead" }
-& git -C $Repo merge-base --is-ancestor $ProdBase $got; if ($LASTEXITCODE -ne 0) { Stop-Run 'a 0a57e17 production commit nem őse' }
+if ((Git @('-C', $Repo, 'merge-base', '--is-ancestor', $ProdBase, $got)).Code -ne 0) { Stop-Run 'a 0a57e17 production commit nem őse' }
 Add-Result 'csomag-integritás és kiinduló commit' 'PASS' "$($got.Substring(0,7)), a 0a57e17 őse"
 
 # 3. izolált worktree
 $Wt = Join-Path $script:Base 'wt-master'
-# folytatás: azonos commiton a meglévő worktree (benne a saját stack munkakönyvtára és ellenőrzőpontjai) megmarad
-$reuse = $false
-if (-not $Fresh -and (Test-Path (Join-Path $Wt '.git'))) { $wh = (& git -C $Wt rev-parse HEAD 2>$null); if ("$wh".Trim() -eq $got -and (Test-Path (Join-Path $Wt 'node_modules'))) { $reuse = $true } }
-if ($reuse) { Add-Result 'izolált worktree' 'PASS' 'folytatás: a meglévő worktree azonos commiton' } else {
-Remove-Worktree $Repo $Wt
-if ((Invoke-Native 'git' @('-C', $Repo, 'worktree', 'add', '--detach', $Wt, $got) $Repo 300 (Join-Path $Logs 'worktree.log') 'worktree') -ne 0) { Stop-Run 'git worktree add sikertelen' }
-$lockA = (Get-FileHash (Join-Path $Repo 'package-lock.json') -Algorithm SHA256).Hash; $lockB = (Get-FileHash (Join-Path $Wt 'package-lock.json') -Algorithm SHA256).Hash
-if ($lockA -ne $lockB) { Stop-Run 'a package-lock.json eltér: előbb npm ci a repóban (nem fut automatikusan)' }
+# Életciklus a tényleges git-regisztráció alapján (git worktree list --porcelain):
+#  nem létező + nem regisztrált → létrehozás · létező + regisztrált + azonos commit + junction → folytatás (nem -Fresh)
+#  minden más (eltérő commit, nem létező de regisztrált, létező de nem regisztrált, zárolt, félbemaradt) → takarítás, majd létrehozás
+$lockA = (Get-FileHash (Join-Path $Repo 'package-lock.json') -Algorithm SHA256).Hash
 if (-not (Test-Path (Join-Path $Repo 'node_modules'))) { Stop-Run 'a repóban nincs node_modules (npm ci szükséges)' }
-& cmd.exe /d /c "mklink /J `"$(Join-Path $Wt 'node_modules')`" `"$(Join-Path $Repo 'node_modules')`"" | Out-Null
-# a korábbi helyi referenciaforrások/csomag a worktree-ben is elérhetők (másolat, gitignore-olt)
-if (Test-Path (Join-Path $script:Base 'reference')) { Copy-Item -Recurse -Force (Join-Path $script:Base 'reference') (Join-Path $Wt '.vk-test-env\reference') }
-Add-Result 'izolált worktree' 'PASS' 'a munkakönyvtár változatlan; node_modules junction (azonos lockfile)'
-}
+try {
+  $wi = Get-WorktreeInfo $Repo $Wt
+  $reuse = (-not $Fresh) -and $wi.Registered -and $wi.Exists -and (-not $wi.Prunable) -and $wi.Head -eq $got -and (Test-Reparse (Join-Path $Wt 'node_modules'))
+  if ($reuse) { Add-Result 'izolált worktree' 'PASS' 'folytatás: a meglévő, regisztrált worktree azonos commiton' }
+  else {
+    $why = if (-not $wi.Registered -and -not $wi.Exists) { 'új' } elseif ($wi.Registered -and -not $wi.Exists) { 'nem létező, de regisztrált → prune' } elseif (-not $wi.Registered) { 'létező, nem regisztrált könyvtár → törlés' } elseif ($wi.Head -ne $got) { "eltérő commit ($($wi.Head.Substring(0, [Math]::Min(7, $wi.Head.Length)))) → csere" } else { 'félbemaradt (junction hiányzik / -Fresh / zárolt) → újra' }
+    Remove-Worktree $Repo $Wt
+    New-Worktree $Repo $Wt $got
+    $lockB = (Get-FileHash (Join-Path $Wt 'package-lock.json') -Algorithm SHA256).Hash
+    if ($lockA -ne $lockB) { Remove-Worktree $Repo $Wt; Stop-Run 'a package-lock.json eltér: előbb npm ci a repóban (nem fut automatikusan)' }
+    New-Junction (Join-Path $Wt 'node_modules') (Join-Path $Repo 'node_modules')
+    # a korábbi helyi referenciaforrások/csomag a worktree-ben is elérhetők (másolat, gitignore-olt)
+    if (Test-Path (Join-Path $script:Base 'reference')) { Copy-Item -Recurse -Force (Join-Path $script:Base 'reference') (Join-Path $Wt '.vk-test-env\reference') }
+    Add-Result 'izolált worktree' 'PASS' "$why · a munkakönyvtár változatlan; node_modules junction (azonos lockfile)"
+  }
+} catch { Stop-Run "worktree: $($_.Exception.Message)" }
 
 try {
   # 4–5. referenciaforrások
