@@ -34,7 +34,8 @@ jobs:
       - run: node node_modules/typescript/bin/tsc --noEmit -p .
       - run: node node_modules/next/dist/bin/next lint
       - run: node node_modules/next/dist/bin/next build
-        env: { NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:55321', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'ci-dummy-not-a-key' }
+        # RATE_LIMIT_ENV=development: a production rate-limit Upstash-kulcsot követel; a CI-nek nincs titka (a helyi build is így fut).
+        env: { NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:55321', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'ci-dummy-not-a-key', RATE_LIMIT_ENV: 'development', NODE_OPTIONS: '--max-old-space-size=4096' }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: vk-windows-ci, path: unit.tap, retention-days: 14 }
