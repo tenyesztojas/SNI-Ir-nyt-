@@ -9,9 +9,12 @@
 - F8 pipeline és forráskereső, F9 (böngészős mentés és újratöltés), F10, F11, F12, F13 (alapból inaktív), F14 (privát), F15.1, F15.4.
 - Regresszió: unit 620/620, tsc, lint, build, CSP 22/22, böngésző 30/30, F9 axe 12/12, DB 42/42.
 
+**2026-12-28 – runner v4** (`WINDOWS_INTEGRACIO_V4.md`): a 7 Windows-hibacsoport javítva, helyben (Linux) igazolva.
+
 **Nyitott**
+0. **Windows v4-futás:** `vk-master-runner.ps1 -FetchOnet`. Kilépés: 0 = minden PASS · 3 = BLOCKED/SKIP van · 1 = FAIL.
 1. **F15.5:** a `scripts/vk-test-env/vk-master-runner.ps1` valódi Windows PowerShell 5.1 futtatása. A jelentése: `.vk-test-env\master-report.md`. FAIL esetén a naplók a `.vk-test-env\master-logs` mappában vannak; a futás azonos commiton folytatható.
-2. **F8.4:** források a Letöltések/Asztal/Dokumentumok mappában, ismert néven:
+2. **F8.4 (v4):** a pipeline-hoz csak a v0.5 (ZIP vagy az importált JSON) és az O*NET 31.0 kell (`-FetchOnet`: hivatalos letöltés). A családok→SOC megfeleltetés a v0.5 forráskövetéséből készül. A többi forrás (lásd alább) hiánya jelezve marad. Korábbi lista:
    - a v0.5 ZIP (SHA256 `9CEFDC9B…6C8A`);
    - a `db_31_0_text.zip`;
    - az ESCO 1.2.1 hu csv ZIP;

@@ -1,4 +1,8 @@
-# Védett Karrier – F8–F15 követelményenkénti teljességi mátrix (2026-12-23)
+# Védett Karrier – F8–F15 követelményenkénti teljességi mátrix (2026-12-23; Windows-konszolidáció: 2026-12-28)
+
+> **2026-12-28 – runner v4:** a `1670361` tényleges Windows-futásának 7 hibás/blokkolt csoportja javítva (gyökérokok és helyi
+> regresszió: `WINDOWS_INTEGRACIO_V4.md`). Unit 632/632, F12 E2E desktop+mobil 17/17, F11–F13 42/42, böngésző 30/30, axe 12/12,
+> CSP 22/22 – HELYI Linux. A Windows-eredmény az új futásig NEM PASS. F8.4: a bemenet v0.5 + O*NET 31.0 (`-FetchOnet`).
 
 Alap: `0a57e17` (production, érintetlen) · ág: `claude/wizardly-ritchie-cqikhn`. Minden eredmény HELYI (konténer + saját
 Docker-Supabase, project_id `vk-karrier-parity`); hosztolt bizonyíték nincs (hosztolt kapu: NOT_SATISFIED). A Windows master

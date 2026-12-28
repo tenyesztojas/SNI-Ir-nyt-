@@ -212,5 +212,37 @@
     "f15_integration": "14/14",
     "date": "2026-12-23",
     "scope": "LOCAL"
+  },
+  "windows_integration_v4": {
+    "date": "2026-12-28",
+    "base_windows_run": "1670361",
+    "doc": "docs/vedett-karrier/f8-f14/WINDOWS_INTEGRACIO_V4.md",
+    "fixed_groups": [
+      "F15 resume (Git Bash, WSL kizárva)",
+      "F15 spawn-safe (node/git shell nélkül, npm-cli.js)",
+      "F12 munkáltatói E2E (automatikus mentés)",
+      "F11–F13 ESM-lánc (tsx-loader)",
+      "F8 útvonal (fileURLToPath)",
+      "F9–F12 böngésző + axe (BLOCKED_DEPENDENCY)",
+      "F8 források (RepoRoot, mélység, PROCESSED, O*NET-letöltő)"
+    ],
+    "local_linux_evidence": {
+      "unit": "632/632",
+      "tsc": "0",
+      "lint_errors": 0,
+      "build": "PASS",
+      "f11_f13_db": "42/42",
+      "f12_employer_e2e": {
+        "desktop": "17/17",
+        "mobile": "17/17",
+        "skip": 0
+      },
+      "browser_e2e": "30/30",
+      "axe": "12/12",
+      "csp": "22/22",
+      "worktree_selftest": "38/38 (pwsh 7)"
+    },
+    "windows_status": "NOT_RUN (v4)",
+    "f8_4": "BLOCKED until O*NET 31.0 present (-FetchOnet) and v0.5 JSON/ZIP present"
   }
 }
