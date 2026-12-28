@@ -25,11 +25,11 @@ export default async function VkPilotPage({ searchParams }: { searchParams: Prom
 
   if (!isKarrierPersonalOpen()) {
     return (
-      <main className="max-w-2xl mx-auto px-4 py-8 space-y-4">
+      <div className="max-w-2xl mx-auto px-4 py-8 space-y-4">
         <h1 className="text-2xl font-bold text-gray-900">Védett Karrier pilot</h1>
         <p className="text-gray-800" data-testid="vk-pilot-closed">{KARRIER_PERSONAL_CLOSED_MESSAGE}</p>
         <Link href="/vedett-karrier" className="underline">Vissza a Védett Karrierhez</Link>
-      </main>
+      </div>
     )
   }
   const { data } = await supabase.rpc('vk_pilot_my_programs')
@@ -37,7 +37,7 @@ export default async function VkPilotPage({ searchParams }: { searchParams: Prom
   const current = mine.filter(p => !p.left_at)
 
   return (
-    <main className="max-w-2xl mx-auto px-4 py-8 space-y-6">
+    <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
       <div className="space-y-2">
         <h1 className="text-2xl font-bold text-gray-900">Védett Karrier pilot</h1>
         <p className="text-gray-800">A pilot a Védett Karrier kipróbálása meghívott résztvevőkkel. A részvétel önkéntes, bármikor kiléphetsz.
@@ -56,6 +56,6 @@ export default async function VkPilotPage({ searchParams }: { searchParams: Prom
       ))}
       {current.length > 0 && <details className="text-sm"><summary className="cursor-pointer">Másik meghívóm van</summary><div className="mt-2"><VkPilotRedeemForm initialToken={token} /></div></details>}
       {mine.some(p => p.left_at) && <p className="text-sm text-gray-700">Korábbi, már elhagyott pilot: {mine.filter(p => p.left_at).map(p => p.title_hu).join(', ')}</p>}
-    </main>
+    </div>
   )
 }

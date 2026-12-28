@@ -1,6 +1,7 @@
 /**
  * Védett Karrier – egységes adminfelület kerete (F20): fejléc + almenü. Csak megjelenítés; a jogosultságot
  * minden oldal maga ellenőrzi (requireVkAdmin), az /admin layout mellett (fail-closed, kétszeres ellenőrzés).
+ * A gyökér-layout már <main> elemet ad, ezért itt <div> (nincs beágyazott main tájékozódási pont).
  */
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -18,7 +19,7 @@ export const VK_ADMIN_SECTIONS = [
 
 export default function VkAdminShell({ current, title, intro, children }: { current: string; title: string; intro?: string; children: ReactNode }) {
   return (
-    <main className="max-w-5xl mx-auto px-4 py-8 space-y-8">
+    <div className="max-w-5xl mx-auto px-4 py-8 space-y-8">
       <div className="space-y-3">
         <Link href="/admin" className="text-sm underline text-gray-700">← Admin</Link>
         <nav aria-label="Védett Karrier admin">
@@ -39,7 +40,7 @@ export default function VkAdminShell({ current, title, intro, children }: { curr
         {intro && <p className="text-sm text-gray-700">{intro}</p>}
       </div>
       {children}
-    </main>
+    </div>
   )
 }
 

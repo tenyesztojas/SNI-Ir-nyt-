@@ -31,7 +31,7 @@ export default async function AdminVkReferencePage() {
       <section aria-labelledby="h-imports" className="space-y-2">
         <h2 id="h-imports" className="text-lg font-bold text-gray-900">Importnapló (utolsó 20)</h2>
         {o.reference_imports.length === 0 ? <p className="text-sm text-gray-700">Nincs naplózott import.</p> : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Görgethető táblázat">
             <table className="w-full text-sm">
               <caption className="sr-only">Referenciaadat-importok</caption>
               <thead><tr className="text-left text-xs text-gray-700"><th scope="col" className="py-1 pr-3">Készlet</th><th scope="col" className="py-1 pr-3">Verzió</th><th scope="col" className="py-1 pr-3">Időpont</th><th scope="col" className="py-1">Darabszámok</th></tr></thead>

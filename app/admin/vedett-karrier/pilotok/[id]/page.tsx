@@ -48,6 +48,12 @@ export default async function AdminVkPilotPage({ params }: { params: Promise<{ i
         <h2 id="h-state" className="text-lg font-bold text-gray-900">Állapot</h2>
         <p className="text-sm text-gray-800" data-testid="vk-pilot-status">Jelenlegi állapot: <strong>{PILOT_STATUS_HU[pilot.status]}</strong>
           {pilot.status_note ? ` – ${pilot.status_note}` : ''} (változott: {formatDateHu(pilot.status_changed_at)})</p>
+        {pilot.status === 'active' && Date.parse(pilot.starts_at) > Date.now() && (
+          <p className="text-sm text-amber-900" data-testid="vk-pilot-not-started">Az időszak még nem kezdődött: a résztvevők {formatDateHu(pilot.starts_at)} után csatlakozhatnak.</p>
+        )}
+        {pilot.status === 'active' && Date.parse(pilot.ends_at) < Date.now() && (
+          <p className="text-sm text-amber-900">Az időszak véget ért – a pilot nem használható; zárd le.</p>
+        )}
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Stat label="Aktív munkakereső" value={`${sum.participants_active} / ${pilot.max_participants}`} />
           <Stat label="Aktív munkáltató" value={`${sum.employers_active} / ${pilot.max_employers}`} />
@@ -115,7 +121,7 @@ export default async function AdminVkPilotPage({ params }: { params: Promise<{ i
         <h2 id="h-fb" className="text-lg font-bold text-gray-900">Visszajelzések és hibajelzések (összesítve)</h2>
         <p className="text-sm text-gray-700">{sum.min_cell} alatti elemszámú csoport rejtve; szöveges megjegyzés csak darabszámként látszik.</p>
         <p className="text-sm text-gray-800" data-testid="vk-pilot-fb-totals">Visszajelzés: {String(sum.feedback_total)} · hibajelzés: {String(sum.bug_total)}</p>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Görgethető táblázat">
           <table className="w-full text-sm" data-testid="vk-pilot-feedback">
             <caption className="sr-only">Visszajelzések oldalanként</caption>
             <thead><tr className="text-left text-xs text-gray-700"><th scope="col" className="py-1 pr-3">Oldal</th><th scope="col" className="py-1 pr-3">Visszajelzés</th><th scope="col" className="py-1">Hibajelzés</th></tr></thead>

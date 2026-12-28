@@ -30,7 +30,7 @@ export function VkPilotRedeemForm({ initialToken }: { initialToken: string }) {
           aria-describedby="vk-redeem-help" />
         <p id="vk-redeem-help" className="mt-1 text-xs text-gray-700">A kódot a pilot szervezőjétől kaptad. Egyszer használható, és lejár.</p>
       </div>
-      <button type="submit" disabled={pending} className="btn-primary">{pending ? 'Folyamatban…' : 'Csatlakozom'}</button>
+      <button type="submit" disabled={pending} className="rounded-full bg-sni-brand-teal px-6 py-3 text-base font-bold text-gray-900 disabled:opacity-50">{pending ? 'Folyamatban…' : 'Csatlakozom'}</button>
       <Msg r={r} />
     </form>
   )
@@ -112,7 +112,7 @@ export function VkPilotFeedbackForm({ programId }: { programId: string }) {
         <textarea id={`${id}-comment`} value={comment} onChange={e => setComment(e.target.value)} maxLength={500} rows={3} className="input-field mt-1" aria-describedby={`${id}-privacy`} />
         <p id={`${id}-privacy`} className="mt-1 text-xs text-gray-700">Ne írj ide nevet, elérhetőséget vagy egészségügyi adatot. A szervezők csak összesített adatot látnak.</p>
       </div>
-      <button type="submit" disabled={pending} className="btn-secondary">{pending ? 'Küldés…' : mode === 'feedback' ? 'Visszajelzés küldése' : 'Hibajelzés küldése'}</button>
+      <button type="submit" disabled={pending} className="rounded-full border-2 border-sni-brand-navy bg-white px-5 py-2 text-sm font-bold text-sni-brand-navy disabled:opacity-50">{pending ? 'Küldés…' : mode === 'feedback' ? 'Visszajelzés küldése' : 'Hibajelzés küldése'}</button>
       <Msg r={r} />
     </form>
   )

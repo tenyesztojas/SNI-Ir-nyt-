@@ -180,7 +180,7 @@ await step(3, 'Jogosulatlan munkakör-létrehozás elutasítása (függő munká
 
 await step(4, 'Adminisztrátori jóváhagyás', adm, async () => {
   await adminDecide('Jóváhagyás')
-  await adm.locator('li').filter({ hasText: ORG }).getByText('Jóváhagyott').waitFor({ timeout: T(10000) })
+  await adm.locator('li').filter({ hasText: ORG }).first().getByText('Jóváhagyott').first().waitFor({ timeout: T(10000) })
 })
 
 await step(5, 'Munkahely (telephely) létrehozása', emp, async () => {
@@ -284,7 +284,7 @@ await step(10, 'Másik munkáltató jogosulatlan hozzáférésének elutasítás
 
 await step(11, 'Adminisztrátori felfüggesztés (indoklással)', adm, async () => {
   await adminDecide('Felfüggesztés', 'E2E-SZINTETIKUS felfüggesztési teszt.')
-  await adm.locator('li').filter({ hasText: ORG }).getByText('Felfüggesztett').waitFor({ timeout: T(10000) })
+  await adm.locator('li').filter({ hasText: ORG }).first().getByText('Felfüggesztett').first().waitFor({ timeout: T(10000) })
 })
 
 await step(12, 'Publikus láthatóság megszűnése', anon, async () => {
@@ -303,7 +303,7 @@ await step(13, 'Jogosulatlan módosítások elutasítása (felfüggesztett munk�
 
 await step(14, 'Adminisztrátori visszaállítás', adm, async () => {
   await adminDecide('Újraaktiválás')
-  await adm.locator('li').filter({ hasText: ORG }).getByText('Jóváhagyott').waitFor({ timeout: T(10000) })
+  await adm.locator('li').filter({ hasText: ORG }).first().getByText('Jóváhagyott').first().waitFor({ timeout: T(10000) })
 })
 
 await step(15, 'A szolgáltatás ismételt működése', anon, async () => {

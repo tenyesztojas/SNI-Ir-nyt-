@@ -36,7 +36,7 @@ export default async function AdminVkAuditPage() {
   return (
     <VkAdminShell current="/admin/vedett-karrier/naplo" title="Auditnapló" intro="A legutóbbi 400 adminisztratív esemény. A napló nem módosítható és nem törölhető.">
       {rows.length === 0 ? <p className="text-sm text-gray-700">Még nincs naplózott esemény.</p> : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Görgethető táblázat">
           <table className="w-full text-sm" data-testid="vk-admin-audit">
             <caption className="sr-only">Adminisztratív események időrendben</caption>
             <thead>
