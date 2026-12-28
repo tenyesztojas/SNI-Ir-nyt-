@@ -304,7 +304,8 @@ try {
       $pa = if (Test-Path -LiteralPath $pkg) { " --package=`"$pkg`"" } else { '' }
       (Run-Cmd 'uat-setup' "node --import ./scripts/vk-test-env/render/register.mjs scripts/vk-test-env/uat-setup.mjs$pa" 600) -eq 0
     }
-    if (-not $script:Failed) { Invoke-Uat }
+    Step 'UAT: automatikus füstpróba (minden szerepkör, valódi böngésző)' { (Run-Cmd 'uat-smoke' 'node scripts/vk-test-env/uat-smoke.mjs' 600) -eq 0 }
+    if (-not $script:Failed) { Invoke-Uat }   # technikai hibával a tulajdonos nem kezd UAT-ot
   }
   foreach ($vp in 'desktop', 'mobile') {
     Step "E2E munkaltatoi folyamat ($vp)" -Independent {

@@ -47,7 +47,11 @@ try {
   // csak a korábbi UAT-fiókok törlése (a kaszkád a saját, szintetikus soraikat viszi)
   const old = (await db.query(`select id from auth.users where email like 'uat-%@uat.invalid'`)).rows
   for (const { id } of old) { await db.query(`delete from vk_validation_experts where user_id=$1`, [id]).catch(() => {}); must(await admin.auth.admin.deleteUser(id), 'régi UAT-fiók törlése') }
-  await db.query(`delete from vk_validation_batches where code like 'uat-%'`).catch(() => {})
+  const ob = (await db.query(`select id from vk_validation_batches where code like 'uat-%'`)).rows.map((r) => r.id)
+  if (ob.length) {   // a korábbi UAT-köteg tételei (és döntései) előbb – hibát nem nyelünk el
+    await db.query(`delete from vk_validation_decisions where item_id in (select id from vk_validation_items where batch_id = any($1))`, [ob])
+    await db.query(`delete from vk_validation_items where batch_id = any($1)`, [ob]); await db.query(`delete from vk_validation_batches where id = any($1)`, [ob])
+  }
 
   const adm = await mkUser('admin', 'Adminisztrátor'); await db.query(`update profiles set role='admin' where id=$1`, [adm.id])
 
