@@ -35,7 +35,7 @@ $SB = "cd /d `"$Stack`" && npx --yes supabase@$CliVersion"
 $PwVersion = '1.66.0'                               # aktuális Playwright (az 1.51.1 csak a Next opcionális peer-tartománya volt, nem projektfüggőség)
 $FamilyRef = 'csyjctsgmmxubibwrapv'; $ProdRef = 'swrhxhbjkrbjrhlcepjb'
 $Results = New-Object System.Collections.ArrayList
-$Failed = $false; $InfraFailed = $false; $StackUp = $false; $Dev = $null; $DevPort = 0
+$Failed = $false; $Blocked = $false; $InfraFailed = $false; $StackUp = $false; $Dev = $null; $DevPort = 0
 New-Item -ItemType Directory -Force -Path $Base, $Logs | Out-Null
 Get-ChildItem $Logs -Filter 'e2e-*.log' -ErrorAction SilentlyContinue | Remove-Item -Force
 Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Base 'e2e-report.md')
@@ -86,10 +86,18 @@ $RunId = [guid]::NewGuid().ToString('N')   # futásazonosító: a strukturált e
 # StrictMode-biztos mezőolvasás (hiányzó JSON-mező nem kivétel)
 function JProp($o, [string]$n) { if ($null -ne $o -and $o.PSObject.Properties[$n]) { $o.$n } else { $null } }
 function Lf([string]$n) { ($n -replace '[^A-Za-z0-9]+', '_') }
-function Step([string]$name, [scriptblock]$body, [switch]$Independent) {
+function Step([string]$name, [scriptblock]$body, [switch]$Independent, [string]$DependsOn) {
   # -Independent: önálló, izolált fixture-ű tesztcsoport – egy másik TESZTcsoport hibája nem hagyja ki,
   # csak az előfeltétel (stack, adatbázis, böngésző, next dev) hibája.
   if ($script:InfraFailed -or ($script:Failed -and -not $Independent)) { [void]$Results.Add(@($name, 'SKIP (előfeltétel-hiba)')); Write-Host ("{0,-58} SKIP" -f $name); return }
+  # -DependsOn: a függő tesztcsoport csak az előfeltétel tényleges PASS-a után fut; különben BLOCKED_DEPENDENCY (nem PASS,
+  # és nem önálló alkalmazáshiba – a jelentés külön mutatja)
+  if ($DependsOn) {
+    $dep = @($Results | Where-Object { $_[0] -eq $DependsOn } | Select-Object -Last 1)
+    if (-not $dep.Count -or $dep[0][1] -ne 'PASS') {
+      $script:Blocked = $true; [void]$Results.Add(@($name, "BLOCKED_DEPENDENCY – előfeltétel nem PASS: $DependsOn")); Write-Host ("{0,-58} BLOCKED_DEPENDENCY ({1})" -f $name, $DependsOn) -ForegroundColor Yellow; return
+    }
+  }
   $ok = $false; $why = ''; Write-Host ("== {0}  ({1})" -f $name, (Get-Date).ToString('HH:mm:ss')) -ForegroundColor Cyan
   $sw = [Diagnostics.Stopwatch]::StartNew()
   try { $ok = [bool](& $body) } catch { $why = $_.Exception.Message }
@@ -183,9 +191,19 @@ try {
   if (Test-Path (Join-Path $Base 'reference\vk-reference-data-v1.json')) {
     Step 'v0.5 referenciacsomag (helyi DB: FK, tartomany, ismetelt import)' { Run-Step 'v0.5 referenciacsomag (helyi DB: FK, tartomany, ismetelt import)' 'node scripts/vk-test-env/reference-data-check.mjs' }
   } else { Write-Host 'INFO: nincs v0.5 referenciacsomag – ez külön kapu (reference.package); az E2E a szintetikus importtal fut' }
+  # F8.4: a valódi forrásokból előállt v0.6 csomag importálhatósága a helyi DB-n (dry-run: séma, FK, tartomány; semmi nem módosul)
+  $v06 = Join-Path $Base 'reference\v06-out1\vk-reference-data-v0.6.0.json'
+  if (Test-Path $v06) {
+    Step 'F8.4 valodi v0.6 csomag: import dry-run (helyi DB)' -Independent -DependsOn 'v0.5 referenciacsomag (helyi DB: FK, tartomany, ismetelt import)' {
+      Run-Step 'F8.4 valodi v0.6 csomag: import dry-run (helyi DB)' "node scripts/vk-test-env/import-reference-data.mjs `"$v06`"" 600
+    }
+  } else { Write-Host 'INFO: nincs valódi v0.6 csomag (F8.4 BLOCKED a master runnerben) – import dry-run nem futott' }
   Step "bongeszo (pg + playwright $PwVersion; rendszer-Edge vagy Chromium)" {
     # egyetlen --no-save telepítés (különben az npm a korábbi --no-save csomagot eltávolíthatja)
     $n = Lf "bongeszo (pg + playwright $PwVersion; rendszer-Edge vagy Chromium)"
+    # függőségvédelem: az npm csak SAJÁT (nem junction/link) node_modules-ba írhat – megosztott függőségkönyvtárba soha
+    $nmHere = Join-Path $Root 'node_modules'
+    if ((Test-Path -LiteralPath $nmHere) -and ((Get-Item -LiteralPath $nmHere -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'a node_modules junction/link – az npm i megosztott függőségkönyvtárba írna; STOP (saját npm ci szükséges)' }
     if ((Run-Cmd "$n-npm" "npm i --no-save --no-package-lock --no-audit --no-fund pg@8 playwright@$PwVersion" 600) -ne 0) { throw 'npm i (pg, playwright) – lásd a -npm naplót' }
     Remove-Item Env:E2E_BROWSER_CHANNEL, Env:PLAYWRIGHT_BROWSERS_PATH -ErrorAction SilentlyContinue
     $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
@@ -278,12 +296,12 @@ try {
   # böngészős E2E valódi CSS-sel (F9 döntés mentése + újratöltés, F11 egyszerű/részletes nézet 320 px / 200% / csökkentett mozgás,
   # F11 varázsló billentyűzettel, F12 automatikus mentés, lábléc-kontraszt), szakértői felület axe lábléccel, CSP-smoke.
   $env:VK_APP_URL = $env:E2E_BASE_URL
-  Step 'F11-F13 DB/RLS (valodi API)' -Independent { Run-Step 'F11-F13 DB/RLS (valodi API)' "node scripts/vk-test-env/f11-f13-db-test.mjs --out=`"$(Join-Path $Base 'f11-f13-db.json')`"" 600 }
+  Step 'F11-F13 DB/RLS (valodi API)' -Independent { Run-Step 'F11-F13 DB/RLS (valodi API)' "node --import ./scripts/vk-test-env/render/register.mjs scripts/vk-test-env/f11-f13-db-test.mjs --out=`"$(Join-Path $Base 'f11-f13-db.json')`"" 600 }
   Step 'F8 szintetikus v0.6 csomag (valodi pipeline)' -Independent { Run-Step 'F8 szintetikus v0.6 csomag (valodi pipeline)' 'node scripts/vk-test-env/f8-synthetic-package.mjs' 300 }
-  Step 'F9-F12 bongeszo E2E (valodi CSS, axe, lablec)' -Independent {
+  Step 'F9-F12 bongeszo E2E (valodi CSS, axe, lablec)' -Independent -DependsOn 'F8 szintetikus v0.6 csomag (valodi pipeline)' {
     Run-Step 'F9-F12 bongeszo E2E (valodi CSS, axe, lablec)' "node --import ./scripts/vk-test-env/render/register.mjs scripts/vk-test-env/karrier-browser-e2e-local.mjs --package=.vk-test-env/f8-synthetic/out/vk-reference-data-v0.6.0.json --out=`"$(Join-Path $Base 'karrier-browser-e2e.json')`"" 1500
   }
-  Step 'F9 szakertoi felulet axe (lablec is)' -Independent { Run-Step 'F9 szakertoi felulet axe (lablec is)' 'node scripts/vk-test-env/validation-a11y-local.mjs' 600 }
+  Step 'F9 szakertoi felulet axe (lablec is)' -Independent -DependsOn 'F9-F12 bongeszo E2E (valodi CSS, axe, lablec)' { Run-Step 'F9 szakertoi felulet axe (lablec is)' 'node scripts/vk-test-env/validation-a11y-local.mjs' 600 }
   Step 'CSP-smoke (sajat next start)' -Independent { Run-Step 'CSP-smoke (sajat next start)' 'node scripts/vk-test-env/csp-local-smoke.mjs' 600 }
 } catch {
   $Failed = $true; Write-Host "MEGSZAKÍTVA: $($_.Exception.Message)" -ForegroundColor Red
@@ -303,7 +321,7 @@ try {
     '| Lépés | Eredmény |', '|---|---|') + ($Results | ForEach-Object { "| $($_[0]) | $($_[1]) |" }) + @('',
     "Böngésző: $(if ($env:E2E_BROWSER_CHANNEL) { 'rendszer Microsoft Edge (msedge)' } else { "Playwright $PwVersion Chromium" })",
     "Folytatott lépések (korábbi PASS, azonos commit és saját DB-konténer): $(if ($Resumed.Count) { $Resumed -join '; ' } else { 'nincs' })", '',
-    "Összesítés: $(if ($Failed) { 'FAIL' } else { 'PASS' })", '', "## Időmérés (E2E-szerver: next $Mode)", '') + $Times
+    "Összesítés: $(if ($Failed) { 'FAIL' } elseif ($Blocked) { 'NEM TELJES (BLOCKED_DEPENDENCY – nem PASS)' } else { 'PASS' })", '', "## Időmérés (E2E-szerver: next $Mode)", '') + $Times
   # Hibarészletek (nem táblázatsor – a bizonyíték-értékelő csak a táblázatot olvassa): szintetikus helyi adatok
   $det = New-Object System.Collections.ArrayList
   foreach ($vp in 'desktop', 'mobile') {
@@ -352,4 +370,4 @@ try {
   Write-Host "Jelentés: $(Join-Path $Base 'e2e-report.md')"
   [Console]::OutputEncoding = $PrevConsoleEnc
 }
-if ($Failed) { exit 1 } else { exit 0 }
+if ($Failed) { exit 1 } elseif ($Blocked) { exit 3 } else { exit 0 }   # 3 = nincs FAIL, de függő lépés BLOCKED (nem PASS)

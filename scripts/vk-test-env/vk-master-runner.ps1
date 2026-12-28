@@ -1,22 +1,27 @@
 ﻿<#
-Védett Karrier – EGYSÉGES F8–F15 MASTER RUNNER v3 (natív Windows PowerShell 5.1, WSL nélkül; csak helyi erőforrások).
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\vk-master-runner.ps1 -Repo "C:\...\0624_karrier_parity_1216" -ExpectedHead <40 jegyű SHA> [-Bundle .\vk-f8-f15.bundle] [-Fresh] [-Keep]
+Védett Karrier – EGYSÉGES F8–F15 MASTER RUNNER v4 (natív Windows PowerShell 5.1, WSL nélkül; csak helyi erőforrások).
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\vk-master-runner.ps1 -Repo "C:\...\0624_karrier_parity_1216" -ExpectedHead <40 jegyű SHA> [-Bundle .\vk-f8-f15.bundle] [-FetchOnet] [-Fresh] [-Keep]
+v4: a worktree SAJÁT, izolált node_modules-szal fut (npm ci; a repó node_modules-át semmi nem írja); -FetchOnet: az O*NET 31.0
+a hivatalos, ingyenes forrásból (CC BY 4.0) a gitignore-olt .vk-test-env alá; UTF-8 gyermekkimenet; tényleges lint;
+részletes jelentés (futásazonosító, környezet, tesztszámok, hibanevek, forrás-hashek, saját erőforrások állapota).
 Lépések (mindegyik időkorláttal, 30 mp-es életjellel, ellenőrzőponttal; azonos commiton a kész lépést nem ismétli, -Fresh: elölről):
    1. csomag-integritás (bundle verify)       2. kiinduló commit (= -ExpectedHead, a 0a57e17 production commit őse)
-   3. izolált git worktree (a felhasználó munkakönyvtára és ága változatlan; node_modules junction csak azonos lockfile mellett)
+   3. izolált git worktree (a felhasználó munkakönyvtára és ága változatlan) + saját npm ci (lockfile-paritás)
    4. referenciaforrások keresése (find-reference-sources.ps1)   5. forrásellenőrzés (méret/SHA256/ZIP/PDF)
-   6. v0.6 csomag valódi forrásokból – csak ha minden bemenet megvan; különben BLOCKED (nem SKIP, nem PASS)
+   6. v0.6 csomag valódi forrásokból (v0.5 + O*NET 31.0; családok→SOC: crosswalk-v06.json vagy a v0.5 forráskövetéséből),
+      kétszer futtatva (bájtazonosság = reprodukálható) + sémaellenőrzés; hiányzó bemenetnél BLOCKED (nem SKIP, nem PASS)
    7–15. run-e2e-windows.ps1 VÁLTOZATLAN folyamata a worktree-ben: saját Docker-Supabase (project_id vk-karrier-parity), migrációk,
        szintetikus fiókok, PostgREST/RLS, next build + next start, E2E (Edge), F11–F13 DB/RLS, F9–F12 böngészős E2E valódi CSS-sel,
        axe lábléccel, CSP-smoke; jelentések; a végén CSAK a saját stack leállítása (-Keep: fut tovább).
    + unit-regresszió és TypeScript a worktree-ben.
 Biztonság: production (swrhxhbjkrbjrhlcepjb) és a Védett Család tesztprojekt (csyjctsgmmxubibwrapv) tiltólistán – ha bármely
 környezeti változó rájuk mutat, STOP. Nincs push, deploy, production DB-írás; más konténerhez/folyamathoz nem nyúl; a naplók maszkoltak.
-A Windows-futás eredményét csak a tényleges futás után szabad PASS-nak tekinteni. Kilépés: 0 = nincs FAIL (BLOCKED/SKIP nem PASS).
+A Windows-futás eredményét csak a tényleges futás után szabad PASS-nak tekinteni.
+Kilépés: 0 = minden lépés PASS · 3 = nincs FAIL, de van BLOCKED/BLOCKED_DEPENDENCY/SKIP (NEM PASS) · 1 = FAIL · 2 = hibás paraméter.
 #>
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$Repo, [Parameter(Mandatory = $true)][string]$ExpectedHead, [string]$Bundle = '',
-      [string]$Branch = 'claude/wizardly-ritchie-cqikhn', [switch]$Fresh, [switch]$Keep)
+      [string]$Branch = 'claude/wizardly-ritchie-cqikhn', [switch]$FetchOnet, [switch]$Fresh, [switch]$Keep)
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
@@ -32,6 +37,7 @@ function Exec([string]$file, [string[]]$argv, [int]$timeoutSec = 120) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = $file; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
   $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
+  $psi.StandardOutputEncoding = $Utf8; $psi.StandardErrorEncoding = $Utf8   # UTF-8 gyermekkimenet (különben OEM-kódlap → hibás ékezetek)
   $psi.Arguments = ($argv | ForEach-Object { if ($_ -eq '' -or $_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
   try { $p = [System.Diagnostics.Process]::Start($psi) } catch { return [pscustomobject]@{ Code = 127; Out = ''; Err = "nem indítható: $file" } }
   $p.StandardInput.Close()
@@ -50,6 +56,7 @@ function Invoke-Native([string]$file, [string[]]$argv, [string]$cwd, [int]$timeo
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = $file; $psi.WorkingDirectory = $cwd; $psi.UseShellExecute = $false
   $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
+  $psi.StandardOutputEncoding = $Utf8; $psi.StandardErrorEncoding = $Utf8   # UTF-8 gyermekkimenet (különben OEM-kódlap → hibás ékezetek)
   $psi.Arguments = ($argv | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
   $p = [System.Diagnostics.Process]::Start($psi); $p.StandardInput.Close()
   $outTask = $p.StandardOutput.ReadToEndAsync(); $errTask = $p.StandardError.ReadToEndAsync()
@@ -222,13 +229,15 @@ function New-Worktree($repo, $wt, $commit) {
   if ((Get-RepoSnapshot $repo $wt) -ne $before) { throw 'a repo vagy egy másik worktree állapota megváltozott – STOP' }
   $o
 }
-function Resume-Worktree($repo, $wt, $commit) {   # folytatás: érvényes marker, azonos commit, helyes junction, saját nem aktív zár
+function Resume-Worktree($repo, $wt, $commit) {   # folytatás: érvényes marker, azonos commit, saját (nem junction) node_modules, saját nem aktív zár
   Assert-OwnWorktreePath $wt; Assert-SafePath $repo; Assert-SafePath $wt
   $i = Get-WorktreeInfo $repo $wt
   if (-not ($i.Registered -and $i.Exists -and -not $i.Prunable -and $i.Head -eq $commit)) { return $null }
   $o = Get-Owner $repo $wt
   $nm = Join-Path $wt 'node_modules'
-  if (-not (Test-Reparse $nm) -or (Norm-Path (Get-ReparseTarget $nm)) -ne (Norm-Path (Join-Path $repo 'node_modules'))) { return $null }
+  # v4: a worktree saját, izolált node_modules-szal fut (npm ci). Régi (v3) junction → nincs folytatás; a Remove-Worktree
+  # a junctiont a cél ellenőrzése után, a célt érintetlenül hagyva bontja.
+  if (Test-Reparse $nm) { return $null }
   Release-OwnLock $repo $wt $o $i
   Lock-OwnWorktree $repo $wt $o
   $o
@@ -244,12 +253,47 @@ function Checkpointed([string]$name, [scriptblock]$body) {
   $st = & $body
   if ($st -eq 'PASS') { $script:Done += $name; Save-Checkpoint }
 }
+$script:RunId = [guid]::NewGuid().ToString('N'); $script:RunStart = Get-Date; $nmRepoBefore = -1; $Wt = $null; $script:Sources = @(); $script:V06 = $null
+function Get-OwnResources {
+  # CSAK a saját erőforrások: a saját Supabase-projekt (project_id vk-karrier-parity) konténerei és a worktree-ben futó folyamatok
+  $c = Exec 'docker' @('ps', '-a', '--filter', 'label=com.supabase.cli.project=vk-karrier-parity', '--format', '{{.Names}}={{.State}}') 30
+  $cont = if ($c.Code -eq 0) { @("$($c.Out)" -split "`r?`n" | Where-Object { $_ }) } else { @("docker ps sikertelen (kód $($c.Code))") }
+  $procs = @()
+  try { if ($Wt) { $wl = (Norm-Path $Wt); $procs = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $_.ProcessId -ne $PID -and "$($_.CommandLine)".ToLowerInvariant().Contains($wl) } | ForEach-Object { "$($_.Name)#$($_.ProcessId)" }) } } catch { $procs = @('folyamatlista nem olvasható') }
+  [pscustomobject]@{ Containers = $cont; Processes = $procs }
+}
 function Write-Report {
-  $fails = @($results | Where-Object { $_.Status -eq 'FAIL' }).Count; $blk = @($results | Where-Object { $_.Status -in 'BLOCKED', 'SKIP' }).Count
-  $lines = @('# Védett Karrier – F8–F15 master runner (natív Windows, helyi)', '', "Commit: $ExpectedHead", "Gép: $env:COMPUTERNAME · $(Get-Date -Format s)", 'Bizonyítékkategória: LOCAL-WINDOWS (nem hosztolt, production-bizonyítékként nem fogadható el)', '', '| Lépés | Állapot | Részlet |', '|---|---|---|')
+  $fails = @($results | Where-Object { $_.Status -eq 'FAIL' }).Count
+  $blk = @($results | Where-Object { $_.Status -in 'BLOCKED', 'BLOCKED_DEPENDENCY', 'SKIP' }).Count
+  $pass = @($results | Where-Object { $_.Status -eq 'PASS' }).Count
+  $overall = if ($fails) { 'FAIL' } elseif ($blk) { 'NEM TELJES (BLOCKED/SKIP – nem PASS)' } else { 'PASS' }
+  $os = try { (Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).Caption + ' ' + (Get-CimInstance Win32_OperatingSystem).Version } catch { [Environment]::OSVersion.VersionString }
+  $dv = Exec 'docker' @('version', '--format', '{{.Server.Version}}') 30
+  $res = Get-OwnResources
+  $nmAfter = if (Test-Path (Join-Path $Repo 'node_modules')) { @(Get-ChildItem -Force (Join-Path $Repo 'node_modules')).Count } else { -1 }
+  $lines = @('# Védett Karrier – F8–F15 master runner v4 (natív Windows, helyi)', '',
+    "- Commit: $ExpectedHead", "- Futásazonosító: $($script:RunId)", "- Kezdés: $($script:RunStart.ToString('s')) · jelentés: $((Get-Date).ToString('s')) (helyi idő)",
+    "- Gép: $env:COMPUTERNAME · $os · PowerShell $($PSVersionTable.PSVersion) · node $((Exec 'node' @('-v')).Out.Trim()) · $((Git @('--version')).Out.Trim()) · Docker $("$($dv.Out)".Trim())",
+    '- Bizonyítékkategória: LOCAL-WINDOWS (nem hosztolt; production-bizonyítékként nem fogadható el)', '',
+    '| Lépés | Eredmény | Részletek |', '|---|---|---|')
   foreach ($r in $results) { $lines += "| $($r.Name) | $($r.Status) | $($r.Detail -replace '\|', '/') |" }
-  $lines += ''; $lines += "Összesítés: $(if ($fails) { 'FAIL' } else { 'PASS' }) (FAIL: $fails · BLOCKED/SKIP: $blk – a BLOCKED/SKIP nem PASS)"
+  $lines += @('', "Összesítés: **$overall** · PASS: $pass · FAIL: $fails · BLOCKED/BLOCKED_DEPENDENCY/SKIP: $blk (ezek NEM PASS)", '')
+  if (@($script:Sources).Count) {
+    $lines += @('## Referenciaforrások (sources-report.json)', '', '| Forrás | Állapot | SHA256 | Megjegyzés |', '|---|---|---|---|')
+    foreach ($x in $script:Sources) { $lines += "| $($x.name) | $($x.status) | $(if ($x.sha256) { $x.sha256 } else { '–' }) | $("$($x.detail)" -replace '\|', '/') |" }
+    $lines += ''
+  }
+  $lines += @('## Folytatás és saját erőforrások', '',
+    "- Ellenőrzőpont (azonos commiton nem ismételt lépések): $(if (@($script:Done).Count) { @($script:Done) -join '; ' } else { 'nincs' }) · újraindítás: ugyanaz a parancs; -Fresh: elölről",
+    "- Saját Docker-konténerek (vk-karrier-parity): $(if ($res.Containers.Count) { $res.Containers -join ', ' } else { 'nincs' })",
+    "- Saját folyamatok a worktree-ben: $(if ($res.Processes.Count) { $res.Processes -join ', ' } else { 'nincs' })",
+    "- Eredeti repó node_modules bejegyzésszáma: előtte $nmRepoBefore · utána $nmAfter ($(if ($nmRepoBefore -eq $nmAfter) { 'változatlan' } else { 'ELTÉR' }))",
+    '- Naplók: master-logs\ (relatív a repó .vk-test-env mappájához); E2E: e2e-report.md, master-logs\e2e.log')
   [IO.File]::WriteAllLines((Join-Path $script:Base 'master-report.md'), $lines, $Utf8)
+  $j = [ordered]@{ run_id = $script:RunId; commit = $ExpectedHead; started = $script:RunStart.ToString('o'); finished = (Get-Date).ToString('o'); overall = $overall
+    results = @($results | ForEach-Object { [ordered]@{ name = $_.Name; status = $_.Status; detail = $_.Detail } }); own_containers = $res.Containers; own_processes = $res.Processes
+    repo_node_modules = @{ before = $nmRepoBefore; after = $nmAfter } }
+  [IO.File]::WriteAllText((Join-Path $script:Base 'master-report.json'), ($j | ConvertTo-Json -Depth 5), $Utf8)
 }
 function Stop-Run($msg) { Add-Result 'STOP' 'FAIL' $msg; Write-Report; exit 1 }
 
@@ -286,8 +330,27 @@ Add-Result 'csomag-integritás és kiinduló commit' 'PASS' "$($got.Substring(0,
 $Wt = Join-Path $script:Base 'wt-master'; $own = $null
 # Életciklus (v3): folytatás csak érvényes kettős markerrel, azonos commiton, helyes junctionnel és nem aktív saját zárral;
 # minden más esetben a Remove-Worktree csak IGAZOLT saját munkaterületet takarít (különben STOP, törlés nélkül).
-$lockA = (Get-FileHash (Join-Path $Repo 'package-lock.json') -Algorithm SHA256).Hash
-if (-not (Test-Path (Join-Path $Repo 'node_modules'))) { Stop-Run 'a repóban nincs node_modules (npm ci szükséges)' }
+# v4 – saját, izolált függőségkönyvtár: a megosztott (junction) node_modules-ba az npm írhatott (npm i --no-save → „Removing
+# non-directory”), és az ESLint két feloldási utat látott. A worktree ezért saját `npm ci`-t kap (lockfile-paritás: az npm ci
+# eltérő package.json/package-lock esetén megáll); a repó node_modules-át semmi nem olvassa és nem írja.
+function Get-NpmCli {
+  $n = (Get-Command node -ErrorAction Stop).Source
+  foreach ($c in @((Join-Path (Split-Path $n) 'node_modules\npm\bin\npm-cli.js'), (Join-Path (Split-Path $n) '..\lib\node_modules\npm\bin\npm-cli.js'))) { if (Test-Path -LiteralPath $c) { return (Resolve-Path -LiteralPath $c).Path } }
+  throw 'npm-cli.js nem található a node mellett – STOP'
+}
+function Install-OwnDeps($wt) {
+  $nm = Join-Path $wt 'node_modules'
+  if (Test-Reparse $nm) { throw 'a worktree node_modules junction/link – saját telepítés előtt nem bontható automatikusan – STOP' }
+  $stamp = Join-Path $wt '.vk-test-env\npm-ci.lock.sha256'
+  $lock = (Get-FileHash (Join-Path $wt 'package-lock.json') -Algorithm SHA256).Hash
+  if ((Test-Path $nm) -and (Test-Path $stamp) -and ((Get-Content $stamp -Raw).Trim() -eq $lock)) { return 'meglévő saját npm ci (azonos lockfile)' }
+  $rc = Invoke-Native 'node' @((Get-NpmCli), 'ci', '--no-audit', '--no-fund') $wt 2400 (Join-Path $Logs 'npm-ci.log') 'npm ci (worktree)'
+  if ($rc -ne 0) { throw "npm ci sikertelen (kód $rc) – master-logs\npm-ci.log" }
+  if (Test-Reparse $nm) { throw 'npm ci után a node_modules junction – STOP' }
+  New-Item -ItemType Directory -Force -Path (Split-Path $stamp) | Out-Null; [IO.File]::WriteAllText($stamp, $lock, $Utf8)
+  "saját npm ci (lockfile $($lock.Substring(0,12)))"
+}
+$nmRepoBefore = if (Test-Path (Join-Path $Repo 'node_modules')) { @(Get-ChildItem -Force (Join-Path $Repo 'node_modules')).Count } else { -1 }
 try {
   $own = if ($Fresh) { $null } else { Resume-Worktree $Repo $Wt $got }
   if ($own) { Add-Result 'izolált worktree' 'PASS' 'folytatás: igazolt saját worktree azonos commiton (marker + junction + zár)' }
@@ -296,42 +359,85 @@ try {
     $why = if (-not $wi.Registered -and -not $wi.Exists) { 'új' } elseif ($wi.Registered -and -not $wi.Exists) { 'nem létező, de regisztrált saját → célzott admin-bejegyzés törlés' } elseif (-not $wi.Registered) { 'létező, nem regisztrált saját könyvtár → törlés' } else { 'saját worktree cseréje (eltérő commit / -Fresh / félbemaradt)' }
     Remove-Worktree $Repo $Wt
     $own = New-Worktree $Repo $Wt $got
-    $lockB = (Get-FileHash (Join-Path $Wt 'package-lock.json') -Algorithm SHA256).Hash
-    if ($lockA -ne $lockB) { Remove-Worktree $Repo $Wt; Stop-Run 'a package-lock.json eltér: előbb npm ci a repóban (nem fut automatikusan)' }
-    New-Junction (Join-Path $Wt 'node_modules') (Join-Path $Repo 'node_modules')
-    # a korábbi helyi referenciaforrások/csomag a worktree-ben is elérhetők (másolat, gitignore-olt)
-    if (Test-Path (Join-Path $script:Base 'reference')) { Copy-Item -Recurse -Force (Join-Path $script:Base 'reference') (Join-Path $Wt '.vk-test-env\reference') }
-    Add-Result 'izolált worktree' 'PASS' "$why · tulajdonosi marker + zár; node_modules junction (azonos lockfile)"
+    Add-Result 'izolált worktree' 'PASS' "$why · tulajdonosi marker + zár"
+  }
+  Add-Result 'izolált függőségek (worktree saját node_modules)' 'PASS' (Install-OwnDeps $Wt)
+  # a korábbi helyi referenciacsomag (v0.5 JSON) a worktree-ben is elérhető – minden futásnál (folytatáskor is); gitignore-olt másolat
+  $refSrc = Join-Path $script:Base 'reference'
+  if (Test-Path $refSrc) {
+    $refDst = Join-Path $Wt '.vk-test-env\reference'; New-Item -ItemType Directory -Force -Path $refDst | Out-Null
+    Get-ChildItem -LiteralPath $refSrc -File | Copy-Item -Destination $refDst -Force
   }
 } catch { Stop-Run "worktree: $($_.Exception.Message)" }
 
 try {
-  # 4–5. referenciaforrások
-  $log = Join-Path $Logs 'sources.log'
-  $rc = Invoke-Native 'powershell.exe' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Wt 'scripts\vk-test-env\find-reference-sources.ps1'), '-Report', (Join-Path $script:Base 'sources-report.json')) $Wt 300 $log 'forráskeresés'
+  # 4–5. referenciaforrások: (-FetchOnet) hivatalos O*NET 31.0, majd keresés – az eredeti repó .vk-test-env\reference mappájában is
+  $srcDir = Join-Path $script:Base 'reference\sources'
+  if ($FetchOnet) {
+    $log = Join-Path $Logs 'fetch-onet.log'
+    $rc = Invoke-Native 'node' @('scripts/vk-test-env/fetch-onet.mjs', "--dest=$srcDir") $Wt 1800 $log 'O*NET letöltés'
+    Add-Result 'F8 O*NET 31.0 hivatalos beszerzés (CC BY 4.0)' $(switch ($rc) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "$(Last-Match $log 'O\*NET') · master-logs\fetch-onet.log"
+  }
+  $log = Join-Path $Logs 'sources.log'; $srcRep = Join-Path $script:Base 'sources-report.json'
+  $rc = Invoke-Native 'powershell.exe' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Wt 'scripts\vk-test-env\find-reference-sources.ps1'), '-RepoRoot', $Repo, '-Report', $srcRep) $Wt 600 $log 'forráskeresés'
   $srcStatus = switch ($rc) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }
-  Add-Result 'F8 referenciaforrások (keresés + ellenőrzés)' $srcStatus (Last-Match $log 'F8 forrásállapot')
-  # 6. v0.6 valódi forrásokból: csak teljes bemenettel (a családok→SOC megfeleltetés szakmai bemenet, nem találjuk ki)
-  if ($srcStatus -eq 'PASS' -and (Test-Path (Join-Path $Wt '.vk-test-env\reference\vk-reference-data-v1.json')) -and (Test-Path (Join-Path $Wt '.vk-test-env\reference\crosswalk-v06.json'))) {
-    $onet = Join-Path $Wt '.vk-test-env\reference\onet31'
-    if (-not (Test-Path $onet)) { Expand-Archive -LiteralPath (Join-Path $Wt '.vk-test-env\reference\sources\db_31_0_text.zip') -DestinationPath $onet -Force }
-    $od = @(Get-ChildItem $onet -Recurse -Filter 'Work Context.txt' | Select-Object -First 1)
-    $log = Join-Path $Logs 'v06.log'
-    $rc = Invoke-Native 'node' @('scripts/vk-test-env/reference-pipeline-v06.mjs', '--base=.vk-test-env/reference/vk-reference-data-v1.json', "--onet-dir=$($od[0].DirectoryName)", '--crosswalk=.vk-test-env/reference/crosswalk-v06.json', '--version=0.6.0', "--date=$(Get-Date -Format yyyy-MM-dd)", '--out=.vk-test-env/reference/v06') $Wt 900 $log 'v0.6 pipeline'
-    Add-Result 'F8.4 v0.6 csomag valódi forrásokból' $(if ($rc -eq 0) { 'PASS' } else { 'FAIL' }) (Last-Match $log '(PASS|FAIL|BLOCKED)')
-  } else { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'BLOCKED' 'hiányzó forrás vagy családok→SOC megfeleltetés (crosswalk-v06.json); mesterséges érték nem készül' }
+  Add-Result 'F8 referenciaforrások (keresés + ellenőrzés)' $srcStatus "$(Last-Match $log 'F8 forrásállapot') · master-logs\sources.log"
+  $sr = $null; try { $sr = Get-Content $srcRep -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
+  if ($sr) { $script:Sources = @($sr.sources) }
+  # 6. v0.6 valódi forrásokból: v0.5 (ZIP vagy feldolgozott JSON) + O*NET 31.0; családok→SOC: crosswalk-v06.json, ennek
+  #    hiányában a v0.5 csomag forráskövetéséből (source_occupation_codes – dokumentált forrás, nem kitalált érték)
+  if ($sr -and $sr.pipeline_ready) {
+    $v05 = @($script:Sources | Where-Object { $_.id -eq 'v05' })[0]; $on = @($script:Sources | Where-Object { $_.id -eq 'onet' })[0]
+    $work = Join-Path $script:Base 'reference\v06-work'; New-Item -ItemType Directory -Force -Path $work | Out-Null
+    if ($v05.status -eq 'PROCESSED') { $baseJson = $v05.path } else {
+      $x = Join-Path $work 'v05'; Expand-Archive -LiteralPath $v05.path -DestinationPath $x -Force
+      $baseJson = @(Get-ChildItem $x -Recurse -Filter 'vk-reference-data-v1.json')[0].FullName
+    }
+    $onetDir = Join-Path $work 'onet31'; Expand-Archive -LiteralPath $on.path -DestinationPath $onetDir -Force
+    $od = @(Get-ChildItem $onetDir -Recurse -Filter 'Work Context.txt')[0].DirectoryName
+    $cwFile = Join-Path $script:Base 'reference\crosswalk-v06.json'; $cw = if (Test-Path $cwFile) { $cwFile } else { 'from-base' }
+    $date = (Get-Date).ToString('yyyy-MM-dd'); $hashes = @(); $rc = 0
+    foreach ($k in 1, 2) {   # kétszeri futtatás: bájtazonos kimenet = reprodukálható
+      $o = Join-Path $script:Base "reference\v06-out$k"; $log = Join-Path $Logs "v06-$k.log"
+      $rc = Invoke-Native 'node' @('scripts/vk-test-env/reference-pipeline-v06.mjs', "--base=$baseJson", "--onet-dir=$od", "--crosswalk=$cw", '--version=0.6.0', "--date=$date", "--out=$o") $Wt 900 $log "v0.6 pipeline ($k)"
+      if ($rc -ne 0) { break }
+      $hashes += (Get-FileHash (Join-Path $o 'vk-reference-data-v0.6.0.json') -Algorithm SHA256).Hash
+    }
+    if ($rc -ne 0) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'FAIL' "$(Last-Match $log '(STOP|SCHEMA|hiba)') · master-logs\$(Split-Path -Leaf $log)" }
+    elseif ($hashes[0] -ne $hashes[1]) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'FAIL' "nem reprodukálható: $($hashes[0].Substring(0,12)) ≠ $($hashes[1].Substring(0,12))" }
+    else {
+      $script:V06 = Join-Path $script:Base 'reference\v06-out1\vk-reference-data-v0.6.0.json'
+      # a böngészős/DB-lépések a worktree-ben is lássák (gitignore-olt másolat)
+      $wtRef = Join-Path $Wt '.vk-test-env\reference\v06-out1'; New-Item -ItemType Directory -Force -Path $wtRef | Out-Null; Copy-Item -Force (Join-Path $script:Base 'reference\v06-out1\*') $wtRef
+      Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'PASS' "vk-reference-data-v0.6.0.json · SHA256 $($hashes[0]) · kétszer futtatva bájtazonos · séma PASS · családok→SOC: $(if ($cw -eq 'from-base') { 'v0.5 forráskövetéséből' } else { 'crosswalk-v06.json' }) · $(Last-Match (Join-Path $Logs 'v06-1.log') 'csomag-sha256') · NEM VALIDÁLT (szakértői validáció szükséges)"
+    }
+  } else { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'BLOCKED' 'hiányzó vagy hibás bemenet: v0.5 (ZIP vagy feldolgozott JSON) és/vagy O*NET 31.0 (db_31_0_text.zip; -FetchOnet a hivatalos forrásból) – lásd sources-report.json; mesterséges érték nem készül' }
 
   # unit + TypeScript
   Checkpointed 'Karrier unit-regresszió' {
     $log = Join-Path $Logs 'unit.log'
-    $rc = Invoke-Native 'node' @('--test', '--experimental-strip-types', '__tests__/vedett-karrier/*.test.ts') $Wt 1800 $log 'unit'
+    # explicit TAP-riporter: a Node 23+ alapértelmezett „spec” kimenetében nincs „# tests” sor (üres részletmező volt)
+    $rc = Invoke-Native 'node' @('--test', '--test-reporter=tap', '--experimental-strip-types', '__tests__/vedett-karrier/*.test.ts') $Wt 1800 $log 'unit'
+    $cnt = "$(Last-Match $log '^# tests') $(Last-Match $log '^# pass') $(Last-Match $log '^# fail')".Trim()
     $st = if ($rc -eq 0 -and (Last-Match $log '^# fail 0')) { 'PASS' } else { 'FAIL' }
-    Add-Result 'Karrier unit-regresszió' $st "$(Last-Match $log '^# tests') $(Last-Match $log '^# pass') $(Last-Match $log '^# fail')"; $st
+    $bad = @(Select-String -Path $log -Pattern '^\s*not ok \d+ - (.+)$' -ErrorAction SilentlyContinue | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() } | Where-Object { $_ -notmatch '\.test\.ts$' } | Select-Object -First 8)
+    $det = if ($cnt) { $cnt } else { "nincs TAP-összesítés (kilépési kód $rc)" }
+    if ($st -eq 'FAIL') { $det += " · sikertelen: $(if ($bad.Count) { $bad -join ' ¦ ' } else { 'lásd napló' })" }
+    Add-Result 'Karrier unit-regresszió' $st "$det · master-logs\unit.log"; $st
   }
   Checkpointed 'TypeScript' {
     $log = Join-Path $Logs 'tsc.log'
     $rc = Invoke-Native 'node' @('node_modules/typescript/bin/tsc', '--noEmit', '-p', '.') $Wt 1200 $log 'tsc'
     $st = if ($rc -eq 0) { 'PASS' } else { 'FAIL' }; Add-Result 'TypeScript' $st "kilépési kód $rc"; $st
+  }
+  Checkpointed 'ESLint (next lint)' {
+    # tényleges lint a worktree saját függőségeivel; a .eslintrc.json root:true miatt a szülőrepó konfigurációja nem töltődik
+    $log = Join-Path $Logs 'lint.log'
+    $rc = Invoke-Native 'node' @('node_modules/next/dist/bin/next', 'lint') $Wt 1200 $log 'lint'
+    $errs = @(Select-String -Path $log -Pattern '(\s|^)Error:|was conflicted' -ErrorAction SilentlyContinue).Count
+    $warn = @(Select-String -Path $log -Pattern '\sWarning:' -ErrorAction SilentlyContinue).Count
+    $st = if ($rc -eq 0 -and $errs -eq 0) { 'PASS' } else { 'FAIL' }
+    Add-Result 'ESLint (next lint)' $st "kilépési kód $rc · hiba: $errs · figyelmeztetés: $warn · master-logs\lint.log"; $st
   }
 
   # 7–15. helyi Docker-Supabase + build + E2E/axe/CSP – a meglévő futtató (saját ellenőrzőpontjaival)
@@ -343,11 +449,11 @@ try {
   if (Test-Path $rep) {
     Copy-Item -Force $rep (Join-Path $script:Base 'e2e-report.md')
     foreach ($row in (Get-Content $rep -Encoding UTF8 | Where-Object { $_ -match '^\| (?!Lépés|---)' })) {
-      $c = $row.Trim('|').Split('|'); if ($c.Count -ge 2) { $s = $c[1].Trim(); $st = if ($s -match '^PASS') { 'PASS' } elseif ($s -match '^SKIP') { 'SKIP' } elseif ($s -match '^BLOCKED') { 'BLOCKED' } else { 'FAIL' }; Add-Result ('E2E: ' + $c[0].Trim()) $st $s }
+      $c = $row.Trim('|').Split('|'); if ($c.Count -ge 2) { $s = $c[1].Trim(); $st = if ($s -match '^PASS') { 'PASS' } elseif ($s -match '^SKIP') { 'SKIP' } elseif ($s -match '^BLOCKED_DEPENDENCY') { 'BLOCKED_DEPENDENCY' } elseif ($s -match '^BLOCKED') { 'BLOCKED' } else { 'FAIL' }; Add-Result ('E2E: ' + $c[0].Trim()) $st $s }
     }
     foreach ($j in 'karrier-browser-e2e.json', 'f11-f13-db.json') { $p = Join-Path $Wt ".vk-test-env\$j"; if (Test-Path $p) { Copy-Item -Force $p (Join-Path $script:Base $j) } }
   } else { Add-Result 'helyi stack + E2E' 'FAIL' "nincs e2e-report.md (kilépési kód $rc) – master-logs\e2e.log" }
-  if ($rc -ne 0 -and -not @($results | Where-Object { $_.Name -like 'E2E:*' -and $_.Status -eq 'FAIL' }).Count) { Add-Result 'helyi stack + E2E (kilépési kód)' 'FAIL' "kód $rc" }
+  if ($rc -notin 0, 3 -and -not @($results | Where-Object { $_.Name -like 'E2E:*' -and $_.Status -eq 'FAIL' }).Count) { Add-Result 'helyi stack + E2E (kilépési kód)' 'FAIL' "kód $rc · master-logs\e2e.log" }
 } finally {
   # a jelentések a repo .vk-test-env mappájában maradnak; a worktree-t (és csak a saját junctiont) bontjuk
   # hiba esetén a worktree (benne a saját stack munkakönyvtára) a folytatáshoz megmarad
@@ -357,6 +463,13 @@ try {
   } catch { Add-Result 'worktree bontása' 'FAIL' $_.Exception.Message }
   Write-Report
 }
+# az eredeti repó node_modules-a nem változhatott (a worktree saját függőségekkel fut)
+$nmEnd = if (Test-Path (Join-Path $Repo 'node_modules')) { @(Get-ChildItem -Force (Join-Path $Repo 'node_modules')).Count } else { -1 }
+if ($nmEnd -ne $nmRepoBefore) { Add-Result 'eredeti repó node_modules érintetlen' 'FAIL' "bejegyzésszám $nmRepoBefore → $nmEnd"; Write-Report }
 $fails = @($results | Where-Object { $_.Status -eq 'FAIL' }).Count
-Write-Host ''; Write-Host "ÖSSZESÍTÉS: $(if ($fails) { 'FAIL' } else { 'PASS' }) – jelentés: $(Join-Path $script:Base 'master-report.md')"
-exit $(if ($fails) { 1 } else { 0 })
+$blk = @($results | Where-Object { $_.Status -in 'BLOCKED', 'BLOCKED_DEPENDENCY', 'SKIP' }).Count
+Write-Host ''
+if ($fails) { Write-Host "ÖSSZESÍTÉS: FAIL ($fails) – jelentés: $(Join-Path $script:Base 'master-report.md')" -ForegroundColor Red; exit 1 }
+if ($blk) { Write-Host "ÖSSZESÍTÉS: NEM TELJES – nincs FAIL, de $blk lépés BLOCKED/SKIP (nem PASS) – jelentés: $(Join-Path $script:Base 'master-report.md')" -ForegroundColor Yellow; exit 3 }
+Write-Host "ÖSSZESÍTÉS: minden lépés PASS – jelentés: $(Join-Path $script:Base 'master-report.md')" -ForegroundColor Green
+exit 0

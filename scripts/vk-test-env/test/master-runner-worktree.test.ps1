@@ -47,18 +47,21 @@ try {
   Remove-Worktree $repo $wt; Ok (-not (Test-Path $wt)) 'nem létező + nem regisztrált: no-op, kivétel nélkül'
 
   # B. első futtatás
-  $o = New-Worktree $repo $wt $c2; New-Junction (Join-Path $wt 'node_modules') $nmRepo
+  $o = New-Worktree $repo $wt $c2; New-Item -ItemType Directory (Join-Path $wt 'node_modules') | Out-Null   # v4: saját node_modules (npm ci helyett)
   $i = Get-WorktreeInfo $repo $wt
   $m = Get-Content (Get-OwnerMarkerPath $wt) -Raw | ConvertFrom-Json; $r = Get-Content (Get-OwnerRecordPath) -Raw | ConvertFrom-Json
   Ok ($i.Registered -and $i.Exists -and $i.Head -eq $c2 -and $i.LockReason -eq (Lock-Reason $o)) 'első futtatás: regisztrált, HEAD = várt, saját zárral'
   Ok ($m.token -eq $r.token -and $r.token -match '^[0-9a-f]{32}$' -and (Norm-Path $r.repo) -eq (Norm-Path $repo) -and (Norm-Path $r.worktree) -eq (Norm-Path $wt) -and $r.runner -eq 'vk-master-runner/3') 'első futtatás: kettős tulajdonosi marker (token, repo, worktree, runner)'
-  Ok ((Norm-Path (Get-ReparseTarget (Join-Path $wt 'node_modules'))) -eq (Norm-Path $nmRepo)) 'első futtatás: a junction a repó node_modules-ára mutat'
+  Ok (-not (Test-Reparse (Join-Path $wt 'node_modules'))) 'első futtatás: saját, izolált node_modules (nem junction)'
 
   # C. ismételt futtatás (folytatás) – saját zár, majd halott PID-ű saját zár
   $o2 = Resume-Worktree $repo $wt $c2; Ok ($o2 -and $o2.token -eq $o.token) 'ismételt futtatás: folytatás az igazolt saját worktree-n'
   [void](Git @('-C', $repo, 'worktree', 'unlock', $wt)); [void](Git @('-C', $repo, 'worktree', 'lock', '--reason', "vk-master-runner token=$($o.token) pid=999999 host=$([Environment]::MachineName)", $wt))
   $o3 = Resume-Worktree $repo $wt $c2; Ok ($o3 -and (Get-WorktreeInfo $repo $wt).LockReason -eq (Lock-Reason $o)) 'megszakított futás után: halott PID-ű saját zár átvéve, folytatás'
   Ok ($null -eq (Resume-Worktree $repo $wt $c1)) 'eltérő commit: nincs folytatás'
+  # régi (v3) junction a worktree-ben → nincs folytatás (a bontást a K. pont teszteli)
+  $nmWt = Join-Path $wt 'node_modules'; Remove-Item -Recurse -Force $nmWt; New-Junction $nmWt $nmRepo
+  Ok ($null -eq (Resume-Worktree $repo $wt $c2) -and (& $nmOk)) 'régi junctionos worktree: nincs folytatás, a repó node_modules érintetlen'
 
   # D. aktív zárolás (élő idegen folyamat PID-je a saját tokennel) → STOP, nincs törlés
   $sleeper = if ($env:OS -eq 'Windows_NT') { Start-Process -PassThru -WindowStyle Hidden powershell.exe -ArgumentList '-NoProfile', '-Command', 'Start-Sleep 120' } else { Start-Process -PassThru sleep -ArgumentList '120' }
@@ -83,7 +86,7 @@ try {
   [IO.File]::WriteAllText($rp, $rorig, $Utf8)
 
   # K. rossz célú junction → STOP
-  $nmWt = Join-Path $wt 'node_modules'; Remove-Junction $nmWt $nmRepo
+  Remove-Junction $nmWt $nmRepo
   $decoy = Join-Path $tmp 'decoy'; New-Item -ItemType Directory $decoy | Out-Null; Set-Content (Join-Path $decoy 'd.txt') 'd'
   New-Junction $nmWt $decoy
   Ok ((Throws { Remove-Worktree $repo $wt } 'junction célja') -and (Test-Path (Join-Path $decoy 'd.txt')) -and (Test-Path $wt)) 'idegen célú junction: STOP, a cél érintetlen'
@@ -106,6 +109,12 @@ try {
   $o = New-Worktree $repo $wt $c2; New-Junction (Join-Path $wt 'node_modules') $nmRepo
   Ok ((Get-WorktreeInfo $repo $wt).Registered) 'megszakítás után az újraindítás működik'
   Remove-Worktree $repo $wt
+
+  # függőségvédelem: junctionos node_modules-ra a saját telepítés nem indul
+  $o = New-Worktree $repo $wt $c2; New-Junction (Join-Path $wt 'node_modules') $nmRepo
+  Ok ((Throws { Install-OwnDeps $wt } 'junction') -and (& $nmOk)) 'junctionos node_modules: npm ci nem indul (megosztott függőségbe nincs írás)'
+  Remove-Worktree $repo $wt
+  Ok (& $nmOk) 'régi junctionos worktree bontása: a repó node_modules érintetlen'
 
   # I–J. idegen munkaterületek
   Ok ((Throws { Remove-Worktree $repo $foreign } 'nem saját') -and (Test-Path $foreign)) 'idegen worktree-útvonal: elutasítva, nem törlődött'
@@ -134,5 +143,5 @@ try {
   if ($sleeper -and -not $sleeper.HasExited) { try { $sleeper.Kill() } catch {} }
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }
-Write-Host ''; Write-Host "WORKTREE-BIZTONSÁG v3: $(if ($fail) { 'FAIL' } else { 'PASS' }) ($($n - $fail)/$n) · PowerShell $($PSVersionTable.PSVersion) · $(if ($env:OS -eq 'Windows_NT') { 'Windows junction' } else { 'nem Windows: szimbolikus link' })"
+Write-Host ''; Write-Host "WORKTREE-BIZTONSÁG v4: $(if ($fail) { 'FAIL' } else { 'PASS' }) ($($n - $fail)/$n) · PowerShell $($PSVersionTable.PSVersion) · $(if ($env:OS -eq 'Windows_NT') { 'Windows junction' } else { 'nem Windows: szimbolikus link' })"
 exit $(if ($fail) { 1 } else { 0 })
