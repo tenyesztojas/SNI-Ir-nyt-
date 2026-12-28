@@ -145,7 +145,11 @@ async function adminDecide(action, reason) {
     await card.getByRole('button', { name: action }).click()
     await card.locator('textarea').fill(reason)
     await postDone(adm, () => card.getByRole('button', { name: /megerősítése/ }).click())
-  } else await postDone(adm, () => card.getByRole('button', { name: action }).click())
+  } else {
+    // F20: minden admindöntés megerősítést kér
+    await card.getByRole('button', { name: action }).click()
+    await postDone(adm, () => card.getByRole('button', { name: /megerősítése/ }).click())
+  }
   await adm.reload()
 }
 
@@ -298,7 +302,7 @@ await step(13, 'Jogosulatlan módosítások elutasítása (felfüggesztett munk�
 })
 
 await step(14, 'Adminisztrátori visszaállítás', adm, async () => {
-  await adminDecide('Visszaállítás')
+  await adminDecide('Újraaktiválás')
   await adm.locator('li').filter({ hasText: ORG }).getByText('Jóváhagyott').waitFor({ timeout: T(10000) })
 })
 

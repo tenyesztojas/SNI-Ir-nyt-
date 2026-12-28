@@ -3,8 +3,8 @@
  * Védett Karrier – adminisztrátori döntés egy munkáltatóról (Client Component)
  * F1 – önálló VK-adminisztráció
  *
- * Csak a megengedett átmenetekhez mutat gombot; elutasításhoz és felfüggesztéshez
- * kötelező indoklás. A végső ellenőrzés a szerveren és az adatbázisban történik.
+ * Csak a megengedett átmenetekhez mutat gombot; minden döntés megerősítést kér (F20),
+ * elutasításhoz és felfüggesztéshez kötelező indoklás. A végső ellenőrzés a szerveren és az adatbázisban történik.
  */
 
 import { useState, useTransition } from 'react'
@@ -39,6 +39,8 @@ export default function VkEmployerDecisionButtons({
   const [isPending, startTransition] = useTransition()
   const targets = allowedAdminTransitions(currentStatus)
 
+  const labelFor = (t: VkAdminTargetStatus) => (currentStatus === 'suspended' && t === 'approved' ? 'Újraaktiválás' : ACTION_LABEL[t])
+
   if (disabled) {
     return <p className="text-xs text-gray-500">Saját munkáltatói fiókról nem dönthetsz.</p>
   }
@@ -72,39 +74,52 @@ export default function VkEmployerDecisionButtons({
             key={target}
             type="button"
             disabled={isPending}
-            onClick={() => (statusRequiresReason(target) && selected !== target ? setSelected(target) : submit(target))}
+            aria-expanded={selected === target}
+            onClick={() => { setSelected(target); setError(null) }}
             className={
               target === 'approved'
                 ? 'rounded-full bg-sni-brand-teal px-4 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50'
                 : 'rounded-full border border-red-300 px-4 py-1.5 text-xs font-semibold text-red-700 disabled:opacity-50'
             }
           >
-            {currentStatus === 'suspended' && target === 'approved' ? 'Visszaállítás' : ACTION_LABEL[target]}
+            {labelFor(target)}
           </button>
         ))}
       </div>
-      {selected && statusRequiresReason(selected) && (
-        <div className="space-y-2">
-          <label className="block text-xs font-semibold text-gray-600" htmlFor={`reason-${employerId}`}>
-            Indoklás ({ACTION_LABEL[selected].toLowerCase()}) – a munkáltató látja
-          </label>
-          <textarea
-            id={`reason-${employerId}`}
-            value={reason}
-            onChange={e => setReason(e.target.value)}
-            maxLength={1000}
-            rows={3}
-            autoFocus
-            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-          />
+      {selected && (
+        <div className="space-y-2" role="group" aria-label={`${labelFor(selected)} megerősítése`}>
+          {statusRequiresReason(selected) ? (
+            <>
+              <label className="block text-xs font-semibold text-gray-700" htmlFor={`reason-${employerId}`}>
+                Indoklás ({ACTION_LABEL[selected].toLowerCase()}) – a munkáltató látja
+              </label>
+              <textarea
+                id={`reason-${employerId}`}
+                value={reason}
+                onChange={e => setReason(e.target.value)}
+                maxLength={1000}
+                rows={3}
+                autoFocus
+                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+              />
+            </>
+          ) : (
+            <p className="text-sm text-gray-800">
+              {selected === 'approved' && currentStatus === 'suspended'
+                ? 'Biztosan újraaktiválod a munkáltatót? Munkakörei és lehetőségei újra közzétehetők lesznek.'
+                : 'Biztosan jóváhagyod a munkáltatót? Ezután munkaköröket és lehetőségeket tehet közzé.'}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={isPending}
               onClick={() => submit(selected)}
-              className="rounded-full bg-red-600 px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+              className={selected === 'approved'
+                ? 'rounded-full bg-sni-brand-teal px-4 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50'
+                : 'rounded-full bg-red-700 px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50'}
             >
-              {isPending ? 'Mentés…' : `${ACTION_LABEL[selected]} megerősítése`}
+              {isPending ? 'Mentés…' : `${labelFor(selected)} megerősítése`}
             </button>
             <button
               type="button"

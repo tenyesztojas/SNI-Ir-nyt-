@@ -7,7 +7,6 @@
  */
 
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
 import {
   isCurrentUserAdmin,
   listVkEmployersForAdmin,
@@ -17,6 +16,8 @@ import { employerStatusLabelHu } from '../../../../lib/vedett-karrier/employer/s
 import VkEmployerStatusBadge from '../../../../components/vedett-karrier/employer/VkEmployerStatusBadge'
 import VkEmployerDecisionButtons from '../../../../components/vedett-karrier/admin/VkEmployerDecisionButtons'
 import type { EmployerRow } from '../../../../lib/vedett-karrier/types/employer'
+import type { VkEmployerStatusEvent } from '../../../../lib/vedett-karrier/admin/employers'
+import VkAdminShell from '../../../../components/vedett-karrier/admin/VkAdminShell'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Védett Karrier munkáltatók – Admin' }
@@ -26,7 +27,7 @@ function formatDate(value: string | null): string {
   return new Date(value).toLocaleString('hu-HU', { timeZone: 'Europe/Budapest' })
 }
 
-function EmployerCard({ employer, adminUserId }: { employer: EmployerRow; adminUserId: string }) {
+function EmployerCard({ employer, adminUserId, history }: { employer: EmployerRow; adminUserId: string; history: VkEmployerStatusEvent[] }) {
   return (
     <li className="rounded-xl border border-gray-200 bg-white p-4 space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -45,7 +46,7 @@ function EmployerCard({ employer, adminUserId }: { employer: EmployerRow; adminU
       {employer.status_reason && (
         <p className="text-sm text-gray-600">Indoklás: {employer.status_reason}</p>
       )}
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-gray-700">
         Regisztrált: {formatDate(employer.created_at)} · Utolsó döntés: {formatDate(employer.status_changed_at)}
       </p>
       <VkEmployerDecisionButtons
@@ -53,6 +54,19 @@ function EmployerCard({ employer, adminUserId }: { employer: EmployerRow; adminU
         currentStatus={employer.status}
         disabled={employer.owner_user_id === adminUserId}
       />
+      <details className="text-sm">
+        <summary className="cursor-pointer text-gray-800">Státusztörténet ({history.length})</summary>
+        {history.length === 0 ? <p className="mt-1 text-gray-700">Nincs naplózott változás.</p> : (
+          <ol className="mt-1 space-y-1">
+            {history.map(ev => (
+              <li key={ev.id} className="text-gray-800">
+                {formatDate(ev.created_at)}: {employerStatusLabelHu(ev.from_status)} → {employerStatusLabelHu(ev.to_status)}
+                {' '}({ev.actor_kind === 'admin' ? 'admin' : 'tulajdonos'}){ev.reason ? ` – ${ev.reason}` : ''}
+              </li>
+            ))}
+          </ol>
+        )}
+      </details>
     </li>
   )
 }
@@ -63,45 +77,40 @@ export default async function AdminVkEmployersPage() {
 
   const [employers, events] = await Promise.all([
     listVkEmployersForAdmin(),
-    listVkEmployerStatusEvents(100),
+    listVkEmployerStatusEvents(500),
   ])
   const byId = new Map(employers.map(e => [e.id, e.organization_name]))
+  const historyOf = (id: string) => events.filter(ev => ev.employer_id === id)
+  const recent = events.slice(0, 100)
   const pending = employers.filter(e => e.status === 'pending')
   const others = employers.filter(e => e.status !== 'pending')
 
   return (
-    <main className="max-w-4xl mx-auto px-4 py-8 space-y-10">
-      <div>
-        <Link href="/admin" className="text-sm underline text-gray-500">← Admin</Link>
-        <h1 className="text-2xl font-bold text-gray-900 mt-2">Védett Karrier – munkáltatók</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Jóváhagyás, indokolt elutasítás és felfüggesztés. Minden döntés naplózásra kerül.
-        </p>
-      </div>
-
+    <VkAdminShell current="/admin/vedett-karrier/munkaltatok" title="Védett Karrier – munkáltatók"
+      intro="Jóváhagyás, indokolt elutasítás, felfüggesztés és újraaktiválás. Minden döntés megerősítést kér és naplózásra kerül.">
       <section>
-        <h2 className="text-lg font-bold text-gray-800 mb-3">Jóváhagyásra vár ({pending.length})</h2>
+        <h2 className="text-lg font-bold text-gray-900 mb-3">Jóváhagyásra vár ({pending.length})</h2>
         {pending.length === 0
-          ? <p className="text-sm text-gray-500">Nincs elbírálásra váró munkáltató.</p>
-          : <ul className="space-y-3">{pending.map(e => <EmployerCard key={e.id} employer={e} adminUserId={userId} />)}</ul>}
+          ? <p className="text-sm text-gray-700">Nincs elbírálásra váró munkáltató.</p>
+          : <ul className="space-y-3">{pending.map(e => <EmployerCard key={e.id} employer={e} adminUserId={userId} history={historyOf(e.id)} />)}</ul>}
       </section>
 
       <section>
-        <h2 className="text-lg font-bold text-gray-800 mb-3">Többi munkáltató ({others.length})</h2>
+        <h2 className="text-lg font-bold text-gray-900 mb-3">Többi munkáltató ({others.length})</h2>
         {others.length === 0
-          ? <p className="text-sm text-gray-500">Nincs ilyen munkáltató.</p>
-          : <ul className="space-y-3">{others.map(e => <EmployerCard key={e.id} employer={e} adminUserId={userId} />)}</ul>}
+          ? <p className="text-sm text-gray-700">Nincs ilyen munkáltató.</p>
+          : <ul className="space-y-3">{others.map(e => <EmployerCard key={e.id} employer={e} adminUserId={userId} history={historyOf(e.id)} />)}</ul>}
       </section>
 
       <section>
-        <h2 className="text-lg font-bold text-gray-800 mb-3">Auditnapló (utolsó 100 döntés)</h2>
-        {events.length === 0 ? (
-          <p className="text-sm text-gray-500">Még nincs naplózott döntés.</p>
+        <h2 className="text-lg font-bold text-gray-900 mb-3">Auditnapló (utolsó 100 döntés)</h2>
+        {recent.length === 0 ? (
+          <p className="text-sm text-gray-700">Még nincs naplózott döntés.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs text-gray-500">
+                <tr className="text-left text-xs text-gray-700">
                   <th className="py-2 pr-3">Időpont</th>
                   <th className="py-2 pr-3">Munkáltató</th>
                   <th className="py-2 pr-3">Változás</th>
@@ -110,7 +119,7 @@ export default async function AdminVkEmployersPage() {
                 </tr>
               </thead>
               <tbody>
-                {events.map(ev => (
+                {recent.map(ev => (
                   <tr key={ev.id} className="border-t border-gray-100 align-top">
                     <td className="py-2 pr-3 whitespace-nowrap">{formatDate(ev.created_at)}</td>
                     <td className="py-2 pr-3">{ev.employer_id ? (byId.get(ev.employer_id) ?? ev.employer_id) : 'törölt fiók'}</td>
@@ -126,6 +135,6 @@ export default async function AdminVkEmployersPage() {
           </div>
         )}
       </section>
-    </main>
+    </VkAdminShell>
   )
 }
