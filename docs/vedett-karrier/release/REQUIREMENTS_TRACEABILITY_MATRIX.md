@@ -31,6 +31,7 @@ jelent. Windows-, CI- és hosztolt VERIFIED nincs. A részletes F8–F15 mátrix
 | F21 | statikus SQL-audit, terhelésmérés | vk-sql-security-audit-f21 (6), load-local.mjs | VERIFIED |
 | F21 | teljes negatív lista egy összevont tesztben | részben: f11-f13-db-test, postgrest-rls-test | IN_PROGRESS |
 | F22 | üzemeltetési automatizáció (health, drift, retention dry-run) | meglévő release preflight | NOT_STARTED |
-| F23 | üres DB-n telepítés + frissítési próba az új migrációkkal | – | NOT_STARTED |
+| F23 | visszafelé-kompatibilitás: régi production kód + új séma | 0a57e17 build: RLS 39/39, munkáltatói E2E 17/17 ×2 | VERIFIED |
+| F23 | üres DB-n telepítés + frissítési próba összevont jelentéssel | részben: apply-db teljes sorrend a helyi stacken | IN_PROGRESS |
 | F24 | RC-csomag, státuszok | ez a csomag | IN_PROGRESS |
 | UAT | egyetlen tulajdonosi UAT-indító, füstpróba, jegyzőkönyv | runner -Uat, uat-setup.mjs, uat-smoke.mjs 10/10 | TESTED (Windows: nem futott) |

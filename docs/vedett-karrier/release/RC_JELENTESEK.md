@@ -110,4 +110,4 @@ keletkezett. Windows-, CI- és hosztolt bizonyíték nincs, ezért egyik sincs P
   4. postflight;
   5. Vercel promotion;
   6. a funkciókapuk ZÁRVA maradnak.
-- **Rollback:** az előző Vercel-deployment visszaállítása. A három új migráció additív (új táblák és függvények). A 0a57e17 production kóddal való kompatibilitásukat ebben a munkamenetben NEM igazoltuk (az A szakasz paritásfuttatása csak az A-migrációkra vonatkozott) → BLOCKERS B-07. DB-visszaállítás csak a mentésből, kézi döntéssel.
+- **Rollback:** az előző Vercel-deployment visszaállítása. A három új migráció additív (új táblák és függvények). Visszafelé-kompatibilitás a 0a57e17 production kóddal **igazolva (LINUX-LOCAL)**: a 0a57e17-ből készült build az új sémán fut. A régi PostgREST/RLS-teszt 39/39, a régi munkáltatói E2E desktopon és mobilon 17/17 PASS. A `vk_settings` kulcslistája a régi szuperhalmaza, az új oszlop nullable. Rollbackkor a régi kód a migrációk visszavonása nélkül futtatható. DB-visszaállítás csak a mentésből, kézi döntéssel.

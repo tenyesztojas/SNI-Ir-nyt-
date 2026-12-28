@@ -13,7 +13,7 @@
 - Chromium: `VK_CHROMIUM_PATH`.
 
 **Következő munkacsomagok** (sorrendben):
-1. **B-07:** az F9/F11/F13 migrációk visszafelé-kompatibilitása (régi 0a57e17 kód + új séma, helyben).
+1. ~~B-07~~ lezárva (régi kód + új séma: RLS 39/39, E2E 17/17 ×2).
 2. **B-06:** összevont F21 negatív teszt:
    - más felhasználó / más munkáltató;
    - jóvá nem hagyott / felfüggesztett munkáltató;
