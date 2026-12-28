@@ -201,6 +201,59 @@
     },
     {
       "order": 19,
+      "id": "f9-validation-workspace",
+      "path": "supabase/migrations/20261229000000_vedett_karrier_validation_workspace.sql",
+      "kind": "F9 szakértői munkafelület (CSV-import előnézet, additív)",
+      "depends_on": [
+        "f9-expert-validation"
+      ],
+      "sha256": "9bba6348da08066f2a95b9848b866f9a8f7ab52b5f06560f750cc79dce21a135"
+    },
+    {
+      "order": 20,
+      "id": "f19-preferencialap-v2",
+      "path": "supabase/migrations/20261229000200_vedett_karrier_preferencialap_v2.sql",
+      "kind": "F19 Preferencialap 2.0 (témaválasztás, megosztás-guard, additív)",
+      "depends_on": [
+        "f5-legal-consent"
+      ],
+      "sha256": "cf8b38cae288594e4321f4acc3b8c2a9d0cd29e2f895011fdaa06605ad55d389"
+    },
+    {
+      "order": 21,
+      "id": "f17-f18-discovery",
+      "path": "supabase/migrations/20261229000300_vedett_karrier_discovery_plan_saved.sql",
+      "kind": "F17/F18 fejlődési terv, mentett lehetőségek (additív)",
+      "depends_on": [
+        "f5-legal-consent",
+        "f1-atomic"
+      ],
+      "sha256": "b32d0a798d332a6cdf5a6376213248ca3ac5299df419bf4a07a0baed20d4a924"
+    },
+    {
+      "order": 22,
+      "id": "f13-f20-admin-pilot",
+      "path": "supabase/migrations/20261229000400_vedett_karrier_admin_pilot.sql",
+      "kind": "F13 pilotadmin + F20 adminfelület (napló, moderálás, szakértők, additív)",
+      "depends_on": [
+        "f13-pilot",
+        "f9-expert-validation"
+      ],
+      "sha256": "6d64e1f6dd76b71da0f22fa8052a205dc6e2552c1c19ea7db826d42df03a6a95"
+    },
+    {
+      "order": 23,
+      "id": "f21-security-hardening",
+      "path": "supabase/migrations/20261229000500_vedett_karrier_f21_security_hardening.sql",
+      "kind": "F21 biztonsági megerősítés (fióktörlés, profil-tulajdon, additív)",
+      "depends_on": [
+        "f9-validation-workspace",
+        "f13-f20-admin-pilot"
+      ],
+      "sha256": "e611d9870695cae3660f217355114c2fb439987114ed91ff033fbd037534d3be"
+    },
+    {
+      "order": 24,
       "id": "test-feature-flags",
       "path": "supabase/test-env/karrier/95_local_feature_flags.sql",
       "kind": "csak helyi teszt: funkciókapcsolók nyitása (productionben tilos)",

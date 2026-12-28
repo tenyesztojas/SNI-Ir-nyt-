@@ -35,7 +35,11 @@ const STEPS = [
   { id: 'f9-expert-validation', path: 'supabase/migrations/20261223000000_vedett_karrier_expert_validation.sql', kind: 'F9 (szakértői validáció, additív)', depends_on: ['f5-legal-consent'] },
   { id: 'f11-uncertain-answers', path: 'supabase/migrations/20261223000100_vedett_karrier_uncertain_answers.sql', kind: 'F11 (bizonytalan válaszok, additív)', depends_on: ['f1-atomic'] },
   { id: 'f13-pilot', path: 'supabase/migrations/20261223000200_vedett_karrier_pilot.sql', kind: 'F13 (meghívásos pilot, alapból inaktív)', depends_on: ['f5-legal-consent'] },
+  { id: 'f9-validation-workspace', path: 'supabase/migrations/20261229000000_vedett_karrier_validation_workspace.sql', kind: 'F9 szakértői munkafelület (CSV-import előnézet, additív)', depends_on: ['f9-expert-validation'] },
+  { id: 'f19-preferencialap-v2', path: 'supabase/migrations/20261229000200_vedett_karrier_preferencialap_v2.sql', kind: 'F19 Preferencialap 2.0 (témaválasztás, megosztás-guard, additív)', depends_on: ['f5-legal-consent'] },
+  { id: 'f17-f18-discovery', path: 'supabase/migrations/20261229000300_vedett_karrier_discovery_plan_saved.sql', kind: 'F17/F18 fejlődési terv, mentett lehetőségek (additív)', depends_on: ['f5-legal-consent', 'f1-atomic'] },
   { id: 'f13-f20-admin-pilot', path: 'supabase/migrations/20261229000400_vedett_karrier_admin_pilot.sql', kind: 'F13 pilotadmin + F20 adminfelület (napló, moderálás, szakértők, additív)', depends_on: ['f13-pilot', 'f9-expert-validation'] },
+  { id: 'f21-security-hardening', path: 'supabase/migrations/20261229000500_vedett_karrier_f21_security_hardening.sql', kind: 'F21 biztonsági megerősítés (fióktörlés, profil-tulajdon, additív)', depends_on: ['f9-validation-workspace', 'f13-f20-admin-pilot'] },
   { id: 'test-feature-flags', path: 'supabase/test-env/karrier/95_local_feature_flags.sql', kind: 'csak helyi teszt: funkciókapcsolók nyitása (productionben tilos)', depends_on: ['f5-legal-consent'] },
 ]
 
