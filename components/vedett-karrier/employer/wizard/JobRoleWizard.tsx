@@ -89,8 +89,9 @@ export default function JobRoleWizard({ role: initialRole, workplaces, allFamili
   const firstRender = useRef(true)
   useEffect(() => {
     if (firstRender.current) { firstRender.current = false; return }
-    window.scrollTo({ top: 0 })
-    headingRef.current?.focus()
+    // azonnali (nem animált) ugrás: a globális sima görgetés közben a kattintások rossz helyre eshettek
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+    headingRef.current?.focus({ preventScroll: true })
     if (role.status !== 'archived') void saveWizardStep(role.id, currentStep).catch(() => {})
   }, [currentStep, role.id, role.status])
 

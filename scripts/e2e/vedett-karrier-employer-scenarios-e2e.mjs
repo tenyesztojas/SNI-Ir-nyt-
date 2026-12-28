@@ -281,7 +281,7 @@ async function runScenario(viewport, w, idx, actors) {
           const v = plan.valueOf.get(code)
           const input = card.locator(inputSel(sub, v))
           counter.answerClicks++
-          await postDone(page, () => click(page, card.locator('label').filter({ has: input })))
+          await postDone(page, () => click(page, card.locator('label').filter({ has: page.locator(inputSel(sub, v)) })))
           await card.getByRole('status').filter({ hasNotText: 'Mentés…' }).waitFor({ timeout: 15000 })
           expect((await card.getByRole('alert').count()) === 0, `${code}: mentési hiba`)
           expect(await input.isChecked(), `${code}: a választás nem maradt kijelölve`)
@@ -298,7 +298,7 @@ async function runScenario(viewport, w, idx, actors) {
             // módosítás: másik értékre váltás – a megjegyzések és az „ellenőrzött” jelölés NEM vész el (gyökérok-javítás)
             const dom = sub.value_type === 'ordinal' ? [1, 2, 3, 4, 5] : sub.value_type === 'boolean' ? [true, false] : sub.value_type === 'categorical' ? sub.categorical_options : sub.frequency_options
             const other = dom.find(x => String(x) !== String(v))
-            await postDone(page, () => click(page, card.locator('label').filter({ has: card.locator(inputSel(sub, other)) })))
+            await postDone(page, () => click(page, card.locator('label').filter({ has: page.locator(inputSel(sub, other)) })))
             await card.getByRole('status').filter({ hasNotText: 'Mentés…' }).waitFor({ timeout: 15000 })
             plan.valueOf.set(code, other)
             const r = (await db.query(`select employer_note, public_context_note, data_source from job_role_env_values where job_role_id=$1 and sub_dimension_code=$2`, [S.roleId, code])).rows[0]
@@ -330,6 +330,8 @@ async function runScenario(viewport, w, idx, actors) {
     expect(vals.length === plan.rows.length, `mentett értékek: ${vals.length}, várt: ${plan.rows.length}`)
     for (const v of vals) expect(String(v.o ?? v.k ?? v.b ?? v.f) === String(plan.valueOf.get(v.c)), `${v.c}: a mentett érték eltér`)
     expect(unk.length === plan.marks.size && unk.every(u => plan.marks.get(u.c) === u.reason), `jelölések: ${unk.length}, várt: ${plan.marks.size}`)
+    // a varázsló a lépést háttérben menti: megvárjuk, amíg az adatbázisban is a 7. lépés szerepel, majd újratöltünk
+    for (let i = 0; i < 50 && (await db.query(`select last_saved_step from vk_job_roles where id=$1`, [S.roleId])).rows[0].last_saved_step !== 7; i++) await page.waitForTimeout(200)
     await page.reload()
     await page.getByRole('heading', { name: /^7\. / }).waitFor()     // a varázsló ott folytatódik, ahol abbamaradt
     const sample = [...plan.valueOf.keys()].filter((_, i) => i % 7 === 0).concat([...plan.marks.keys()].filter((_, i) => i % 5 === 0))
@@ -374,16 +376,24 @@ async function runScenario(viewport, w, idx, actors) {
     await click(page, page.getByRole('link', { name: 'Előnézet: így látják az álláskeresők' }))
     await page.waitForURL(/elonezet=1/)
     await page.getByText('Előnézet: így látják az álláskeresők.').waitFor()
+    expect(!(await text(page)).includes(NOTE_INT), 'az előnézet látható szövegében megjelent a belső megjegyzés')
+    // teljes betöltés: a kliensoldali navigáció a szerkesztő (tulajdonosi) oldal beágyazott adatait a DOM-ban hagyja,
+    // ezért a szerver által küldött előnézeti HTML-t külön, tisztán ellenőrizzük
+    await page.reload()
     const html = await page.content()
     expect(!html.includes(NOTE_INT) && !html.includes('BELSO-'), 'az előnézetben megjelent a belső megjegyzés')
     if (S.noteCode) expect(html.includes(NOTE_PUB), 'az előnézetből hiányzik a nyilvános magyarázat')
     if (plan.marks.size) expect((await text(page)).includes('érdemes rákérdezni'), 'a „nem tudjuk / helyzettől függ” jelölés nem látszik az előnézetben')
     expect(!(await page.getByTestId('vk-role-lifecycle').count()), 'az előnézetben tulajdonosi elemek látszanak')
     if (doAxe) await axeCheck(page, viewport, w.key, 'előnézet')
-    await page.goBack()
+    await click(page, page.getByRole('link', { name: 'Vissza a szerkesztéshez' }))   // a felület saját visszaútja (nem böngésző-vissza)
+    await page.waitForURL(/szerkesztes$/)
   })
 
   await step(11, activatable ? 'Aktiválás (a kapu teljesül)' : `Aktiválás tiltva (kitöltöttség ${pct}% < 80%) – helyes kapu`, async () => {
+    // a visszalépés teljes betöltés: a varázsló az utoljára mentett lépésnél nyílik – az ellenőrző lépésre a lépésjelzővel megyünk
+    await page.getByTestId('vk-dimension-card').or(page.getByRole('heading', { name: /^\d\. / })).first().waitFor()
+    await click(page, page.getByRole('button', { name: /^7\. lépés/ }))
     await page.getByRole('heading', { name: /^7\. / }).waitFor()
     const btn = page.getByRole('button', { name: 'Munkakör aktiválása' })
     if (activatable) {
@@ -419,7 +429,7 @@ async function runScenario(viewport, w, idx, actors) {
   await step(13, 'Lehetőség létrehozása és publikálása', async () => {
     await page.goto(`${app}/vedett-karrier/munkaltato/munkakorok/${S.roleId}`)
     if (doAxe) await axeCheck(page, viewport, w.key, 'munkakör kezelése')
-    await click(page, page.getByRole('link', { name: /Új álláslehetőség ehhez a munkakörhöz/ }))
+    await click(page, page.getByRole('link', { name: /Új álláslehetőség ehhez a munkakör/ }))
     await page.waitForURL(/lehetosegek\/new/)
     if (doAxe) await axeCheck(page, viewport, w.key, 'új lehetőség')
     await fill(page, page.locator('#description_hu'), `E2E-SZINTETIKUS lehetőség ${w.key} ${RUN}.`)
@@ -554,7 +564,7 @@ async function globalNegatives(viewport, actors) {
     })
     const card = otherPage.getByTestId('vk-dimension-card').first()
     await postDone(otherPage, () => card.locator('label:has(input[type="radio"])').first().click())
-    await card.getByRole('status').filter({ hasNotText: 'Mentés…' }).waitFor({ timeout: 15000 })
+    await card.getByRole('alert').waitFor({ timeout: 15000 })   // az elutasított mentés hibát jelez (a státuszsor ilyenkor üres)
     await otherPage.unroute('**/*')
     const after = (await db.query(`select count(*)::int n from job_role_env_values where job_role_id=$1`, [victim])).rows[0].n
     expect(rewritten >= 1, 'a kérés átírása nem történt meg')

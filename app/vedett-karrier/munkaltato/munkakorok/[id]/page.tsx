@@ -167,7 +167,7 @@ export default async function JobRoleMapPage(props: Props) {
             {role.status === 'active' && (
               <Link
                 href={`/vedett-karrier/munkaltato/lehetosegek/new?jobRoleId=${role.id}`}
-                className="inline-block rounded-full bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                className="inline-block rounded-full bg-teal-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
               >
                 + Új álláslehetőség ehhez a munkakörhez
               </Link>

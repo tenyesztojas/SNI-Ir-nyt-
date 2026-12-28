@@ -17,7 +17,7 @@ jelent. Windows-, CI- és hosztolt VERIFIED nincs. A részletes F8–F15 mátrix
 | F11 | bizonytalan válaszok, egyszerű/részletes nézet, billentyűzet, axe | korábbi böngésző + axe | VERIFIED (részleges nézetkészlet) |
 | F11 | 320/375/768/1024/1440 px minden oldalon; fejléc-túlcsordulás | – | NOT_STARTED / tulajdonosi döntés |
 | F12 | munkáltatói életciklus böngészőben (1 forgatókönyv), automatikus mentés | employer E2E desktop+mobil 17/17 | VERIFIED |
-| F12 | 12 forgatókönyv teljes életciklusa böngészőben | API-szinten 12/12 (f11-f13-db-test) | IN_PROGRESS |
+| F12 | 12 forgatókönyv teljes életciklusa böngészőben | API-szinten 12/12 (f11-f13-db-test); böngészőben desktop+mobil 413 PASS / 0 FAIL / 0 SKIP / 50 N/A, axe 0 (scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs, helyi; docs/vedett-karrier/f16-f24/B-F12-munkaltatoi-eletciklus.md) | VERIFIED (helyi Linux) |
 | F13 | pilot DB-réteg (meghívás, limit, időtartam, leállítás), alapból inaktív | 20261223000200 · DB/RLS | VERIFIED |
 | F13 | pilot-adminfelület | – | NOT_STARTED |
 | F14 | 36 hónapos privát pénzügyi modell, 3 forgatókönyv | .vk-private/F14 (korábbi, nem commitolva) | DEFERRED (frissítés hátravan) |
