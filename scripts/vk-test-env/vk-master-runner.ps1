@@ -453,7 +453,7 @@ try {
     }
     foreach ($j in 'karrier-browser-e2e.json', 'f11-f13-db.json') { $p = Join-Path $Wt ".vk-test-env\$j"; if (Test-Path $p) { Copy-Item -Force $p (Join-Path $script:Base $j) } }
   } else { Add-Result 'helyi stack + E2E' 'FAIL' "nincs e2e-report.md (kilépési kód $rc) – master-logs\e2e.log" }
-  if ($rc -notin 0, 3 -and -not @($results | Where-Object { $_.Name -like 'E2E:*' -and $_.Status -eq 'FAIL' }).Count) { Add-Result 'helyi stack + E2E (kilépési kód)' 'FAIL' "kód $rc · master-logs\e2e.log" }
+  if ($rc -notin 0, 3 -and -not @($results | Where-Object { ($_.Name -like 'E2E:*' -or $_.Name -eq 'helyi stack + E2E') -and $_.Status -eq 'FAIL' }).Count) { Add-Result 'helyi stack + E2E (kilépési kód)' 'FAIL' "kód $rc · master-logs\e2e.log" }
 } finally {
   # a jelentések a repo .vk-test-env mappájában maradnak; a worktree-t (és csak a saját junctiont) bontjuk
   # hiba esetén a worktree (benne a saját stack munkakönyvtára) a folytatáshoz megmarad

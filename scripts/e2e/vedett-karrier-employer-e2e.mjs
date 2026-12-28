@@ -97,8 +97,8 @@ async function step(no, name, page, fn, { dependsOnPrevious = true } = {}) {
 function expect(cond, msg) { if (!cond) throw new Error(msg) }
 
 // E2E_BROWSER_CHANNEL=msedge: rendszer-Edge (Windows); üres: Playwright Chromium
-// E2E_CHROMIUM_EXECUTABLE: meglévő Chromium-bináris (pl. Linux CI-konténer); üres: a Playwright saját böngészője
-const browser = await chromium.launch(env.E2E_BROWSER_CHANNEL ? { channel: env.E2E_BROWSER_CHANNEL } : env.E2E_CHROMIUM_EXECUTABLE ? { executablePath: env.E2E_CHROMIUM_EXECUTABLE } : {})
+// VK_CHROMIUM_PATH (a helyi tesztek meglévő kapcsolója): meglévő Chromium-bináris (pl. Linux CI-konténer); üres: a Playwright saját böngészője
+const browser = await chromium.launch(env.E2E_BROWSER_CHANNEL ? { channel: env.E2E_BROWSER_CHANNEL } : env.VK_CHROMIUM_PATH ? { executablePath: env.VK_CHROMIUM_PATH } : {})
 const ctxOptions = VIEWPORT === 'mobile' ? { ...devices['Pixel 7'], locale: 'hu-HU' } : { viewport: { width: 1366, height: 900 }, locale: 'hu-HU' }
 // A mobilos telepítési ajánló késleltetve jelenik meg és takarja az űrlapot: a tesztben előre
 // „elutasítottnak” jelöljük (ugyanaz a kulcs, amit a „Most nem” gomb ír; csak a teszt böngészőjében).
