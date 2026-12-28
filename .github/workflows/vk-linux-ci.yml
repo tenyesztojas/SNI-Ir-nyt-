@@ -1,0 +1,35 @@
+# Védett Karrier – Linux CI integrációs regresszió (GitHub-hosted ubuntu-latest; nyilvános repó → ingyenes, fizetős runner
+# és túlköltés nincs). Tulajdonosi döntés D1 (2026-12-28) alapján, a Windows CI-vel azonos feltételekkel: KIZÁRÓLAG a
+# fejlesztési ágon, nincs deploy, nincs titok, nincs production-hozzáférés; jogosultság: csak olvasás.
+# Lefedi: friss, hivatalos Docker-alapú helyi Supabase (eldobható, a futtatón belül) → manifest/hash → alap + VK + hotfix →
+# F1 atomi + F2 → PostgREST/RLS → SQL-jogosultsági tesztek → unit, TypeScript, lint, build → production build + next start →
+# munkáltatói E2E desktop+mobil → F8–F21 DB/RLS, negatív biztonsági csomag, böngészős E2E (desktop+mobil+axe), CSP, UAT-füstpróba.
+# Csak szintetikus adat. A valódi v0.5/v0.6 referenciaadat, KSH vagy privát anyag NEM kerül ide (a nyilvános naplók miatt).
+name: vk-linux-ci
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/wizardly-ritchie-cqikhn]
+permissions:
+  contents: read
+concurrency: { group: vk-linux-ci, cancel-in-progress: true }
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Rendszereszközök (psql, pdftotext)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client poppler-utils
+      - name: Integrált regresszió (friss helyi Docker-Supabase)
+        env: { VK_SUPABASE_CLI: '3.6.0', SUPABASE_TELEMETRY_DISABLED: '1', NEXT_TELEMETRY_DISABLED: '1' }
+        run: bash scripts/vk-test-env/run-local-docker.sh --fresh
+      - name: Összesítő
+        if: always()
+        run: cat .vk-test-env/report.md || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: vk-linux-ci-report, path: .vk-test-env/report.md, retention-days: 14 }

@@ -52,8 +52,10 @@ trap cleanup EXIT
 # 0) Előfeltételek, megszakadt futás maradványai
 command -v docker >/dev/null && docker info >/dev/null 2>&1 || { echo "MEGTAGADVA: futó Docker szükséges."; exit 2; }
 docker rm -f "$SQLC" >/dev/null 2>&1
-[ -d node_modules/pg ] || npm i --no-save pg@8 >/dev/null 2>&1
-[ -d node_modules/playwright ] || { npm i --no-save playwright@1 >/dev/null 2>&1; npx playwright install chromium >/dev/null 2>&1; }
+# egyetlen --no-save telepítés: az npm a külön telepítésnél a korábbi --no-save csomagokat eltávolíthatná
+if [ ! -d node_modules/pg ] || [ ! -d node_modules/axe-core ] || [ ! -d node_modules/playwright ]; then
+  npm i --no-save pg@8 axe-core@4 playwright@1 >/dev/null 2>&1; npx playwright install chromium >/dev/null 2>&1
+fi
 
 # 1) Helyi Supabase (csak db, auth, rest, kong) külön mappában – a repó migrációi nem futnak automatikusan
 start_stack() (   # alhéj: a cd nem hat a futtatóra
@@ -163,6 +165,27 @@ step "E2E mobil" e2e mobile
 step "F2 régi URL-ek (HTTP)" node scripts/vk-test-env/legacy-sunset-http-test.mjs
 step "Karrieriránytű E2E (asztali+mobil)" env E2E_BASE_URL=http://localhost:3000 node scripts/e2e/vedett-karrier-discovery-e2e.mjs
 step "preferencia-fixture (valódi trigger)" node scripts/vk-test-env/preference-fixture-db-test.mjs
+# F8–F21 integrált csomagok (DB/RLS, negatív, böngészős E2E desktop+mobil+axe) – szintetikus adat, saját tagelt fiókok, sorosan
+step "F8 szintetikus v0.6 csomag" node scripts/vk-test-env/f8-synthetic-package.mjs
+SYN=.vk-test-env/f8-synthetic/out/vk-reference-data-v0.6.0.json
+RG="node --import ./scripts/vk-test-env/render/register.mjs"
+export VK_APP_URL=http://localhost:3000
+step "F11–F13 DB/RLS" $RG scripts/vk-test-env/f11-f13-db-test.mjs
+step "F9 validáció DB/RLS" node scripts/vk-test-env/validation-db-test.mjs --package=$SYN
+step "F9 munkafelület DB/RLS" node scripts/vk-test-env/validation-workspace-db-test-f9.mjs
+step "F17/F18 DB/RLS" node scripts/vk-test-env/discovery-db-test.mjs
+step "F13/F20 admin DB/RLS" node scripts/vk-test-env/admin-pilot-db-test.mjs
+step "F19 preferencialap v2 DB/RLS" node scripts/vk-test-env/preferencialap-v2-db-test.mjs
+step "F21 negatív biztonsági csomag (nyitott kapu)" env E2E_BASE_URL=http://localhost:3000 VK_HTTP_GATE=open node scripts/vk-test-env/security-negative-f21.mjs
+step "Karrier böngészős E2E (valódi CSS)" node scripts/vk-test-env/karrier-browser-e2e-local.mjs --package=$SYN
+step "F9 munkafelület E2E" node scripts/vk-test-env/validation-workspace-e2e-f9.mjs
+step "F17/F18 E2E" node scripts/vk-test-env/discovery-browser-e2e.mjs
+step "F13/F20 admin E2E" node scripts/vk-test-env/admin-pilot-browser-e2e.mjs
+step "F11/F16/F19 fejléc + preferencialap E2E" node scripts/vk-test-env/c1-header-pref-e2e.mjs
+step "F12 12 munkáltatói forgatókönyv E2E" node scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs
+step "CSP-smoke" node scripts/vk-test-env/csp-local-smoke.mjs
+step "UAT-fiókok (szintetikus)" $RG scripts/vk-test-env/uat-setup.mjs --package=$SYN
+step "UAT-füstpróba" node scripts/vk-test-env/uat-smoke.mjs
 # a tényleges referenciacsomag funkcionális E2E-je (a szintetikus Karrieriránytű-E2E után visszaállítja a valódi adatot)
 if [ -f "${VK_REFERENCE_DIR:-.vk-test-env/reference}/vk-reference-data-v1.json" ]; then
   step "Referenciaadat E2E (tényleges csomag)" env E2E_BASE_URL=http://localhost:3000 node scripts/e2e/vedett-karrier-reference-e2e.mjs
