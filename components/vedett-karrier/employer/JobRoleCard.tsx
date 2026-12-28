@@ -8,11 +8,13 @@
 
 import Link from 'next/link'
 import type { JobRoleRow, WorkplaceRow } from '../../../lib/vedett-karrier/types/employer'
+import { jobRoleLifecycle, JOB_ROLE_LIFECYCLE_HU, type JobRoleLifecycle } from '../../../lib/vedett-karrier/employer/lifecycle'
 
-const STATUS_LABELS: Record<string, { label: string; cls: string }> = {
-  draft:    { label: 'Piszkozat', cls: 'bg-gray-100 text-gray-600' },
-  active:   { label: 'Aktív',     cls: 'bg-teal-50 text-teal-700' },
-  archived: { label: 'Archivált', cls: 'bg-amber-50 text-amber-700' },
+const STATUS_CLS: Record<JobRoleLifecycle, string> = {
+  draft:    'bg-gray-100 text-gray-700',
+  active:   'bg-teal-50 text-teal-800',
+  paused:   'bg-amber-50 text-amber-800',
+  archived: 'bg-gray-100 text-gray-700',
 }
 
 interface Props {
@@ -21,7 +23,8 @@ interface Props {
 }
 
 export default function JobRoleCard({ role, workplace }: Props) {
-  const statusInfo = STATUS_LABELS[role.status] ?? STATUS_LABELS['draft']
+  const lc = jobRoleLifecycle(role)
+  const statusInfo = { label: JOB_ROLE_LIFECYCLE_HU[lc].label, cls: STATUS_CLS[lc] }
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm flex flex-col gap-3">
@@ -45,7 +48,7 @@ export default function JobRoleCard({ role, workplace }: Props) {
       {/* Completion bar */}
       <div>
         <div className="flex items-center justify-between mb-1">
-          <p className="text-xs text-gray-500">VKMM profil kitöltve</p>
+          <p className="text-xs text-gray-500">VKMM leírás teljessége</p>
           <p className="text-xs text-gray-600 font-medium">{role.profile_completion_pct}%</p>
         </div>
         <div className="bg-gray-100 rounded-full h-1.5">
@@ -57,17 +60,21 @@ export default function JobRoleCard({ role, workplace }: Props) {
       </div>
 
       <div className="flex gap-2 mt-1">
+        {lc !== 'archived' && (
         <Link
           href={`/vedett-karrier/munkaltato/munkakorok/${role.id}/szerkesztes`}
           className="flex-1 text-center rounded-full border border-sni-brand-teal px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+          aria-label={`${role.title_hu} – szerkesztés`}
         >
           Szerkesztés
         </Link>
+        )}
         <Link
           href={`/vedett-karrier/munkaltato/munkakorok/${role.id}`}
           className="flex-1 text-center rounded-full bg-sni-brand-teal px-3 py-1.5 text-xs font-semibold text-gray-900 hover:opacity-90"
+          aria-label={`${role.title_hu} – Kezelés és Térkép`}
         >
-          Munkakör-Térkép
+          Kezelés és Térkép
         </Link>
       </div>
     </div>

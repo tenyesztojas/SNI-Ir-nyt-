@@ -13,7 +13,7 @@ function SubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus()
   return (
     <button type="submit" disabled={pending} aria-disabled={pending}
-      className="px-5 py-2 bg-teal-600 text-white text-sm font-medium rounded hover:bg-teal-700 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60">
+      className="px-5 py-2 bg-teal-700 text-white text-sm font-medium rounded hover:bg-teal-800 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60">
       {pending ? 'Mentés…' : label}
     </button>
   )

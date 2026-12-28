@@ -208,6 +208,79 @@ export async function activateJobRole(roleId: string, employerId: string): Promi
   return data as JobRoleRow
 }
 
+/**
+ * F12 életciklus: szüneteltetés (active → draft, a published_at megmarad – ebből tudható, hogy szüneteltetett).
+ * A munkakör aktív lehetőségei is nem nyilvánossá válnak (draft), különben a nyilvános lehetőség-oldal
+ * egy nem nyilvános munkakörre mutatna. Újraaktiváláskor a lehetőségeket a munkáltató egyenként aktiválja.
+ */
+export async function pauseJobRole(roleId: string, employerId: string): Promise<void> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('vk_job_roles')
+    .update({ status: 'draft' })
+    .eq('id', roleId)
+    .eq('vk_employer_id', employerId)
+    .eq('status', 'active')
+    .select('id')
+  if (error) throw new Error(`pauseJobRole: ${error.message}`)
+  if (!data || data.length !== 1) throw new Error('pauseJobRole: a munkakör nem aktív')
+  const opp = await supabase
+    .from('vk_opportunities')
+    .update({ status: 'draft' })
+    .eq('job_role_id', roleId)
+    .eq('vk_employer_id', employerId)
+    .eq('status', 'active')
+  if (opp.error) throw new Error(`pauseJobRole (lehetőségek): ${opp.error.message}`)
+}
+
+/** F12 életciklus: archiválás (draft|active → archived, végleges). A munkakör nem lezárt lehetőségei lezárulnak. */
+export async function archiveJobRole(roleId: string, employerId: string): Promise<void> {
+  const supabase = await createClient()
+  const opp = await supabase
+    .from('vk_opportunities')
+    .update({ status: 'closed' })
+    .eq('job_role_id', roleId)
+    .eq('vk_employer_id', employerId)
+    .in('status', ['draft', 'active'])
+  if (opp.error) throw new Error(`archiveJobRole (lehetőségek): ${opp.error.message}`)
+  const { data, error } = await supabase
+    .from('vk_job_roles')
+    .update({ status: 'archived' })
+    .eq('id', roleId)
+    .eq('vk_employer_id', employerId)
+    .in('status', ['draft', 'active'])
+    .select('id')
+  if (error) throw new Error(`archiveJobRole: ${error.message}`)
+  if (!data || data.length !== 1) throw new Error('archiveJobRole: a munkakör már archivált')
+}
+
+/** F12: lehetőség szüneteltetése (active → draft). Újra aktiválható a meglévő aktiválással. */
+export async function pauseOpportunity(opportunityId: string, employerId: string): Promise<void> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('vk_opportunities')
+    .update({ status: 'draft' })
+    .eq('id', opportunityId)
+    .eq('vk_employer_id', employerId)
+    .eq('status', 'active')
+    .select('id')
+  if (error) throw new Error(`pauseOpportunity: ${error.message}`)
+  if (!data || data.length !== 1) throw new Error('pauseOpportunity: a lehetőség nem aktív')
+}
+
+/** A munkáltató saját lehetőségei egy munkakörhöz (bármely státusz; RLS: vk_opp_vk_owner_select). */
+export async function getOpportunitiesForOwnerRole(roleId: string, employerId: string): Promise<{ id: string; status: string; title_override_hu: string | null; updated_at: string }[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('vk_opportunities')
+    .select('id, status, title_override_hu, updated_at')
+    .eq('job_role_id', roleId)
+    .eq('vk_employer_id', employerId)
+    .order('created_at', { ascending: false })
+  if (error) throw new Error(`getOpportunitiesForOwnerRole: ${error.message}`)
+  return (data ?? []) as { id: string; status: string; title_override_hu: string | null; updated_at: string }[]
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // VKMM Env Values
 // ─────────────────────────────────────────────────────────────────────────────
@@ -278,8 +351,10 @@ export async function upsertEnvValue(
   booleanValue: boolean | null,
   frequencyValue: string | null,
   dataSource: 'SELF_REPORTED' | 'CONFIRMED',
-  employerNote: string | null,
-  publicContextNote: string | null
+  /** undefined = a meglévő belső megjegyzés változatlan marad (értékmódosítás nem törli) */
+  employerNote: string | null | undefined,
+  /** undefined = a meglévő nyilvános magyarázat változatlan marad */
+  publicContextNote: string | null | undefined
 ): Promise<JobRoleEnvValueRow> {
   // Ownership check: verify job role belongs to employer before upsert
   const role = await getJobRoleByIdForEmployer(jobRoleId, employerId)
@@ -297,7 +372,8 @@ export async function upsertEnvValue(
         boolean_value: booleanValue,
         frequency_value: frequencyValue,
         data_source: dataSource,
-        public_context_note: publicContextNote,
+        // F12 gyökérok-javítás: korábban minden értékmentés NULL-ra írta a nyilvános magyarázatot és a belső megjegyzést.
+        ...(publicContextNote !== undefined && { public_context_note: publicContextNote }),
         last_reviewed_at: new Date().toISOString(),
       },
       {
@@ -309,12 +385,14 @@ export async function upsertEnvValue(
   // SELECT-jogot igényelne); külön UPDATE írja, amely csak UPDATE-jogot kér.
   if (error) throw new Error(`upsertEnvValue: ${error.message}`)
 
-  const { error: noteError } = await supabase
-    .from('job_role_env_values')
-    .update({ employer_note: employerNote })
-    .eq('job_role_id', jobRoleId)
-    .eq('sub_dimension_code', subDimensionCode)
-  if (noteError) throw new Error(`upsertEnvValue (employer_note): ${noteError.message}`)
+  if (employerNote !== undefined) {
+    const { error: noteError } = await supabase
+      .from('job_role_env_values')
+      .update({ employer_note: employerNote })
+      .eq('job_role_id', jobRoleId)
+      .eq('sub_dimension_code', subDimensionCode)
+    if (noteError) throw new Error(`upsertEnvValue (employer_note): ${noteError.message}`)
+  }
 
   const { data, error: readError } = await supabase
     .from('job_role_env_values')
@@ -323,5 +401,46 @@ export async function upsertEnvValue(
     .eq('sub_dimension_code', subDimensionCode)
     .single()
   if (readError) throw new Error(`upsertEnvValue: ${readError.message}`)
-  return { ...(data as unknown as PublicEnvValueRow), employer_note: employerNote }
+  return { ...(data as unknown as PublicEnvValueRow), employer_note: employerNote ?? null }
+}
+
+/**
+ * F12: egy már megadott érték kiegészítő adatai (adatforrás, nyilvános magyarázat, belső megjegyzés).
+ * Csak a megadott mezőket írja; érték nélküli körülményhez nem hoz létre sort (a megjegyzés az értékhez tartozik).
+ * A belső megjegyzés külön UPDATE-tel íródik és nem kérjük vissza (oszlopjog: anon/authenticated nem olvashatja).
+ */
+export async function updateEnvValueDetails(
+  jobRoleId: string,
+  employerId: string,
+  subDimensionCode: string,
+  details: { dataSource?: 'SELF_REPORTED' | 'CONFIRMED'; publicContextNote?: string | null; employerNote?: string | null }
+): Promise<boolean> {
+  const role = await getJobRoleByIdForEmployer(jobRoleId, employerId)
+  if (!role) throw new Error('updateEnvValueDetails: job role nem található vagy nincs jogosultság')
+  const supabase = await createClient()
+  const { data: existing, error: readError } = await supabase
+    .from('job_role_env_values')
+    .select('id')
+    .eq('job_role_id', jobRoleId)
+    .eq('sub_dimension_code', subDimensionCode)
+    .maybeSingle()
+  if (readError) throw new Error(`updateEnvValueDetails: ${readError.message}`)
+  if (!existing) return false
+  const pub = {
+    ...(details.dataSource !== undefined && { data_source: details.dataSource }),
+    ...(details.publicContextNote !== undefined && { public_context_note: details.publicContextNote }),
+  }
+  if (Object.keys(pub).length) {
+    const { error } = await supabase.from('job_role_env_values').update(pub).eq('job_role_id', jobRoleId).eq('sub_dimension_code', subDimensionCode)
+    if (error) throw new Error(`updateEnvValueDetails: ${error.message}`)
+  }
+  if (details.employerNote !== undefined) {
+    const { error } = await supabase
+      .from('job_role_env_values')
+      .update({ employer_note: details.employerNote })
+      .eq('job_role_id', jobRoleId)
+      .eq('sub_dimension_code', subDimensionCode)
+    if (error) throw new Error(`updateEnvValueDetails (employer_note): ${error.message}`)
+  }
+  return true
 }

@@ -30,6 +30,7 @@ interface Props {
   onSaved: (code: string, value: EmployerDimensionValue, completionPct: number) => void
   unknowns?: Record<string, 'dont_know' | 'varies'>
   onUnknownChange?: (code: string, reason: 'dont_know' | 'varies' | null, completionPct: number) => void
+  onDetailsSaved?: (code: string, details: { dataSource?: 'SELF_REPORTED' | 'CONFIRMED'; publicContextNote?: string | null; employerNote?: string | null }) => void
   onNext?: () => void
   onBack?: () => void
 }
@@ -59,7 +60,7 @@ export default function StepDimensions({
   dimensionCodes,
   onSaved,
   onNext,
-  onBack, unknowns, onUnknownChange }: Props) {
+  onBack, unknowns, onUnknownChange, onDetailsSaved }: Props) {
   const subsForStep = allSubDimensions.filter(s =>
     s.is_active && dimensionCodes.includes(s.dimension_code)
   )
@@ -72,6 +73,9 @@ export default function StepDimensions({
         {STEP_CONTEXT[stepNumber]}
       </p>
 
+      <p className="text-xs text-gray-600 mb-2">
+        Nincs jó vagy rossz válasz: a munkakör valós, mindennapi helyzetét írd le. Ha nem tudod, jelöld így – ez is hasznos információ.
+      </p>
       <p className="text-xs text-gray-500 mb-6">
         Kitöltve: {filledCount} / {subsForStep.length} kérdés ezen a lépésen.
         Minden kérdés önállóan mentődik.
@@ -101,6 +105,8 @@ export default function StepDimensions({
                 onSaved={onSaved}
                 initialUnknown={unknowns?.[sub.code] ?? null}
                 onUnknownChange={onUnknownChange}
+                initialDetails={(() => { const r = savedEnvValues.find(v => v.sub_dimension_code === sub.code); return r ? { publicContextNote: r.public_context_note, employerNote: r.employer_note } : undefined })()}
+                onDetailsSaved={onDetailsSaved}
               />
             ))}
           </div>

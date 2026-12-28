@@ -11,6 +11,8 @@
 import { useState, useTransition } from 'react'
 import { activateJobRole } from '../../../../lib/vedett-karrier/employer/actions'
 import { checkActivationGate } from '../../../../lib/vedett-karrier/employer/activation'
+import { jobRoleLifecycle, JOB_ROLE_LIFECYCLE_HU } from '../../../../lib/vedett-karrier/employer/lifecycle'
+import Link from 'next/link'
 import type { JobRoleRow, WorkplaceRow, JobRoleEnvValueRow } from '../../../../lib/vedett-karrier/types/employer'
 import type { VkmmSubDimension } from '../../../../lib/vedett-karrier/types/index'
 import { VKMM_DIMENSIONS } from '../../../../lib/vedett-karrier/seed/vkmm-seed'
@@ -49,6 +51,7 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
   const [isPending, startTransition] = useTransition()
 
   const gate = checkActivationGate(role)
+  const lifecycle = jobRoleLifecycle(role)
   const workplace = workplaces.find(w => w.id === role.workplace_id)
 
   function handleActivate() {
@@ -66,12 +69,24 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
         Tekintsd át a Munkakör-Térképet. Ha minden rendben van, aktiválhatod a munkakört.
       </p>
 
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <span className="text-gray-700">Állapot: <strong>{JOB_ROLE_LIFECYCLE_HU[activated ? 'active' : lifecycle].label}</strong></span>
+        <Link href={`/vedett-karrier/munkaltato/munkakorok/${role.id}?elonezet=1`}
+          className="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 text-xs font-semibold text-gray-800 hover:bg-gray-50">
+          Előnézet: így látják az álláskeresők
+        </Link>
+      </div>
+
       {activated && (
-        <div className="rounded-xl bg-teal-50 border border-teal-200 px-5 py-4">
+        <div className="rounded-xl bg-teal-50 border border-teal-200 px-5 py-4" role="status">
           <p className="text-sm font-semibold text-teal-800">✓ A munkakör sikeresen aktiválva.</p>
           <p className="text-xs text-teal-700 mt-1">
             A Munkakör-Térkép most publikusan elérhető.
           </p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <Link href={`/vedett-karrier/munkaltato/munkakorok/${role.id}`} className="text-xs font-semibold text-teal-800 underline">Munkakör kezelése</Link>
+            <Link href={`/vedett-karrier/munkaltato/lehetosegek/new?jobRoleId=${role.id}`} className="text-xs font-semibold text-teal-800 underline">Álláslehetőség létrehozása</Link>
+          </div>
         </div>
       )}
 
@@ -168,8 +183,18 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
       {/* ─── F12: adatminőségi visszajelzés (nem pontszám, a kaput nem érinti) ─── */}
       <QualityPanel envValues={savedEnvValues} subs={allSubDimensions} dimensions={VKMM_DIMENSIONS} unknownCodes={unknownCodes} />
 
+      {/* ─── Aktív / archivált munkakör: nincs aktiválógomb (korábban egy aktív munkakörnél is megjelent, és hibára futott) ─── */}
+      {!activated && (lifecycle === 'active' || lifecycle === 'archived') && (
+        <section className="rounded-xl border border-gray-200 bg-white p-5" aria-labelledby="vk-step7-state">
+          <h2 id="vk-step7-state" className="text-sm font-bold text-gray-800 mb-1">{JOB_ROLE_LIFECYCLE_HU[lifecycle].label}</h2>
+          <p className="text-xs text-gray-700">{JOB_ROLE_LIFECYCLE_HU[lifecycle].text}</p>
+          {lifecycle === 'active' && <p className="text-xs text-gray-700 mt-1">A módosítások azonnal megjelennek a nyilvános Munkakör-Térképen.</p>}
+          <Link href={`/vedett-karrier/munkaltato/munkakorok/${role.id}`} className="mt-3 inline-block text-xs font-semibold text-teal-800 underline">Munkakör kezelése (szüneteltetés, archiválás, lehetőségek)</Link>
+        </section>
+      )}
+
       {/* ─── Aktiválás ─── */}
-      {!activated && (
+      {!activated && (lifecycle === 'draft' || lifecycle === 'paused') && (
         <section className="rounded-xl border border-gray-200 bg-white p-5">
           <h2 className="text-sm font-bold text-gray-800 mb-3">Aktiválás</h2>
 
@@ -218,7 +243,7 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
               disabled={isPending || !gate.canActivate}
               className="rounded-full bg-sni-brand-teal px-6 py-2 text-sm font-semibold text-gray-900 hover:opacity-90 disabled:opacity-50"
             >
-              {isPending ? 'Aktiválás…' : 'Munkakör aktiválása'}
+              {isPending ? 'Aktiválás…' : lifecycle === 'paused' ? 'Munkakör újraaktiválása' : 'Munkakör aktiválása'}
             </button>
           </div>
 

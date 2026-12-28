@@ -74,6 +74,20 @@ export default async function EmployerDashboardPage() {
           </p>
         </div>
 
+        {/* F12: szervezeti profil – a regisztrációkor megadott adatok (a kapcsolattartói cím nem nyilvános) */}
+        <section className="mb-8 rounded-xl border border-gray-200 bg-white px-5 py-4" aria-labelledby="vk-org-profile-heading" data-testid="vk-org-profile">
+          <h2 id="vk-org-profile-heading" className="text-sm font-bold text-gray-800 mb-2">Szervezeti profil</h2>
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[12rem_1fr]">
+            <dt className="text-gray-600">Szervezet neve</dt><dd className="text-gray-900 break-words">{employer.organization_name}</dd>
+            <dt className="text-gray-600">Kapcsolattartó (nem nyilvános)</dt><dd className="text-gray-900 break-all">{employer.contact_email}</dd>
+            <dt className="text-gray-600">Weboldal</dt><dd className="text-gray-900 break-all">{employer.website_url ?? '–'}</dd>
+          </dl>
+          <p className="mt-2 text-xs text-gray-600">
+            {isRejected ? 'Az adatokat a javítás és újrabeküldés során módosíthatod.'
+              : 'Az adatok módosítását a kapcsolattartói címről kérheted; a változást adminisztrátor ellenőrzi.'}
+          </p>
+        </section>
+
         {/* Pending state */}
         {isPending && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 mb-8">
