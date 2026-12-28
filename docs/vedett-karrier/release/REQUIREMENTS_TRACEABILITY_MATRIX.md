@@ -19,7 +19,7 @@ jelent. Windows-, CI- és hosztolt VERIFIED nincs. A részletes F8–F15 mátrix
 | F12 | munkáltatói életciklus böngészőben (1 forgatókönyv), automatikus mentés | employer E2E desktop+mobil 17/17 | VERIFIED |
 | F12 | 12 forgatókönyv teljes életciklusa böngészőben | API-szinten 12/12 (f11-f13-db-test) | IN_PROGRESS |
 | F13 | pilot DB-réteg (meghívás, limit, időtartam, leállítás), alapból inaktív | 20261223000200 · DB/RLS | VERIFIED |
-| F13 | pilot-adminfelület | – | NOT_STARTED |
+| F13 | pilot-adminfelület + résztvevői oldal (meghívó, visszajelzés, hibajelzés, kilépés), napló, export | 20261229000400 · admin-pilot-db-test 67/67 · admin-pilot-browser-e2e 84/84 (desktop+mobil, axe) · `docs/vedett-karrier/f16-f24/D_F13_F20_ADMIN.md` | VERIFIED (LINUX-LOCAL, szintetikus; valódi pilot nem indult) |
 | F14 | 36 hónapos privát pénzügyi modell, 3 forgatókönyv | .vk-private/F14 (korábbi, nem commitolva) | DEFERRED (frissítés hátravan) |
 | F15 | spawn-safe, Git Bash, ESM, útvonalak, BLOCKED_DEPENDENCY, checkpoint | 6+8+3+3 teszt, runner v5 | TESTED (Windows: nem futott) |
 | F15 | Windows CI | docs/…/ci/vk-windows-ci.yml (inaktív) | BLOCKED (tulajdonosi aktiválás) |
@@ -27,7 +27,7 @@ jelent. Windows-, CI- és hosztolt VERIFIED nincs. A részletes F8–F15 mátrix
 | F17 | Karrieriránytű 2.0, fejlődési terv | – | NOT_STARTED |
 | F18 | munkakör- és lehetőségfeltárás bővítése | meglévő /lehetosegek | NOT_STARTED (bővítés) |
 | F19 | preferencialap-bővítés, 10 generálási teszt, PDF-audit | meglévő preferencialap, 7 napos token | NOT_STARTED (bővítés) |
-| F20 | adminfelület bővítése | meglévő munkáltató-jóváhagyás | NOT_STARTED (bővítés) |
+| F20 | egységes adminfelület (kezdőlap, munkáltatók + státusztörténet, munkakör-minőség, lehetőség-moderálás, szakértők, referenciaadat/validáció, technikai állapot, auditnapló) | 20261229000400 · ugyanazok a tesztek + munkáltatói E2E 17/17 ×2 | VERIFIED (LINUX-LOCAL) |
 | F21 | statikus SQL-audit, terhelésmérés | vk-sql-security-audit-f21 (6), load-local.mjs | VERIFIED |
 | F21 | teljes negatív lista egy összevont tesztben | részben: f11-f13-db-test, postgrest-rls-test | IN_PROGRESS |
 | F22 | üzemeltetési automatizáció (health, drift, retention dry-run) | meglévő release preflight | NOT_STARTED |

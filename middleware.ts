@@ -39,6 +39,8 @@ const RATE_RULES: Array<{
   { pattern: /^\/vedett-karrier\/preferencialap\/megosztas\//, limit: 30, windowMs: 60_000, label: "share-token" },
   // Compatibility recompute: 20/perc – nem-trivális DB read
   { pattern: /^\/vedett-karrier\/kompatibilitas\//,            limit: 20, windowMs: 60_000, label: "compat"      },
+  // F13 pilot-meghívó beváltása / visszajelzés: 30/perc (a token 256 bites, ez a terhelés ellen véd)
+  { pattern: /^\/vedett-karrier\/pilot(\/|$)/,                 limit: 30, windowMs: 60_000, label: "vk-pilot"    },
   // Admin API: 30/perc
   { pattern: /^\/api\/admin\//,           limit: 30, windowMs: 60_000, label: "admin-api"     },
   // Összes többi API: 60/perc
@@ -258,7 +260,7 @@ export async function middleware(request: NextRequest) {
   // A megosztott preferencialap személyes adatot tartalmaz.
   // Crawlerek és cache-ek nem tárolhatják.
   // F6: a Karrier személyes oldalai is; a megosztási token Referer-fejlécben sem szivároghat (no-referrer).
-  if (/^\/vedett-karrier\/(preferencialap|munkaprofil|kepessegek|karrieriranytu|kompatibilitas|hozzajarulas|szakertoi-validacio)(\/|$)/.test(path)) {
+  if (/^\/vedett-karrier\/(preferencialap|munkaprofil|kepessegek|karrieriranytu|kompatibilitas|hozzajarulas|szakertoi-validacio|pilot)(\/|$)/.test(path)) {
     response.headers.set("X-Robots-Tag",    "noindex, nofollow");
     response.headers.set("Cache-Control",   "private, no-store");
     response.headers.set("Pragma",          "no-cache");

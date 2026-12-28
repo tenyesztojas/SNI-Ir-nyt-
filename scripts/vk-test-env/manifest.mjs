@@ -35,6 +35,7 @@ const STEPS = [
   { id: 'f9-expert-validation', path: 'supabase/migrations/20261223000000_vedett_karrier_expert_validation.sql', kind: 'F9 (szakértői validáció, additív)', depends_on: ['f5-legal-consent'] },
   { id: 'f11-uncertain-answers', path: 'supabase/migrations/20261223000100_vedett_karrier_uncertain_answers.sql', kind: 'F11 (bizonytalan válaszok, additív)', depends_on: ['f1-atomic'] },
   { id: 'f13-pilot', path: 'supabase/migrations/20261223000200_vedett_karrier_pilot.sql', kind: 'F13 (meghívásos pilot, alapból inaktív)', depends_on: ['f5-legal-consent'] },
+  { id: 'f13-f20-admin-pilot', path: 'supabase/migrations/20261229000400_vedett_karrier_admin_pilot.sql', kind: 'F13 pilotadmin + F20 adminfelület (napló, moderálás, szakértők, additív)', depends_on: ['f13-pilot', 'f9-expert-validation'] },
   { id: 'test-feature-flags', path: 'supabase/test-env/karrier/95_local_feature_flags.sql', kind: 'csak helyi teszt: funkciókapcsolók nyitása (productionben tilos)', depends_on: ['f5-legal-consent'] },
 ]
 
