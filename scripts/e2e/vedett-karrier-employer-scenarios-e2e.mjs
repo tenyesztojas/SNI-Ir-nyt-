@@ -155,7 +155,11 @@ async function adminDecide(adm, org, action, reason) {
     await click(adm, card.getByRole('button', { name: action }))
     await fill(adm, card.locator('textarea'), reason)
     await postDone(adm, () => click(adm, card.getByRole('button', { name: /megerősítése/ })))
-  } else await postDone(adm, () => click(adm, card.getByRole('button', { name: action })))
+  } else {
+    // F20 (integráció): minden admindöntés megerősítést kér
+    await click(adm, card.getByRole('button', { name: action }))
+    await postDone(adm, () => click(adm, card.getByRole('button', { name: /megerősítése/ })))
+  }
   await adm.reload()
 }
 
@@ -228,7 +232,7 @@ async function runScenario(viewport, w, idx, actors) {
 
   await step(3, 'Adminisztrátori jóváhagyás (szintetikus admin, admin felület)', async () => {
     await adminDecide(adm, ORG, 'Jóváhagyás')
-    await adm.locator('li').filter({ hasText: ORG }).getByText('Jóváhagyott').waitFor({ timeout: 10000 })
+    await adm.locator('li').filter({ hasText: ORG }).first().getByText('Jóváhagyott').first().waitFor({ timeout: 10000 })
   })
 
   await step(4, 'Szervezeti profil a munkáltatói felületen', async () => {
@@ -583,7 +587,7 @@ async function globalNegatives(viewport, actors) {
   await g('Felfüggesztett munkáltató nem publikálhat és nem módosíthat (UI + PostgREST), a tartalma nem nyilvános', async () => {
     const sus = actors.suspended
     await adminDecide(adm, sus.org, 'Felfüggesztés', 'E2E-SZINTETIKUS felfüggesztési teszt.')
-    await adm.locator('li').filter({ hasText: sus.org }).getByText('Felfüggesztett').waitFor({ timeout: 10000 })
+    await adm.locator('li').filter({ hasText: sus.org }).first().getByText('Felfüggesztett').first().waitFor({ timeout: 10000 })
     const p = actors.suspendedPage
     await p.goto(`${app}/vedett-karrier/munkaltato`)
     await p.getByText('A munkáltatói fiók fel van függesztve.').waitFor()
@@ -600,7 +604,7 @@ async function globalNegatives(viewport, actors) {
     await sus.c.from('vk_opportunities').update({ description_hu: 'FELTÖRT' }).eq('id', sus.oppId)
     const d = (await db.query(`select description_hu from vk_opportunities where id=$1`, [sus.oppId])).rows[0].description_hu
     expect(!!o.error && d !== 'FELTÖRT', 'felfüggesztett munkáltató PostgREST-en írt')
-    await adminDecide(adm, sus.org, 'Visszaállítás')
+    await adminDecide(adm, sus.org, 'Újraaktiválás')
     expect((await anonStatus(anon, `/vedett-karrier/lehetosegek/${sus.oppId}`)).status === 200, 'visszaállítás után sem nyilvános')
   })
 }

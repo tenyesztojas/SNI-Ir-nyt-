@@ -36,7 +36,7 @@ async function giveConsent(page) {
   if (await pc.isVisible().catch(() => false)) { await pc.check(); await page.getByRole('button', { name: /Hozzájárulok/ }).click(); await page.waitForLoadState('networkidle').catch(() => {}) }
 }
 
-const browser = await chromium.launch(env.E2E_BROWSER_CHANNEL ? { channel: env.E2E_BROWSER_CHANNEL } : {})
+const browser = await chromium.launch(env.VK_CHROMIUM_PATH ? { executablePath: env.VK_CHROMIUM_PATH } : env.E2E_BROWSER_CHANNEL ? { channel: env.E2E_BROWSER_CHANNEL } : {})
 const out = []
 for (const vp of ['desktop', 'mobile']) {
   for (const [who, paths] of Object.entries(PAGES)) {

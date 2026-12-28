@@ -24,10 +24,12 @@ const browser = await chromium.launch(env.VK_CHROMIUM_PATH ? { executablePath: e
 const cookieFor = (s) => ({ name: `sb-${new URL(api).hostname.split('.')[0]}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url'), url: app })
 const PLAN = {
   'uat-uj-felhasznalo': ['/vedett-karrier', '/vedett-karrier/hozzajarulas'],
-  'uat-kitoltott': ['/vedett-karrier', '/vedett-karrier/munkaprofil', '/vedett-karrier/karrieriranytu', '/vedett-karrier/lehetosegek', '/vedett-karrier/preferencialap'],
+  'uat-kitoltott': ['/vedett-karrier', '/vedett-karrier/munkaprofil', '/vedett-karrier/karrieriranytu', '/vedett-karrier/lehetosegek', '/vedett-karrier/preferencialap',
+    '/vedett-karrier/karrieriranytu/fejlodesi-terv', '/vedett-karrier/karrieriranytu/mentett-lehetosegek', '/vedett-karrier/kepessegek', '/vedett-karrier/pilot'],
   'uat-munkaltato': ['/vedett-karrier/munkaltato'],
   'uat-szakerto': ['/vedett-karrier/szakertoi-validacio'],
-  'uat-admin': ['/admin/vedett-karrier/munkaltatok'],
+  'uat-admin': ['/admin/vedett-karrier', '/admin/vedett-karrier/munkaltatok', '/admin/vedett-karrier/munkakorok', '/admin/vedett-karrier/lehetosegek',
+    '/admin/vedett-karrier/szakertok', '/admin/vedett-karrier/referenciaadatok', '/admin/vedett-karrier/pilotok', '/admin/vedett-karrier/naplo'],
 }
 let fail = 0, n = 0
 try {
