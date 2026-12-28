@@ -97,7 +97,11 @@ export async function getJobRolesByEmployerId(employerId: string): Promise<JobRo
   return (data ?? []) as JobRoleRow[]
 }
 
+// F21: URL-ből érkező, nem UUID formátumú azonosító → „nincs ilyen” (404), nem adatbázishiba (500).
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export async function getJobRoleById(roleId: string): Promise<JobRoleRow | null> {
+  if (!UUID_RE.test(roleId)) return null
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('vk_job_roles')
@@ -113,6 +117,7 @@ export async function getJobRoleByIdForEmployer(
   roleId: string,
   employerId: string
 ): Promise<JobRoleRow | null> {
+  if (!UUID_RE.test(roleId)) return null
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('vk_job_roles')

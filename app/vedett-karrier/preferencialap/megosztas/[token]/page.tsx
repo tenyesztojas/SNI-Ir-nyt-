@@ -11,6 +11,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { getSharedPreferenceDocument } from '../../../../../lib/vedett-karrier/preferencialap/data'
+import { isKarrierPersonalOpen } from '@/lib/vedett-karrier/legal/gate'
 
 interface Props {
   params: Promise<{ token: string }>
@@ -18,7 +19,7 @@ interface Props {
 
 export async function generateMetadata(props: Props) {
   const params = await props.params;
-  const doc = await getSharedPreferenceDocument(params.token).catch(() => null)
+  const doc = isKarrierPersonalOpen() ? await getSharedPreferenceDocument(params.token).catch(() => null) : null
   return {
     title: doc ? `${doc.title_hu} – Védett Karrier` : 'Munkakörülményeim – Védett Karrier',
     // Noindex: a share token oldalak személyes adatot tartalmaznak,
@@ -34,6 +35,8 @@ export async function generateMetadata(props: Props) {
 
 export default async function SharedPreferenceDocPage(props: Props) {
   const params = await props.params;
+  // F21: zárt alkalmazás-kapunál a megosztott személyes tartalom sem jelenik meg (a DB-kapu mellett második védelmi réteg)
+  if (!isKarrierPersonalOpen()) notFound()
   const doc = await getSharedPreferenceDocument(params.token).catch(() => null)
   if (!doc) notFound()
 
