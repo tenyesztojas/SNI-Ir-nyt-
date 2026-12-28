@@ -19,6 +19,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join, basename } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { repoRootFrom } from './lib/paths.mjs'
 
 export const PIPELINE_VERSION = '0.6.0-pipeline.1'
 export const sha256 = b => createHash('sha256').update(b).digest('hex')
@@ -252,7 +253,7 @@ const IMPORT_MD = v => `# Referenciaadat ${v} – import és visszaállítás
 async function main() {
   const arg = n => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3)
   const need = n => arg(n) ?? (() => { throw new PipelineError('ARG', `--${n}= kötelező`) })()
-  const root = new URL('../../', import.meta.url).pathname
+  const root = repoRootFrom(import.meta.url, 2)   // fileURLToPath – Windows-on nem `C:\C:\…`
   const methodology = JSON.parse(readFileSync(join(root, 'docs/vedett-karrier/reference/v06-methodology.json'), 'utf8'))
   const mapping = JSON.parse(readFileSync(join(root, 'docs/vedett-karrier/reference/v06-source-mapping.json'), 'utf8'))
   const { VKMM_SUB_DIMENSIONS } = await import(pathToFileURL(join(root, 'lib/vedett-karrier/seed/vkmm-seed.ts')).href)
