@@ -64,7 +64,10 @@ describe('Migrációs verziók', () => {
     const mine = [...hotfix, ...f1, ...f2, ...f4, ...f5, ...f9]
     const versions = files.map(f => f.split('_')[0])
     for (const f of mine) assert.equal(versions.filter(v => v === f.split('_')[0]).length, 1, f)
-    const older = files.filter(f => !mine.includes(f)).map(f => f.split('_')[0].padEnd(14, '0'))
+    // későbbi (F9 utáni) additív Karrier-migrációk: 14 jegyű, egyedi verzió, a fenti F9-migrációk után
+    const later = files.filter(f => /^\d{14}_vedett_karrier_/.test(f) && f.split('_')[0] > '20261223999999')
+    for (const f of later) { assert.equal(versions.filter(v => v === f.split('_')[0]).length, 1, f); for (const y of f9) assert.ok(f > y, `${f} az F9 után fut`) }
+    const older = files.filter(f => !mine.includes(f) && !later.includes(f)).map(f => f.split('_')[0].padEnd(14, '0'))
     for (const f of mine) for (const o of older) assert.ok(f.split('_')[0] > o, `${f} <= ${o}`)
     for (const h of hotfix) for (const x of f1) assert.ok(x > h, 'az F1 a hotfix után fut')
     for (const x of f1) for (const y of f2) assert.ok(y > x, 'az F2 az F1 után fut')

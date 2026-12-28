@@ -56,10 +56,10 @@ test('szűrés, rendezés (bizonytalanság szerint), előrehaladás és követke
   assert.deepEqual(applyFilter(items, mine, FilterInput.parse({})).map(i => i.id), [items[3].id, items[0].id], 'alapból a függők')
   assert.deepEqual(applyFilter(items, mine, FilterInput.parse({ status: 'all', family: 'kert' })).map(i => i.id), [items[3].id])
   assert.deepEqual(applyFilter(items, mine, FilterInput.parse({ status: 'all', q: 'RAKTAR' })).map(i => i.id), [items[1].id], 'kis-nagybetű független keresés')
-  assert.deepEqual(progress(items, mine), { total: 4, pending: 2, accepted: 1, rejected: 1, other: 0, decided: 2 })
+  assert.deepEqual(progress(items, mine), { total: 4, pending: 2, accepted: 1, modified: 0, rejected: 1, unknown_kept: 0, review: 0, decided: 2 })
   assert.equal(nextItem(items, mine)?.id, items[3].id, 'a legbizonytalanabb függő tétel')
   assert.equal(nextItem([items[1]], mine), null)
-  assert.deepEqual(FilterInput.parse({ status: 'hekk' }), { status: 'pending', sort: 'uncertainty', group: 'none' }, 'érvénytelen szűrő → biztonságos alapérték')
+  assert.deepEqual(FilterInput.parse({ status: 'hekk' }), { status: 'pending', unc: 'all', sort: 'uncertainty', group: 'none', p: 0 }, 'érvénytelen szűrő → biztonságos alapérték')
 })
 
 test('CSV export → visszaimport kerek út; módosított sor, ismeretlen sor, duplikátum → hiba; üres döntés → kihagyva', () => {

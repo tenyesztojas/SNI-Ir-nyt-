@@ -4,10 +4,11 @@
  * Jogosultság: szakértő (vk_is_validation_expert) – szerveroldalon ellenőrizve; a DB-guard és az RLS a végső döntő.
  * Nincs automatikus jóváhagyás; a tömeges döntés csak homogén csoportra és explicit megerősítéssel.
  */
+import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '../../supabase/server'
-import { getValidationAccess, listItems } from './data'
-import { DecisionInput, BulkInput, precheckDecision, checkReimport, isHomogeneous, type DecisionInputT } from './model'
+import { getValidationAccess, listItems, myCurrentDecisions, appliedImportWithHash } from './data'
+import { DecisionInput, BulkInput, precheckDecision, checkReimport, isHomogeneous, toImportRows, type DecisionInputT } from './model'
 
 export const PATH = '/vedett-karrier/szakertoi-validacio'
 const DB_ERR = (m: string) => /vk_validation: (.*)/.exec(m)?.[1] ?? 'A döntést az adatbázis elutasította.'
@@ -61,18 +62,53 @@ export async function bulkDecideCore(form: FormData): Promise<string> {
   return (error ? back(batch, { err: DB_ERR(error.message) }) : back(batch, { ok: `${items.length} tétel döntése mentve.` }))
 }
 
-/** Ellenőrzött CSV-visszaimport: előbb csak ellenőriz (mode=check), mentés csak hibátlan fájlnál és explicit kérésre. */
-export async function reimportCore(form: FormData): Promise<string> {
+/**
+ * Ellenőrzött CSV-import, 1. lépés – ELŐNÉZET: sémaellenőrzés, soronkénti ellenőrzés, duplikációk (a jelenlegi döntéssel azonos sor),
+ * ismételt import elleni védelem (fájl-sha256). Semmilyen döntés nem mentődik; az eredmény egy saját, nem módosítható előnézet-rekord.
+ */
+export async function importPreviewCore(form: FormData): Promise<string> {
   const batch = String(form.get('batch') ?? '')
   const acc = await getValidationAccess()
-  if (!acc.userId || !acc.isExpert) return (back(batch, { err: 'Nincs szakértői jogosultság.' }))
+  if (!acc.userId || !acc.isExpert) return back(batch, { err: 'Nincs szakértői jogosultság.' })
   const file = form.get('csv')
-  if (!(file instanceof File) || file.size === 0 || file.size > 2_000_000) return (back(batch, { err: 'Tölts fel egy legfeljebb 2 MB-os CSV-fájlt.' }))
-  const res = checkReimport(await file.text(), await listItems(batch))
-  if (res.errors.length) return (back(batch, { err: `Visszaimport: ${res.errors.length} hibás sor – semmi nem mentődött. Első: ${res.errors[0].line}. sor: ${res.errors[0].message}` }))
-  if (form.get('mode') !== 'apply') return (back(batch, { ok: `Ellenőrzés rendben: ${res.valid.length} döntés menthető, ${res.skipped} sor döntés nélkül. Mentéshez válaszd a „Mentés” módot.` }))
-  let saved = 0; const fails: string[] = []
-  for (const r of res.valid) { const e = await insertDecision(r.input, acc.userId); if (e) fails.push(`${r.itemKey}: ${e}`); else saved++ }
-  revalidatePath(PATH)
-  return (back(batch, fails.length ? { err: `${saved} mentve, ${fails.length} elutasítva. Első: ${fails[0]}` } : { ok: `${saved} döntés mentve a fájlból.` }))
+  if (!(file instanceof File) || file.size === 0 || file.size > 2_000_000) return back(batch, { err: 'Tölts fel egy legfeljebb 2 MB-os CSV-fájlt.' })
+  const buf = Buffer.from(await file.arrayBuffer())
+  const sha = createHash('sha256').update(buf).digest('hex')
+  if (await appliedImportWithHash(batch, acc.userId, sha)) return back(batch, { err: 'Ezt a fájlt (azonos tartalommal) már betöltötted ebbe a csomagba – ismételt import elutasítva.' })
+  const items = await listItems(batch)
+  if (!items.length) return back(batch, { err: 'A csomag nem található vagy üres.' })
+  const res = checkReimport(buf.toString('utf8'), items, 2000, await myCurrentDecisions(batch, acc.userId))
+  const name = (file.name || 'import.csv').split(/[\\/]/).pop()!.replace(/[^\p{L}\p{N}._ -]/gu, '_').slice(0, 200)
+  const supabase = await createClient()
+  const { data, error } = await supabase.from('vk_validation_imports').insert({
+    batch_id: batch, expert_user_id: acc.userId, file_sha256: sha, file_name: name, rows: toImportRows(res.valid),
+    errors: res.errors.slice(0, 500), error_count: res.errors.length, skipped_count: res.skipped, unchanged_count: res.unchanged,
+  }).select('id').single()
+  if (error || !data) return back(batch, { err: DB_ERR(error?.message ?? '') })
+  return back(batch, { import: data.id })
 }
+
+/** 2. lépés – ALKALMAZÁS megerősítés után: egyetlen DB-tranzakció (vk_validation_apply_import); bármely hiba → semmi nem mentődik. */
+export async function importApplyCore(form: FormData): Promise<string> {
+  const batch = String(form.get('batch') ?? ''), id = String(form.get('importId') ?? '')
+  const acc = await getValidationAccess()
+  if (!acc.userId || !acc.isExpert) return back(batch, { err: 'Nincs szakértői jogosultság.' })
+  if (form.get('confirmImport') !== 'on') return back(batch, { import: id, err: 'Az alkalmazáshoz erősítsd meg, hogy az előnézetet átnézted.' })
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('vk_validation_apply_import', { p_import_id: id })
+  revalidatePath(PATH)
+  if (error) return back(batch, { import: id, err: `Az import nem alkalmazható, semmi nem mentődött: ${DB_ERR(error.message)}` })
+  return back(batch, { ok: `Import alkalmazva: ${Number(data ?? 0)} döntés mentve.` })
+}
+
+export async function importCancelCore(form: FormData): Promise<string> {
+  const batch = String(form.get('batch') ?? ''), id = String(form.get('importId') ?? '')
+  const acc = await getValidationAccess()
+  if (!acc.userId) return back(batch, { err: 'Bejelentkezés szükséges.' })
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('vk_validation_cancel_import', { p_import_id: id })
+  return back(batch, error || data !== true ? { err: 'Az előnézet nem vethető el (már lezárva vagy nem a tiéd).' } : { ok: 'Az importelőnézet elvetve, semmi nem mentődött.' })
+}
+
+/** Régi űrlapmező-kompatibilitás: a korábbi „reimport” művelet mostantól mindig csak előnézetet készít. */
+export const reimportCore = importPreviewCore
