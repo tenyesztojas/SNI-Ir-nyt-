@@ -12,6 +12,11 @@
  * Minden fiók szintetikus (@e2e.invalid), a végén törlődik. Kilépés: 0 PASS, 1 FAIL, 2 megtagadva.
  */
 import { writeFileSync } from 'node:fs'
+import { register } from 'node:module'
+// A lib/ TypeScript-modulok kiterjesztés nélkül importálnak (Next/TS-konvenció: '../seed/vkmm-seed'); a natív Node ESM ezt nem
+// oldja fel (Windows 2026-12-28: ERR_MODULE_NOT_FOUND completion.ts → vkmm-seed). A projekt saját loaderét (Next SWC, új függőség
+// nélkül) a dinamikus importok ELŐTT regisztráljuk – így a futás nem függ attól, hogy a hívó megadta-e az --import kapcsolót.
+register('./render/tsx-loader.mjs', import.meta.url)
 import { assertKarrierTestTarget, need } from './_guard.mjs'
 
 if (process.env.VK_TEST_TARGET !== 'local') { console.error('MEGTAGADVA: csak helyi Docker-Supabase-en.'); process.exit(2) }
