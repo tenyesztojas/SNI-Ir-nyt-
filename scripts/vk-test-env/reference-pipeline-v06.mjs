@@ -271,6 +271,10 @@ async function main() {
   const cw = need('crosswalk') === 'from-base' ? crosswalkFromBase(base) : JSON.parse(readFileSync(arg('crosswalk'), 'utf8')).families
   const version = need('version')
   const { data, report } = buildV06({ base, methodology, mapping, subDims: VKMM_SUB_DIMENSIONS, tables, crosswalk: cw, version, date: need('date'), onetVersion: arg('onet-version') ?? '31.0', sourceFiles })
+  // sémahelyesség: a meglévő import-séma (docs/vedett-karrier/f3/reference-import.schema.json) – hibás csomag nem íródik ki
+  const { validateSchema } = await import('./import-reference-data.mjs')
+  const schemaErrors = validateSchema(data)
+  if (schemaErrors.length) throw new PipelineError('SCHEMA', `a csomag nem felel meg az import-sémának (${schemaErrors.length} hiba): ${schemaErrors.slice(0, 5).join('; ')}`)
   const classify = c => report.categories && Object.entries(report.categories).find(([, v]) => v.includes(c))?.[0]
   mkdirSync(out, { recursive: true })
   const w = {}
