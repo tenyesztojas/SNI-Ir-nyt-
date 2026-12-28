@@ -18,7 +18,7 @@ projekt konténereihez/folyamataihoz nem nyúl; a saját stacket a végén leál
 Kimenet: .vk-test-env\e2e-report.md (commit, lépésenként PASS/FAIL/SKIP). Kilépési kód: 0 = minden PASS.
 #>
 [CmdletBinding()]
-param([switch]$Keep, [switch]$Fresh, [switch]$DevServer)
+param([switch]$Keep, [switch]$Fresh, [switch]$DevServer, [switch]$Uat)
 if ($env:VK_E2E_DEV_SERVER -eq "1") { $DevServer = [switch]$true }
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
@@ -86,9 +86,13 @@ $RunId = [guid]::NewGuid().ToString('N')   # futásazonosító: a strukturált e
 # StrictMode-biztos mezőolvasás (hiányzó JSON-mező nem kivétel)
 function JProp($o, [string]$n) { if ($null -ne $o -and $o.PSObject.Properties[$n]) { $o.$n } else { $null } }
 function Lf([string]$n) { ($n -replace '[^A-Za-z0-9]+', '_') }
+$script:UatKeep = @('F8 szintetikus v0.6 csomag (valodi pipeline)')   # UAT-ban is kell: a szakértői köteg forrása
 function Step([string]$name, [scriptblock]$body, [switch]$Independent, [string]$DependsOn) {
   # -Independent: önálló, izolált fixture-ű tesztcsoport – egy másik TESZTcsoport hibája nem hagyja ki,
   # csak az előfeltétel (stack, adatbázis, böngésző, next dev) hibája.
+  # -Uat: tulajdonosi elfogadási mód – a stack, a migrációk, a fiókok és az alkalmazás elindul, az automatizált
+  # tesztcsoportok (ezeket a master runner már lefuttatta) NEM futnak; az eredményük nem PASS, hanem „UAT mód – nem futott”.
+  if ($Uat -and $Independent -and $name -notin $script:UatKeep) { [void]$Results.Add(@($name, 'UAT mód – nem futott')); return }
   if ($script:InfraFailed -or ($script:Failed -and -not $Independent)) { [void]$Results.Add(@($name, 'SKIP (előfeltétel-hiba)')); Write-Host ("{0,-58} SKIP" -f $name); return }
   # -DependsOn: a függő tesztcsoport csak az előfeltétel tényleges PASS-a után fut; különben BLOCKED_DEPENDENCY (nem PASS,
   # és nem önálló alkalmazáshiba – a jelentés külön mutatja)
@@ -134,6 +138,41 @@ function Resumable([string]$name, [scriptblock]$body) {
   Step $name $body
   if (-not $script:Failed -and $script:State) { $script:State.done = @(@($script:State.done) + $name); Save-State }
 }
+function Invoke-Uat {
+  # Egyetlen tulajdonosi elfogadási alkalom: a böngésző megnyílik, a kérdések csak emberi megítélést igényelnek.
+  $url = $env:E2E_BASE_URL; $acc = Join-Path $Base 'uat-accounts.local.md'; $list = Join-Path $Root 'docs\vedett-karrier\release\UAT_ELLENORZOLISTA.md'
+  Write-Host ''; Write-Host '=== TULAJDONOSI ELFOGADÁSI TESZT (UAT) ===' -ForegroundColor Green
+  Write-Host "Alkalmazás: $url  (helyi, szintetikus adatok)"; Write-Host "Fiókok és jelszavak: $acc"; Write-Host "Ellenőrzőlista: $list"
+  try { Start-Process $url } catch { Write-Host "A böngésző nem nyílt meg automatikusan – nyisd meg: $url" }
+  try { Start-Process notepad.exe -ArgumentList "`"$acc`"" } catch {}
+  $q = @(
+    @('1', 'Érthető-e a rendszer (főoldal, bevezetés, hozzájárulás) első használatra?'),
+    @('2', 'Megfelelő-e a vizuális megjelenés (asztali és mobil nézet), illeszkedik-e a Védett Sarok arculatához?'),
+    @('3', 'Logikus-e a munkakereső útja (profil → Karrieriránytű → kompatibilitás → preferencialap)?'),
+    @('4', 'Megfelelő-e a megfogalmazás (nem infantilizáló, nem diagnosztizáló, egyértelmű)?'),
+    @('5', 'Használható-e a munkáltatói felület (munkakör felvétele, automatikus mentés, aktiválás)?'),
+    @('6', 'Hasznos-e a Karrieriránytű és a kompatibilitási magyarázat („Mi hiányzik még?”)?'),
+    @('7', 'Megfelelő-e a preferencialap (kiválasztás, előnézet, PDF, megosztás, visszavonás)?'),
+    @('8', 'Vállalható-e a teljes termékélmény a korlátozott pilothoz (a jogi kapuktól függetlenül)?'))
+  $ans = @()
+  Write-Host ''; Write-Host 'Az ellenőrzőlista végigjárása után válaszolj: I = igen, R = részben, N = nem; utána rövid megjegyzés (Enter: nincs).'
+  foreach ($x in $q) {
+    do { $a = (Read-Host "[$($x[0])] $($x[1]) (I/R/N)").Trim().ToUpperInvariant() } while ($a -notin @('I', 'R', 'N'))
+    $note = Read-Host '    megjegyzés'
+    $ans += [pscustomobject]@{ No = $x[0]; Q = $x[1]; A = $a; Note = $note }
+  }
+  $accepted = -not @($ans | Where-Object { $_.A -ne 'I' }).Count
+  $commit = (Exec-Git @('-C', $Root, 'rev-parse', 'HEAD')).Trim()
+  $lines = @('# Védett Karrier – tulajdonosi elfogadási jegyzőkönyv (UAT, helyi)', '', "- Commit: $commit", "- Futásazonosító: $RunId", "- Időpont: $((Get-Date).ToString('s'))",
+    "- Környezet: helyi Docker-Supabase (project_id $ProjectId), next start ($url), szintetikus fiókok – NEM production", '',
+    '| # | Kérdés | Válasz | Megjegyzés |', '|---|---|---|---|') + ($ans | ForEach-Object { "| $($_.No) | $($_.Q) | $(@{ I = 'igen'; R = 'részben'; N = 'nem' }[$_.A]) | $("$($_.Note)" -replace '\|', '/') |" }) + @('',
+    "Eredmény: $(if ($accepted) { 'ELFOGADVA (tulajdonosi UAT)' } else { 'NEM ELFOGADVA – a „részben”/„nem” válaszok javítást igényelnek' })", '',
+    'A tulajdonosi elfogadás NEM production-telepítési engedély; a jogi, szakértői és production-kapuk változatlanok.')
+  [IO.File]::WriteAllLines((Join-Path $Base 'uat-report.md'), $lines, (New-Object System.Text.UTF8Encoding $true))
+  Write-Host "Jegyzőkönyv: $(Join-Path $Base 'uat-report.md')"
+  if (-not $accepted) { $script:Blocked = $true }
+}
+function Exec-Git([string[]]$a) { $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; try { (& git @a 2>&1 | Out-String) } finally { $ErrorActionPreference = $prev } }
 function Load-Creds { Get-Content (Join-Path $Base 'credentials.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json }
 $SecretEnv = 'VK_TEST_DB_URL', 'VK_TEST_ANON_KEY', 'VK_TEST_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
   'E2E_EMPLOYER_EMAIL', 'E2E_EMPLOYER_PASSWORD', 'E2E_EMPLOYER2_EMAIL', 'E2E_EMPLOYER2_PASSWORD', 'E2E_ADMIN_EMAIL', 'E2E_ADMIN_PASSWORD'
@@ -259,6 +298,14 @@ try {
     $env:E2E_BASE_URL = "http://localhost:$($script:DevPort)"
     $true
   }
+  if ($Uat) {
+    Step 'UAT: szintetikus szerepkörök (helyi)' {
+      $pkg = Join-Path $Root '.vk-test-env\f8-synthetic\out\vk-reference-data-v0.6.0.json'
+      $pa = if (Test-Path -LiteralPath $pkg) { " --package=`"$pkg`"" } else { '' }
+      (Run-Cmd 'uat-setup' "node --import ./scripts/vk-test-env/render/register.mjs scripts/vk-test-env/uat-setup.mjs$pa" 600) -eq 0
+    }
+    if (-not $script:Failed) { Invoke-Uat }
+  }
   foreach ($vp in 'desktop', 'mobile') {
     Step "E2E munkaltatoi folyamat ($vp)" -Independent {
       $n = Lf "E2E munkaltatoi folyamat ($vp)"
@@ -321,7 +368,7 @@ try {
     '| Lépés | Eredmény |', '|---|---|') + ($Results | ForEach-Object { "| $($_[0]) | $($_[1]) |" }) + @('',
     "Böngésző: $(if ($env:E2E_BROWSER_CHANNEL) { 'rendszer Microsoft Edge (msedge)' } else { "Playwright $PwVersion Chromium" })",
     "Folytatott lépések (korábbi PASS, azonos commit és saját DB-konténer): $(if ($Resumed.Count) { $Resumed -join '; ' } else { 'nincs' })", '',
-    "Összesítés: $(if ($Failed) { 'FAIL' } elseif ($Blocked) { 'NEM TELJES (BLOCKED_DEPENDENCY – nem PASS)' } else { 'PASS' })", '', "## Időmérés (E2E-szerver: next $Mode)", '') + $Times
+    "Összesítés: $(if ($Uat) { 'UAT MÓD – automatizált tesztek nem futottak (nem tesztbizonyíték); jegyzőkönyv: uat-report.md' } elseif ($Failed) { 'FAIL' } elseif ($Blocked) { 'NEM TELJES (BLOCKED_DEPENDENCY – nem PASS)' } else { 'PASS' })", '', "## Időmérés (E2E-szerver: next $Mode)", '') + $Times
   # Hibarészletek (nem táblázatsor – a bizonyíték-értékelő csak a táblázatot olvassa): szintetikus helyi adatok
   $det = New-Object System.Collections.ArrayList
   foreach ($vp in 'desktop', 'mobile') {

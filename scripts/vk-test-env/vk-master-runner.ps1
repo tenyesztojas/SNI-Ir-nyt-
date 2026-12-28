@@ -21,7 +21,7 @@ Kilépés: 0 = minden lépés PASS · 3 = nincs FAIL, de van BLOCKED/BLOCKED_DEP
 #>
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$Repo, [Parameter(Mandatory = $true)][string]$ExpectedHead, [string]$Bundle = '',
-      [string]$Branch = 'claude/wizardly-ritchie-cqikhn', [switch]$FetchOnet, [switch]$Fresh, [switch]$Keep)
+      [string]$Branch = 'claude/wizardly-ritchie-cqikhn', [switch]$FetchOnet, [switch]$Fresh, [switch]$Keep, [switch]$Uat)
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
@@ -435,6 +435,17 @@ try {
 } catch { Stop-Run "worktree: $($_.Exception.Message)" }
 
 try {
+if ($Uat) {
+  # UAT – egyetlen tulajdonosi elfogadási alkalom: saját stack, migrációk, szintetikus szerepkörök, next start, böngésző.
+  # A gyermekfolyamat a konzolt örökli (a kérdések láthatók, a válaszok beírhatók); az automatizált tesztek NEM futnak.
+  $q = { param($x) if ($x -match '[\s"]') { '"' + ($x -replace '"', '\"') + '"' } else { $x } }
+  $ua = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Wt 'scripts\vk-test-env\run-e2e-windows.ps1'), '-Uat')
+  if ($Fresh) { $ua += '-Fresh' }
+  $p = Start-Process -FilePath 'powershell.exe' -ArgumentList (($ua | ForEach-Object { & $q $_ }) -join ' ') -WorkingDirectory $Wt -NoNewWindow -Wait -PassThru
+  $ur = Join-Path $Wt '.vk-test-env\uat-report.md'
+  if (Test-Path -LiteralPath $ur) { Copy-Item -Force -LiteralPath $ur -Destination (Join-Path $script:Base 'uat-report.md') }
+  Add-Result 'UAT – tulajdonosi elfogadás (helyi, szintetikus)' $(switch ($p.ExitCode) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "kilépési kód $($p.ExitCode) · jegyzőkönyv: .vk-test-env\uat-report.md · ez NEM automatizált tesztbizonyíték"
+} else {
   # 4–5. referenciaforrások: (-FetchOnet) hivatalos O*NET 31.0, majd keresés – az eredeti repó .vk-test-env\reference mappájában is
   $srcDir = Join-Path $script:Base 'reference\sources'
   if ($FetchOnet) {
@@ -518,6 +529,7 @@ try {
     foreach ($j in 'karrier-browser-e2e.json', 'f11-f13-db.json') { $p = Join-Path $Wt ".vk-test-env\$j"; if (Test-Path $p) { Copy-Item -Force $p (Join-Path $script:Base $j) } }
   } else { Add-Result 'helyi stack + E2E' 'FAIL' "nincs e2e-report.md (kilépési kód $rc) – master-logs\e2e.log" }
   if ($rc -notin 0, 3 -and -not @($results | Where-Object { ($_.Name -like 'E2E:*' -or $_.Name -eq 'helyi stack + E2E') -and $_.Status -eq 'FAIL' }).Count) { Add-Result 'helyi stack + E2E (kilépési kód)' 'FAIL' "kód $rc · master-logs\e2e.log" }
+}   # -Uat else
 } finally {
   # a jelentések a repo .vk-test-env mappájában maradnak; a worktree-t (és csak a saját junctiont) bontjuk
   # hiba esetén a worktree (benne a saját stack munkakönyvtára) a folytatáshoz megmarad
