@@ -93,6 +93,8 @@ const REGISTRY = {
   vk_reference_import_log: 'admin', vk_validation_experts: 'expert', vk_validation_batches: 'expert', vk_validation_items: 'expert',
   vk_validation_decisions: 'expert', vk_validation_events: 'expert', vk_validation_imports: 'expert',
   vk_pilot_programs: 'pilot', vk_pilot_participants: 'pilot', vk_pilot_invitations: 'pilot', vk_pilot_feedback: 'pilot',
+  // F16–F24 (integráció): célzott esetek a C és N szakaszban
+  vk_development_steps: 'personal', vk_saved_opportunities: 'personal', vk_admin_audit_events: 'admin', vk_admin_moderation_holds: 'admin',
   employers: 'legacy',
 }
 const KNOWN_NON_PREFIX = Object.keys(REGISTRY).filter((t) => !/^(vk_|vkmm_)/.test(t))
@@ -207,6 +209,9 @@ try {
      select $1, substr(md5(random()::text),1,12), 'environment', $2, $3, '2'::jsonb, 'value', 'synthetic', substr(md5(random()::text),1,16) from generate_series(1,3) returning id`, [batch, jf.slug, sub[0]])).rows.map((r) => r.id)
   // szintetikus pilot (draft; a pilot_enabled kapu a közös stacken zárt)
   ids.pilot = (await db.query(`insert into vk_pilot_programs (code,title_hu,starts_at,ends_at,max_participants,max_employers,created_by) values ($1,'F21 szintetikus pilot',now(),now()+interval '30 days',5,2,$2) returning id`, [RUN, adm.id])).rows[0].id
+  // F17/F18 személyes sorok A-nak (a saját, hozzájárult kliensével – a RESTRICTIVE kapu is érvényesül)
+  ids.A.step = must(await seekerA.c.from('vk_development_steps').insert({ user_id: seekerA.id, title_hu: `F21 TITKOS lépés ${RUN}` }).select('id').single(), 'A fejlődési lépés').id
+  ids.A.saved = must(await seekerA.c.from('vk_saved_opportunities').insert({ user_id: seekerA.id, opportunity_id: ids.EA.opp, note_hu: 'F21 TITKOS mentés' }).select('id').single(), 'A mentett lehetőség').id
   console.log(`INFO: fixture kész (${RUN}, ${Object.keys(users).length} fiók)`)
 
   // ═════════ B – generikus próbák minden felderített táblán ═════════
@@ -232,8 +237,25 @@ try {
     return (r.rows.length === 1 && r.rows[0].id === ids.EA.opp) || `látható: ${r.rows.map((x) => x.id).join(',')}`
   })
 
+  // ═════════ N – F13/F20 admin-táblák (célzott): nem admin semmilyen szerepben nem olvas/ír ═════════
+  for (const t of ['vk_admin_audit_events', 'vk_admin_moderation_holds']) {
+    for (const [label, u] of [['munkakereső', seekerA], ['munkáltató', empA], ['szakértő', expert]]) {
+      await check(`N ${t}: ${label} nem lát sort (PostgREST)`, async () => none(await u.c.from(t).select('*').limit(5)))
+      await check(`N ${t}: ${label} nem szúrhat be (PostgREST)`, async () => {
+        const row = t === 'vk_admin_audit_events' ? { action: 'f21.forged_entry', target_kind: 'pilot', target_id: 'x' } : { target_kind: 'opportunity', target_id: ids.EA.opp, reason: 'F21 hamis zárolási kísérlet' }
+        const r = await u.c.from(t).insert(row).select('*'); return deniedOrNone(r)
+      })
+    }
+  }
+  await check('N vk_admin_audit_events: append-only – még a DB-tulajdonos UPDATE-je is elutasítva', async () => {
+    await db.query('begin')
+    try { await db.query(`insert into vk_admin_audit_events (action,target_kind,target_id) values ('f21.append_probe','pilot','x')`); await db.query(`update vk_admin_audit_events set target_id = 'y' where action = 'f21.append_probe'`); return 'UPDATE engedélyezett' }
+    catch { return true } finally { await db.query('rollback') }
+  })
+
+
   // ═════════ C – más felhasználó adatai (valódi PostgREST, ID-manipuláció) ═════════
-  const personalById = [['career_profiles', ids.A.profile], ['career_interests', ids.A.interest], ['user_skills', ids.A.skill], ['work_preference_documents', ids.A.doc], ['vk_compatibility_results', ids.A.compat]]
+  const personalById = [['career_profiles', ids.A.profile], ['career_interests', ids.A.interest], ['user_skills', ids.A.skill], ['work_preference_documents', ids.A.doc], ['vk_compatibility_results', ids.A.compat], ['vk_development_steps', ids.A.step], ['vk_saved_opportunities', ids.A.saved]]
   for (const [t, id] of personalById) {
     await check(`C ${t}: B nem olvassa A sorát azonosítóval`, async () => none(await seekerB.c.from(t).select('*').eq('id', id)))
     await check(`C ${t}: B nem módosíthatja A sorát`, async () => { const r = await seekerB.c.from(t).update({ updated_at: new Date().toISOString() }).eq('id', id).select('id'); return deniedOrNone(r) })
