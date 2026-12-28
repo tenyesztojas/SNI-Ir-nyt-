@@ -6,7 +6,7 @@ függvénye kezeli (Windows: New-Item -ItemType Junction; máshol szimbolikus li
 #>
 param([string]$Runner)
 $ErrorActionPreference = 'Stop'
-$Utf8 = New-Object System.Text.UTF8Encoding $false
+$Utf8 = New-Object System.Text.UTF8Encoding $false; $Utf8Bom = New-Object System.Text.UTF8Encoding $true
 $runner = if ($Runner) { $Runner } else { Join-Path $PSScriptRoot '..\vk-master-runner.ps1' }
 $runnerText = Get-Content (Resolve-Path $runner).Path -Raw -Encoding UTF8
 $ast = [System.Management.Automation.Language.Parser]::ParseInput($runnerText, [ref]$null, [ref]$null)
@@ -116,6 +116,33 @@ try {
   Remove-Worktree $repo $wt
   Ok (& $nmOk) 'régi junctionos worktree bontása: a repó node_modules érintetlen'
 
+  # V5. v3 → v4/v5 átállás: a régi worktree-ben VALÓDI node_modules mappa (nem junction)
+  $script:Quarantined = @(); $script:QuarantineDir = $null
+  # (a) tiszta npm-telepítés → törölhető (regenerálható), a módosított/nem követett fájlok SHA256-tal karanténba kerülnek
+  $o = New-Worktree $repo $wt $c2
+  $nmW = Join-Path $wt 'node_modules'; New-Item -ItemType Directory (Join-Path $nmW 'pkg') -Force | Out-Null
+  Set-Content (Join-Path $nmW '.package-lock.json') '{}'; Set-Content (Join-Path $nmW 'pkg\index.js') 'x'
+  Set-Content (Join-Path $wt 'a.txt') 'helyi módosítás'; Set-Content (Join-Path $wt 'uj-jegyzet.txt') 'nem mentett'
+  Remove-Worktree $repo $wt
+  $qc = if ($script:QuarantineDir) { Join-Path $script:QuarantineDir 'worktree-changes' } else { '' }
+  Ok ((-not (Get-WorktreeInfo $repo $wt).Registered) -and -not (Test-Path $wt)) 'v3→v5: valódi (tiszta npm) node_modules-os régi worktree biztonságosan bontva'
+  Ok ($qc -and ((Get-Content (Join-Path $qc 'a.txt') -Raw).Trim() -eq 'helyi módosítás') -and (Test-Path (Join-Path $qc 'uj-jegyzet.txt')) -and (Test-Path (Join-Path $qc 'MANIFEST.json'))) 'v3→v5: módosított és nem mentett fájlok SHA256-manifesttel a karanténban'
+  Ok (& $nmOk) 'v3→v5: a repó node_modules érintetlen'
+  # (b) ismeretlen tartalmú node_modules (nincs .package-lock.json) → ÁTNEVEZÉS a karanténba, semmi nem törlődik
+  $script:QuarantineDir = $null
+  $o = New-Worktree $repo $wt $c2; New-Item -ItemType Directory (Join-Path $wt 'node_modules') -Force | Out-Null; Set-Content (Join-Path $wt 'node_modules\egyedi.txt') 'egyedi'
+  Remove-Worktree $repo $wt
+  Ok ((-not (Test-Path $wt)) -and $script:QuarantineDir -and ((Get-Content (Join-Path $script:QuarantineDir 'node_modules\egyedi.txt') -Raw).Trim() -eq 'egyedi')) 'v3→v5: ismeretlen tartalmú node_modules karanténba helyezve (adatvesztés nélkül)'
+  # (c) junction a valódi node_modules BELSEJÉBEN → karantén, a junction célja érintetlen
+  $script:QuarantineDir = $null
+  $ext = Join-Path $tmp 'kulso-cel'; New-Item -ItemType Directory $ext | Out-Null; Set-Content (Join-Path $ext 'ne-torold.txt') 'k'
+  $o = New-Worktree $repo $wt $c2; New-Item -ItemType Directory (Join-Path $wt 'node_modules') -Force | Out-Null; Set-Content (Join-Path $wt 'node_modules\.package-lock.json') '{}'
+  New-Junction (Join-Path $wt 'node_modules\link') $ext
+  Remove-Worktree $repo $wt
+  Ok ((-not (Test-Path $wt)) -and (Test-Path (Join-Path $ext 'ne-torold.txt')) -and $script:QuarantineDir -and (Test-Path (Join-Path $script:QuarantineDir 'node_modules\.package-lock.json'))) 'v3→v5: junctiont tartalmazó node_modules karanténba, a külső cél érintetlen'
+  Ok (& $nmOk) 'v3→v5: a repó node_modules mindhárom esetben érintetlen'
+  Ok ((& $foreignState) -eq $foreignBefore) 'v3→v5: idegen worktree-k regisztrációja változatlan'
+
   # I–J. idegen munkaterületek
   Ok ((Throws { Remove-Worktree $repo $foreign } 'nem saját') -and (Test-Path $foreign)) 'idegen worktree-útvonal: elutasítva, nem törlődött'
   [void](Git @('-C', $repo, 'worktree', 'add', '--detach', $wt, $c1))   # idegen, REGISZTRÁLT wt-master tulajdonosi rekord nélkül
@@ -143,5 +170,5 @@ try {
   if ($sleeper -and -not $sleeper.HasExited) { try { $sleeper.Kill() } catch {} }
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }
-Write-Host ''; Write-Host "WORKTREE-BIZTONSÁG v4: $(if ($fail) { 'FAIL' } else { 'PASS' }) ($($n - $fail)/$n) · PowerShell $($PSVersionTable.PSVersion) · $(if ($env:OS -eq 'Windows_NT') { 'Windows junction' } else { 'nem Windows: szimbolikus link' })"
+Write-Host ''; Write-Host "WORKTREE-BIZTONSÁG v5: $(if ($fail) { 'FAIL' } else { 'PASS' }) ($($n - $fail)/$n) · PowerShell $($PSVersionTable.PSVersion) · $(if ($env:OS -eq 'Windows_NT') { 'Windows junction' } else { 'nem Windows: szimbolikus link' })"
 exit $(if ($fail) { 1 } else { 0 })

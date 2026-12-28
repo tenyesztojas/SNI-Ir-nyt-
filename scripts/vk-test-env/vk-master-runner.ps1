@@ -25,6 +25,8 @@ param([Parameter(Mandatory = $true)][string]$Repo, [Parameter(Mandatory = $true)
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
+$Utf8Bom = New-Object System.Text.UTF8Encoding $true   # jelentés: BOM-mal, hogy a PowerShell 5.1 Get-Content is helyesen olvassa
+$script:Quarantined = @(); $script:QuarantineDir = $null
 [Console]::OutputEncoding = $Utf8; $OutputEncoding = $Utf8
 $ProdBase = '0a57e17a65cead2ac80b9f82a557ed6786d29d18'
 $Deny = @('swrhxhbjkrbjrhlcepjb', 'csyjctsgmmxubibwrapv')
@@ -196,6 +198,67 @@ function Remove-OwnAdminEntry($repo, $wt, $owner) {   # célzott „prune”: KI
   if ((Norm-Path $pointed) -ne (Norm-Path (Join-Path $wt '.git'))) { throw 'az admin-bejegyzés nem a saját worktree-re mutat – STOP' }
   Remove-Item -LiteralPath $admin -Recurse -Force
 }
+function Get-QuarantineDir {   # adatvesztésmentes karantén: a gitignore-olt .vk-test-env alatt, futásonként egyedi mappa
+  if (-not $script:QuarantineDir) { $script:QuarantineDir = Join-Path $script:Base ('quarantine\' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 6)) }
+  if (-not (Test-Path -LiteralPath $script:QuarantineDir)) { [void](New-Item -ItemType Directory -Path $script:QuarantineDir -Force) }
+  Assert-SafePath $script:QuarantineDir
+  $script:QuarantineDir
+}
+function Save-WorktreeChanges($repo, $wt) {
+  # v5: bontás előtt a worktree minden módosított és nem követett (nem ignorált) fájlja SHA256-tal a karanténba kerül.
+  # node_modules / .next / .vk-test-env ignorált (regenerálható) – nem érinti. Hibás olvasás → STOP, nincs törlés.
+  $r = Git @('-C', $wt, 'status', '--porcelain=v1', '-z', '--untracked-files=all') 120
+  if ($r.Code -ne 0) { throw "a worktree állapota nem olvasható (git status) – nem bontom: $($r.Err.Trim())" }
+  $items = @("$($r.Out)" -split "`0" | Where-Object { $_ })
+  $files = @(); $skipNext = $false
+  foreach ($e in $items) {
+    if ($skipNext) { $skipNext = $false; continue }
+    if ($e.Length -lt 4) { continue }
+    $x = $e.Substring(0, 2); $rel = $e.Substring(3)
+    if ($x[0] -eq 'R' -or $x[0] -eq 'C') { $skipNext = $true }      # -z: átnevezésnél a régi név külön elem
+    if ($x -match 'D') { continue }                                  # törölt fájl: nincs mit menteni
+    $src = Join-Path $wt $rel
+    if (Test-Path -LiteralPath $src -PathType Leaf) { $files += $rel }
+  }
+  if (-not $files.Count) { return 0 }
+  $q = Join-Path (Get-QuarantineDir) 'worktree-changes'
+  $manifest = @()
+  foreach ($rel in $files) {
+    $src = Join-Path $wt $rel; $dst = Join-Path $q $rel
+    [void](New-Item -ItemType Directory -Path (Split-Path $dst) -Force)
+    Copy-Item -LiteralPath $src -Destination $dst -Force
+    $h1 = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash; $h2 = (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash
+    if ($h1 -ne $h2) { throw "karantén-másolat eltér: $rel – nem bontom" }
+    $manifest += [pscustomobject]@{ path = $rel; sha256 = $h1 }
+  }
+  [IO.File]::WriteAllText((Join-Path $q 'MANIFEST.json'), ($manifest | ConvertTo-Json -Depth 3), $Utf8Bom)
+  $script:Quarantined += "worktree-változások: $($files.Count) fájl → $q"
+  $files.Count
+}
+function Clear-WorktreeDeps($repo, $wt) {
+  # v5: a worktree node_modules-a háromféle lehet:
+  #   - junction/link (v3)  → csak a hivatkozás bontódik, ha a célja a repó node_modules-a (Remove-Junction);
+  #   - valódi mappa, tiszta npm-telepítés (.package-lock.json, nincs benne reparse point) → regenerálható, törölhető;
+  #   - valódi mappa, ismeretlen tartalommal (nincs .package-lock.json vagy van benne junction/link) → ÁTNEVEZÉS a karanténba
+  #     (ugyanazon a köteten, adatvesztés nélkül), semmi nem törlődik. A repó node_modules-át egyik ág sem érinti.
+  $nm = Join-Path $wt 'node_modules'
+  if (-not (Test-Path -LiteralPath $nm)) { return 'nincs' }
+  if (Test-Reparse $nm) { Remove-Junction $nm (Join-Path $repo 'node_modules'); return 'junction bontva' }
+  $rp = @(Get-ChildItem -LiteralPath $nm -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue | Select-Object -First 1)
+  $clean = (Test-Path -LiteralPath (Join-Path $nm '.package-lock.json') -PathType Leaf) -and -not $rp.Count
+  if ($clean) {
+    Remove-Item -LiteralPath $nm -Recurse -Force
+    if (Test-Path -LiteralPath $nm) { throw "a saját node_modules nem törölhető: $nm" }
+    $script:Quarantined += 'régi saját node_modules (tiszta npm-telepítés): törölve, a lockfile-ból újraépül'
+    return 'npm-telepítés törölve'
+  }
+  $dst = Join-Path (Get-QuarantineDir) 'node_modules'
+  [IO.Directory]::Move($nm, $dst)
+  if ((Test-Path -LiteralPath $nm) -or -not (Test-Path -LiteralPath $dst)) { throw "a node_modules karanténba helyezése nem sikerült: $nm" }
+  $why = if ($rp.Count) { "reparse point: $($rp[0].FullName.Substring($nm.Length))" } else { 'nincs .package-lock.json' }
+  $script:Quarantined += "ismeretlen tartalmú node_modules ($why) → karantén: $dst"
+  'karanténba helyezve'
+}
 function Remove-Worktree($repo, $wt) {
   Assert-OwnWorktreePath $wt; Assert-SafePath $repo; Assert-SafePath $wt
   $i = Get-WorktreeInfo $repo $wt
@@ -204,7 +267,7 @@ function Remove-Worktree($repo, $wt) {
   $before = Get-RepoSnapshot $repo $wt
   if ($i.Registered) { Release-OwnLock $repo $wt $o $i }
   Assert-NoActiveUse $wt
-  if ($i.Exists) { Remove-Junction (Join-Path $wt 'node_modules') (Join-Path $repo 'node_modules') }
+  if ($i.Exists) { [void](Save-WorktreeChanges $repo $wt); [void](Clear-WorktreeDeps $repo $wt) }
   if ($i.Registered -and $i.Exists) {
     $r = Git @('-C', $repo, 'worktree', 'remove', '--force', $wt) 300; if ($r.Code -ne 0) { throw "git worktree remove sikertelen: $($r.Err.Trim())" }
   } elseif ($i.Registered) { Remove-OwnAdminEntry $repo $wt $o }   # nem létező, de regisztrált saját worktree
@@ -271,7 +334,7 @@ function Write-Report {
   $dv = Exec 'docker' @('version', '--format', '{{.Server.Version}}') 30
   $res = Get-OwnResources
   $nmAfter = if (Test-Path (Join-Path $Repo 'node_modules')) { @(Get-ChildItem -Force (Join-Path $Repo 'node_modules')).Count } else { -1 }
-  $lines = @('# Védett Karrier – F8–F15 master runner v4 (natív Windows, helyi)', '',
+  $lines = @('# Védett Karrier – F8–F15 master runner v5 (natív Windows, helyi)', '',
     "- Commit: $ExpectedHead", "- Futásazonosító: $($script:RunId)", "- Kezdés: $($script:RunStart.ToString('s')) · jelentés: $((Get-Date).ToString('s')) (helyi idő)",
     "- Gép: $env:COMPUTERNAME · $os · PowerShell $($PSVersionTable.PSVersion) · node $((Exec 'node' @('-v')).Out.Trim()) · $((Git @('--version')).Out.Trim()) · Docker $("$($dv.Out)".Trim())",
     '- Bizonyítékkategória: LOCAL-WINDOWS (nem hosztolt; production-bizonyítékként nem fogadható el)', '',
@@ -288,12 +351,13 @@ function Write-Report {
     "- Saját Docker-konténerek (vk-karrier-parity): $(if ($res.Containers.Count) { $res.Containers -join ', ' } else { 'nincs' })",
     "- Saját folyamatok a worktree-ben: $(if ($res.Processes.Count) { $res.Processes -join ', ' } else { 'nincs' })",
     "- Eredeti repó node_modules bejegyzésszáma: előtte $nmRepoBefore · utána $nmAfter ($(if ($nmRepoBefore -eq $nmAfter) { 'változatlan' } else { 'ELTÉR' }))",
+    "- Karantén (adatvesztésmentes, .vk-test-env\quarantine): $(if (@($script:Quarantined).Count) { @($script:Quarantined) -join '; ' } else { 'nem volt szükség' })",
     '- Naplók: master-logs\ (relatív a repó .vk-test-env mappájához); E2E: e2e-report.md, master-logs\e2e.log')
-  [IO.File]::WriteAllLines((Join-Path $script:Base 'master-report.md'), $lines, $Utf8)
+  [IO.File]::WriteAllLines((Join-Path $script:Base 'master-report.md'), $lines, $Utf8Bom)
   $j = [ordered]@{ run_id = $script:RunId; commit = $ExpectedHead; started = $script:RunStart.ToString('o'); finished = (Get-Date).ToString('o'); overall = $overall
     results = @($results | ForEach-Object { [ordered]@{ name = $_.Name; status = $_.Status; detail = $_.Detail } }); own_containers = $res.Containers; own_processes = $res.Processes
-    repo_node_modules = @{ before = $nmRepoBefore; after = $nmAfter } }
-  [IO.File]::WriteAllText((Join-Path $script:Base 'master-report.json'), ($j | ConvertTo-Json -Depth 5), $Utf8)
+    repo_node_modules = @{ before = $nmRepoBefore; after = $nmAfter }; quarantine = @($script:Quarantined) }
+  [IO.File]::WriteAllText((Join-Path $script:Base 'master-report.json'), ($j | ConvertTo-Json -Depth 5), $Utf8Bom)
 }
 function Stop-Run($msg) { Add-Result 'STOP' 'FAIL' $msg; Write-Report; exit 1 }
 

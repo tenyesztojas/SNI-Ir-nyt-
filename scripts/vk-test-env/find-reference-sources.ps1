@@ -13,6 +13,8 @@ Nyers KSH/O*NET/ESCO forrás commitolása és publikálása TILOS. Kilépés: 0 
 param([string[]]$ExtraDir = @(), [string]$Report, [string]$RepoRoot)
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
+# UTF-8 kimenet: a master runner a gyermek stdout-ját UTF-8-ként olvassa (PS 5.1 alapból OEM-kódlappal írna → hibás ékezetek)
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; $OutputEncoding = [Console]::OutputEncoding
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Dest = Join-Path $Root '.vk-test-env\reference\sources'
@@ -109,5 +111,5 @@ if (-not $pipelineReady) { Write-Host 'Az F8.4 (v0.6 valódi forrásokból) a hi
 elseif ($overall -ne 'PASS') { Write-Host 'A v0.6 pipeline bemenete teljes; a többi forrás (ESCO, KSH FEOR–ISCO, F3) hiánya a v0.6-ot nem blokkolja, de a forrásállapot nem PASS.' }
 New-Item -ItemType Directory -Force -Path (Split-Path $Report) | Out-Null
 $json = [ordered]@{ at = (Get-Date).ToUniversalTime().ToString('o'); overall = $overall; pipeline_ready = $pipelineReady; searched_dirs = $Searched.Count; searched = $Searched; sources = $results } | ConvertTo-Json -Depth 4
-[System.IO.File]::WriteAllText($Report, $json, (New-Object System.Text.UTF8Encoding $false))
+[System.IO.File]::WriteAllText($Report, $json, (New-Object System.Text.UTF8Encoding $true))   # BOM: PS 5.1 Get-Content is helyesen olvassa
 exit $(if ($anyFail) { 1 } elseif ($anyMissing) { 3 } else { 0 })
