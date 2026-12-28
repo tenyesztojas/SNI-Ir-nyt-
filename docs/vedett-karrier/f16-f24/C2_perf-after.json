@@ -1,0 +1,73 @@
+{
+  "kind": "LOCAL request count (nem production-garancia)",
+  "app": "http://127.0.0.1:3204",
+  "n": 10,
+  "pages": [
+    {
+      "path": "/vedett-karrier/karrieriranytu",
+      "status": {
+        "200": 10
+      },
+      "supabase_http_per_request": 13,
+      "postgrest_per_request": 11,
+      "auth_per_request": 2,
+      "db_xact_per_request_noisy": 55.1,
+      "breakdown": {
+        "auth:user": 2,
+        "rest:profiles": 1,
+        "rpc:vk_personalization_active": 1,
+        "rest:community_connections": 1,
+        "rest:job_families": 1,
+        "rest:skills": 1,
+        "rest:user_skills": 1,
+        "rest:career_interests": 1,
+        "rest:career_profiles": 1,
+        "rest:job_family_env_profile": 1,
+        "rest:job_family_skills": 1,
+        "rest:community_threads": 1
+      }
+    },
+    {
+      "path": "/vedett-karrier/lehetosegek",
+      "status": {
+        "200": 10
+      },
+      "supabase_http_per_request": 12,
+      "postgrest_per_request": 10,
+      "auth_per_request": 2,
+      "db_xact_per_request_noisy": 44.2,
+      "breakdown": {
+        "auth:user": 2,
+        "rest:vk_opportunities": 1,
+        "rest:profiles": 1,
+        "rpc:vk_personalization_active": 1,
+        "rest:job_role_env_values": 1,
+        "rest:vk_job_role_env_unknowns": 1,
+        "rest:job_families": 1,
+        "rest:vk_job_roles": 1,
+        "rest:community_connections": 1,
+        "rest:community_threads": 1,
+        "rest:vk_saved_opportunities": 1
+      }
+    },
+    {
+      "path": "/vedett-karrier/karrieriranytu/fejlodesi-terv",
+      "status": {
+        "200": 10
+      },
+      "supabase_http_per_request": 8,
+      "postgrest_per_request": 6,
+      "auth_per_request": 2,
+      "db_xact_per_request_noisy": 28.7,
+      "breakdown": {
+        "auth:user": 2,
+        "rest:profiles": 1,
+        "rpc:vk_personalization_active": 1,
+        "rest:community_connections": 1,
+        "rest:vk_development_steps": 1,
+        "rest:job_families": 1,
+        "rest:community_threads": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,296 @@
+{
+  "kind": "LINUX-LOCAL browser E2E",
+  "app": "http://127.0.0.1:3204",
+  "tag": "c2e2e-1798493295382",
+  "passed": 71,
+  "total": 71,
+  "results": [
+    {
+      "name": "[desktop 1280] F17 Karrieriránytű betölt",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 adateredet-jelmagyarázat: dokumentált / előzetes / saját válasz / bizonytalan következtetés",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 munkakörnyezeti preferenciák (saját válasz) megjelennek, a bizonytalan válasz semlegesen",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 erősségek és fejleszthető képességek; a képességhiány nem alkalmatlanság",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 nincs százalék, pontszám, „legjobb találat”",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 részletek: bizonytalanságok, kérdések, alternatívák, következő lépések",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 Karrieriránytű: axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/karrieriranytu)",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 érdeklődés-alapú felfedezési nézet",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 2 munkatípus összehasonlítása egymás mellett",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 összehasonlítás: axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/osszehasonlitas)",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 egy munkatípussal az összehasonlítás nem indul (érthető üzenet)",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 terv: nem kötelező, nem minősít, nem ígér állást",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 fejlődési terv (üres): axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/fejlodesi-terv)",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 terv: lépés mentése, szüneteltetés, újratöltés után megmarad (DB)",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 fejlődési terv (lépésekkel): axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/fejlodesi-terv)",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F17 terv: lépés törölhető",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 szűrés: a megfelelő látszik, az eltérő kiesik, a hiányzó adatú külön csoportban marad (ismeretlen ≠ nem felel meg)",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 a szűrő állapota megmarad",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 lehetőségek (szűrve): axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/lehetosegek?…)",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 összetett szűrés (távmunka + részmunkaidő + munkarend)",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 mentés: DB-be kerül, a gomb állapota frissül",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 mentett lehetőségek oldal",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 mentett lehetőségek: axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/mentett-lehetosegek)",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 részletes munkakörnyezet, aktualitás, hiányzó információ, tisztázandó kérdések",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 a belső munkáltatói megjegyzés és a telephely címe nem jelenik meg",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 jelentkezés a munkáltató külső csatornáján (nincs ATS)",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 lehetőség részletei: axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/lehetosegek/[id])",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 2 lehetőség összehasonlítása (hiányzó adat semlegesen)",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 lehetőség-összehasonlítás: axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/lehetosegek/osszehasonlitas)",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] F18 mentés eltávolítható",
+      "pass": true
+    },
+    {
+      "name": "[desktop 1280] nincs kliensoldali JavaScript-hiba",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 Karrieriránytű betölt",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 adateredet-jelmagyarázat: dokumentált / előzetes / saját válasz / bizonytalan következtetés",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 munkakörnyezeti preferenciák (saját válasz) megjelennek, a bizonytalan válasz semlegesen",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 erősségek és fejleszthető képességek; a képességhiány nem alkalmatlanság",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 nincs százalék, pontszám, „legjobb találat”",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 részletek: bizonytalanságok, kérdések, alternatívák, következő lépések",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 Karrieriránytű: axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/karrieriranytu)",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 érdeklődés-alapú felfedezési nézet",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 2 munkatípus összehasonlítása egymás mellett",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 összehasonlítás: axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/osszehasonlitas)",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 egy munkatípussal az összehasonlítás nem indul (érthető üzenet)",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 terv: nem kötelező, nem minősít, nem ígér állást",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 fejlődési terv (üres): axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/fejlodesi-terv)",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 terv: lépés mentése, szüneteltetés, újratöltés után megmarad (DB)",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 fejlődési terv (lépésekkel): axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/fejlodesi-terv)",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F17 terv: lépés törölhető",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 szűrés: a megfelelő látszik, az eltérő kiesik, a hiányzó adatú külön csoportban marad (ismeretlen ≠ nem felel meg)",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 a szűrő állapota megmarad",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 lehetőségek (szűrve): axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/lehetosegek?…)",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 összetett szűrés (távmunka + részmunkaidő + munkarend)",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 mentés: DB-be kerül, a gomb állapota frissül",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 mentett lehetőségek oldal",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 mentett lehetőségek: axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/mentett-lehetosegek)",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 részletes munkakörnyezet, aktualitás, hiányzó információ, tisztázandó kérdések",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 a belső munkáltatói megjegyzés és a telephely címe nem jelenik meg",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 jelentkezés a munkáltató külső csatornáján (nincs ATS)",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 lehetőség részletei: axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/lehetosegek/[id])",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 2 lehetőség összehasonlítása (hiányzó adat semlegesen)",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 lehetőség-összehasonlítás: axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/lehetosegek/osszehasonlitas)",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] F18 mentés eltávolítható",
+      "pass": true
+    },
+    {
+      "name": "[mobil 375] nincs kliensoldali JavaScript-hiba",
+      "pass": true
+    },
+    {
+      "name": "anon: a lehetőségek nyilvánosak, mentéshez bejelentkezés kell",
+      "pass": true
+    },
+    {
+      "name": "anon lehetőségek: axe serious/critical 0, nincs vízszintes túllógás a fő tartalomban, egy main (/lehetosegek)",
+      "pass": true
+    },
+    {
+      "name": "anon: /vedett-karrier/karrieriranytu → bejelentkezés",
+      "pass": true
+    },
+    {
+      "name": "anon: /vedett-karrier/karrieriranytu/fejlodesi-terv → bejelentkezés",
+      "pass": true
+    },
+    {
+      "name": "anon: /vedett-karrier/karrieriranytu/mentett-lehetosegek → bejelentkezés",
+      "pass": true
+    },
+    {
+      "name": "anon: /vedett-karrier/karrieriranytu/osszehasonlitas?csaladok=a&csaladok=b → bejelentkezés",
+      "pass": true
+    },
+    {
+      "name": "a személyes oldalak nem gyorsítótárazhatók és nem indexelhetők",
+      "pass": true
+    },
+    {
+      "name": "hozzájárulás nélkül: a fejlődési terv a hozzájárulási oldalra irányít",
+      "pass": true
+    },
+    {
+      "name": "hozzájárulás nélkül: mentés helyett tájékoztatás",
+      "pass": true
+    }
+  ],
+  "findings": [
+    "közös fejléc: color-contrast – <a class=\"ml-2 inline-flex items-center rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-bold text-white shadow-md "
+  ]
+}

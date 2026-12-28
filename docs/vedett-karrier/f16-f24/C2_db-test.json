@@ -1,0 +1,148 @@
+{
+  "kind": "LINUX-LOCAL DB/RLS",
+  "tag": "c2db-1798492708321",
+  "passed": 35,
+  "total": 35,
+  "results": [
+    {
+      "name": "terv: a tulajdonos létrehozhat lépést",
+      "pass": true
+    },
+    {
+      "name": "terv: a tulajdonos olvassa a saját lépését",
+      "pass": true
+    },
+    {
+      "name": "terv: a tulajdonos szüneteltetheti (megszakítható)",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV terv: más felhasználó nem látja a lépést",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV terv: más felhasználó nem módosíthatja",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV terv: más felhasználó nem törölheti",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV terv: más nevében nem szúrható be lépés",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV terv: a tulajdonos nem adható át",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV terv: anon nem olvas és nem ír",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV terv: a munkáltató nem látja",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV terv: túl hosszú cím elutasítva",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV terv: ismeretlen (minősítő) állapot elutasítva",
+      "pass": true
+    },
+    {
+      "name": "terv: felső korlát 30 lépés",
+      "pass": true
+    },
+    {
+      "name": "mentés: a tulajdonos menthet aktív, nyilvános lehetőséget",
+      "pass": true
+    },
+    {
+      "name": "mentés: ugyanaz a lehetőség csak egyszer",
+      "pass": true
+    },
+    {
+      "name": "mentés: saját megjegyzés módosítható",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV mentés: a lehetőség-hivatkozás nem cserélhető",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV mentés: más felhasználó nem látja a mentést",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV mentés: a lehetőség munkáltatója sem látja, ki mentette",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV mentés: anon nem látja",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV mentés: más felhasználó nem törölheti",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV mentés: más nevében nem menthető",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV mentés: lezárt (nem nyilvános) lehetőség nem menthető",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV mentés: piszkozat lehetőség nem menthető (nem is látható)",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV kapu: személyre szabási hozzájárulás nélkül nincs írás (RESTRICTIVE policy)",
+      "pass": true
+    },
+    {
+      "name": "visszavonás: a meglévő vk_withdraw_personalization() lefut",
+      "pass": true
+    },
+    {
+      "name": "visszavonás: a fejlődési terv és a mentések TÖRLŐDNEK (adatbázis-szinten ellenőrizve)",
+      "pass": true
+    },
+    {
+      "name": "NEGATÍV visszavonás után: nincs írás és olvasás",
+      "pass": true
+    },
+    {
+      "name": "visszavonás: más felhasználó adatai érintetlenek",
+      "pass": true
+    },
+    {
+      "name": "fióktörlés: az auth.users sor törölhető",
+      "pass": true
+    },
+    {
+      "name": "fióktörlés: nem marad fejlődési terv és mentés (ON DELETE CASCADE)",
+      "pass": true
+    },
+    {
+      "name": "lehetőség törlése: a mentések kaszkádban törlődnek",
+      "pass": true
+    },
+    {
+      "name": "jogosultság: anon/PUBLIC nem kap táblajogot",
+      "pass": true
+    },
+    {
+      "name": "RLS bekapcsolva mindkét táblán",
+      "pass": true
+    },
+    {
+      "name": "takarítás: a saját szintetikus fiókok törölve",
+      "pass": true
+    }
+  ]
+}
