@@ -20,17 +20,21 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }   # a felderítés-önteszt a 0a57e17 production-commit jelenlétét ellenőrzi
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - name: Worktree-biztonsági önteszt (Windows PowerShell 5.1, NTFS-junction)
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vk-test-env\test\master-runner-worktree.test.ps1
-      - name: Unit (natív Windows Node, TAP)
+      - name: RC-indító repository-felderítés önteszt (Windows PowerShell 5.1)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vk-test-env\test\launch-discovery.test.ps1
+      - name: Unit (közös manifest – natív Windows Node, TAP)
         shell: bash
         run: |
           set -o pipefail
-          node --test --test-reporter=tap --experimental-strip-types '__tests__/vedett-karrier/*.test.ts' | tee unit.tap
+          node scripts/vk-test-env/unit-run.mjs --out=unit-result.json | tee unit.tap
       - run: node node_modules/typescript/bin/tsc --noEmit -p .
       - run: node node_modules/next/dist/bin/next lint
       - run: node node_modules/next/dist/bin/next build
@@ -38,4 +42,9 @@ jobs:
         env: { NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:55321', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'ci-dummy-not-a-key', RATE_LIMIT_ENV: 'development', NODE_OPTIONS: '--max-old-space-size=4096' }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: vk-windows-ci, path: unit.tap, retention-days: 14 }
+        with:
+          name: vk-windows-ci
+          path: |
+            unit.tap
+            unit-result.json
+          retention-days: 14

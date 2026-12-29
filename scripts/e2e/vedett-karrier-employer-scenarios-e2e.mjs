@@ -25,6 +25,7 @@ register('../vk-test-env/render/tsx-loader.mjs', import.meta.url)
 import { assertKarrierTestTarget, need } from '../vk-test-env/_guard.mjs'
 import { evidence } from './_evidence.mjs'
 import { watchCsp } from './_csp.mjs'
+import { isTransient, withInfraRetry } from './_infra-retry.mjs'
 const require = createRequire(import.meta.url)
 
 if (process.env.VK_TEST_TARGET !== 'local') { console.error('MEGTAGADVA: csak helyi Docker-Supabase-en.'); process.exit(2) }
@@ -52,12 +53,46 @@ const db = new pg.Client({ connectionString: dbUrl }); await db.connect()
 const admin = createClient(api, svc, { auth: { persistSession: false } })
 const RUN = `vkf12s-${Date.now()}`
 const uids = []
+// ── F25.4: korlátozott, diagnosztizált, idempotens helyreállítás az igazoltan átmeneti infrastruktúrahibákra ──
+// Csak a GoTrue/Kong átmeneti hibái (AuthRetryableFetchError, HTTP 502/503/504, hálózati hiba) ismételhetők, legfeljebb
+// INFRA_MAX_ATTEMPTS-szer, rögzített várakozással (nincs korlátlan retry, nincs általános timeout-emelés). Ismétlés ELŐTT
+// ellenőrizzük, hogy az előző kérés nem hozta-e már létre a fiókot (auth.users e-mail szerint) – ha igen, azt használjuk.
+// Minden ismétlés és diagnosztika látható eredményként kerül a jelentésbe (infra_events), nem rejtett.
+const INFRA_MAX_ATTEMPTS = 3, INFRA_BACKOFF_MS = [3000, 10000]
+const infraEvents = []
+const STACK = env.VK_STACK_PROJECT_ID || 'vk-karrier-parity'
+const maskLog = t => String(t).replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '<jwt>').replace(/("?(password|token|secret|apikey|authorization)"?\s*[:=]\s*)"?[^",\s]+/gi, '$1<masked>').replace(/[\w.+-]+@(?!e2e\.invalid)[\w-]+\.[\w.]+/g, '<email>')
+async function infraSnapshot(reason) {
+  const snap = { at: new Date().toISOString(), reason }
+  const t0 = Date.now()
+  try { const r = await fetch(`${api}/auth/v1/health`, { headers: { apikey: anonKey }, signal: AbortSignal.timeout(10000) }); snap.gotrue_health = { status: r.status, ms: Date.now() - t0 } } catch (e) { snap.gotrue_health = { error: String(e?.message ?? e).slice(0, 120), ms: Date.now() - t0 } }
+  try {
+    snap.pg_activity = (await db.query(`select state, coalesce(wait_event_type,'-') wait, count(*)::int n from pg_stat_activity where datname = current_database() group by 1,2 order by 3 desc`)).rows
+    snap.pg_blocked = (await db.query(`select pid, pg_blocking_pids(pid) blockers, left(query, 120) q, now() - query_start age from pg_stat_activity where cardinality(pg_blocking_pids(pid)) > 0`)).rows.map(r => ({ ...r, age: String(r.age) }))
+    snap.auth_users_e2e = (await db.query(`select count(*)::int n from auth.users where email like '%@e2e.invalid'`)).rows[0].n
+  } catch (e) { snap.pg_error = String(e?.message ?? e).slice(0, 160) }
+  // csak a SAJÁT stack konténerei, pontos névvel; idegen konténerhez nem nyúl, nem állít le semmit
+  const { execFileSync } = await import('node:child_process')
+  for (const svcName of ['auth', 'kong', 'rest', 'db']) {
+    const name = `supabase_${svcName}_${STACK}`
+    try {
+      snap[`docker_${svcName}`] = execFileSync('docker', ['inspect', '-f', '{{.State.Status}} restarts={{.RestartCount}} oom={{.State.OOMKilled}}', name], { encoding: 'utf8', timeout: 10000 }).trim()
+      if (svcName === 'auth' || svcName === 'kong') snap[`log_${svcName}`] = maskLog(execFileSync('docker', ['logs', '--since', '5m', '--tail', '40', name], { encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'pipe'] })).split('\n').slice(-40)
+    } catch { snap[`docker_${svcName}`] = 'nem elérhető (nem ez a stack vagy nincs docker)' }
+  }
+  try { snap.docker_stats = execFileSync('docker', ['stats', '--no-stream', '--format', '{{.Name}} {{.CPUPerc}} {{.MemUsage}}', ...['auth', 'kong', 'rest', 'db'].map(x => `supabase_${x}_${STACK}`)], { encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n') } catch {}
+  return snap
+}
+const withRetry = (what, fn, o = {}) => withInfraRetry(what, fn, { events: infraEvents, snapshot: infraSnapshot, maxAttempts: INFRA_MAX_ATTEMPTS, backoffMs: INFRA_BACKOFF_MS, ...o })
 async function mkUser(label) {
   const email = `${RUN}-${label}@e2e.invalid`, password = `T${RUN}!aA1`
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true }); if (error) throw error
+  const existing = async () => { const r = (await db.query(`select id from auth.users where email=$1`, [email])).rows[0]; return r ? { user: { id: r.id } } : null }
+  const data = await withRetry(`createUser(${label})`, async () => {
+    const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true }); if (error) throw error; return data
+  }, { exists: existing })
   uids.push(data.user.id)
   const c = createClient(api, anonKey, { auth: { persistSession: false } })
-  const si = await c.auth.signInWithPassword({ email, password }); if (si.error) throw si.error
+  const si = await withRetry(`signIn(${label})`, async () => { const r = await c.auth.signInWithPassword({ email, password }); if (r.error) throw r.error; return r })
   return { id: data.user.id, email, c, session: si.data.session }
 }
 const cookieFor = s => ({ name: `sb-${new URL(api).hostname.split('.')[0]}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url'), url: app })
@@ -72,6 +107,7 @@ function expect(c, msg) { if (!c) throw new Error(msg) }
 
 // ── eredmények ──
 const results = []          // { viewport, scenario, no, name, status: PASS|FAIL|SKIP|NA, error? }
+const serverErrors = []     // F25.4: { at, status, path } – az oldalak 5xx válaszai
 const metrics = []          // forgatókönyvenkénti lépés-/kattintásszám
 const axeResults = []
 const cspViolations = []
@@ -92,6 +128,8 @@ async function newPage(viewport, session, counter) {
   const page = await ctx.newPage()
   page.__counter = counter ?? { clicks: 0, fills: 0, posts: 0 }
   page.on('request', r => { if (r.method() === 'POST' && r.url().startsWith(app)) page.__counter.posts++ })
+  // F25.4: minden 5xx válasz rögzítése (a lépéshiba okának elkülönítése: termékhiba vagy infrastruktúra)
+  page.on('response', r => { if (r.status() >= 500 && (r.url().startsWith(app) || r.url().startsWith(api))) serverErrors.push({ at: Date.now(), status: r.status(), path: new URL(r.url()).pathname.replace(/[0-9a-f-]{36}/g, ':id') }) })
   return page
 }
 // mért interakciók: minden kattintás/kijelölés/választás egy felhasználói kattintás, minden kitöltés egy mezőkitöltés
@@ -183,12 +221,16 @@ async function runScenario(viewport, w, idx, actors) {
   const step = async (no, name, fn, { always = false, na = null } = {}) => {
     if (na) { results.push({ viewport, scenario: w.key, no, name, status: 'NA', reason: na }); console.log(`N/A   ${label} ${no}. ${name} – ${na}`); return }
     if (st.blocked && !always) { results.push({ viewport, scenario: w.key, no, name, status: 'SKIP', reason: 'egy korábbi lépés hibája miatt nem futott' }); console.log(`SKIP  ${label} ${no}. ${name}`); fail++; return }
-    try { await fn(); st.steps++; results.push({ viewport, scenario: w.key, no, name, status: 'PASS' }); console.log(`PASS  ${label} ${no}. ${name}`) }
+    const tStep = Date.now()
+    try { await fn(); st.steps++; results.push({ viewport, scenario: w.key, no, name, status: 'PASS', ms: Date.now() - tStep }); console.log(`PASS  ${label} ${no}. ${name} (${Math.round((Date.now() - tStep) / 1000)} s)`) }
     catch (e) {
       fail++; st.blocked = true
+      // a lépés alatti 5xx válaszok és (ha voltak) infrastruktúra-pillanatkép: a hiba oka elkülöníthető, de a lépés FAIL marad
+      const s5 = serverErrors.filter(x => x.at >= tStep)
+      const infra = s5.length || isTransient(e) || /\b50[234]\b/.test(String(e?.message ?? '')) ? await infraSnapshot(`${label} ${no}. lépés: ${String(e?.message ?? e).slice(0, 120)}`) : null
       const shot = `${OUT ? dirname(OUT) : '.'}/fail-${viewport}-${w.key}-${no}.png`
       await page.screenshot({ path: shot, fullPage: true }).catch(() => {})
-      results.push({ viewport, scenario: w.key, no, name, status: 'FAIL', error: String(e?.message ?? e).slice(0, 600), url: page.url().replace(app, '') })
+      results.push({ viewport, scenario: w.key, no, name, status: 'FAIL', error: String(e?.message ?? e).slice(0, 600), url: page.url().replace(app, ''), ms: Date.now() - tStep, server_5xx: s5.slice(0, 10), infra_snapshot: infra, cause: infra ? 'infrastruktúra gyanú (5xx a lépés alatt) – a lépés FAIL marad' : 'termék/teszt' })
       console.log(`FAIL  ${label} ${no}. ${name}: ${String(e?.message ?? e).slice(0, 300)}`)
     }
   }
@@ -635,7 +677,16 @@ try {
       suspended, suspendedPage: await newPage(viewport, suspended.session), anonClient: createClient(api, anonKey, { auth: { persistSession: false } }),
     }
     const list = SYNTHETIC_WORKPLACES.filter(w => !ONLY || ONLY.includes(w.key))
-    for (const [i, w] of list.entries()) await runScenario(viewport, w, i, actors)
+    // F25.4: forgatókönyvenkénti izoláció – egy forgatókönyv előkészítési hibája (pl. GoTrue 504 a fiók létrehozásakor,
+    // a korlátozott helyreállítás után is) FAIL-ként rögzül, és a következő forgatókönyv fut; nem szakítja meg a teljes futást
+    for (const [i, w] of list.entries()) {
+      try { await runScenario(viewport, w, i, actors) }
+      catch (e) {
+        fail++
+        results.push({ viewport, scenario: w.key, no: 0, name: 'Forgatókönyv előkészítése (fiók, böngészőkontextus)', status: 'FAIL', error: String(e?.message ?? e).slice(0, 600), cause: e?.infra ? 'infrastruktúra (korlátozott helyreállítás után is)' : 'termék/teszt' })
+        console.log(`FAIL  ${viewport}/${w.key} előkészítés: ${String(e?.message ?? e).slice(0, 300)}`)
+      }
+    }
     await globalNegatives(viewport, actors)
   }
 } catch (e) {
@@ -645,13 +696,25 @@ try {
   for (const id of uids) await admin.auth.admin.deleteUser(id).catch(() => {})
   await db.end()
 }
+// F25.4: teljes leltár – minden nézet × előírt forgatókönyv megjelenik; ami nem futott, explicit SKIP (nem tűnik el csendben)
+const PLANNED = SYNTHETIC_WORKPLACES.filter(w => !ONLY || ONLY.includes(w.key)).map(w => w.key)
+for (const viewport of VIEWPORTS) for (const key of PLANNED) {
+  if (!results.some(r => r.viewport === viewport && r.scenario === key)) { fail++; results.push({ viewport, scenario: key, no: 0, name: 'Forgatókönyv nem futott', status: 'SKIP', reason: 'egy megelőző, nézetszintű hiba miatt nem indult' }) }
+}
+const inventory = VIEWPORTS.flatMap(viewport => PLANNED.map(key => {
+  const rs = results.filter(r => r.viewport === viewport && r.scenario === key), c = st => rs.filter(r => r.status === st).length
+  return { viewport, scenario: key, pass: c('PASS'), fail: c('FAIL'), skip: c('SKIP'), na: c('NA'), failed_steps: rs.filter(r => r.status === 'FAIL').map(r => `${r.no}. ${r.name}`), status: c('FAIL') ? 'FAIL' : c('SKIP') ? 'SKIP' : 'PASS' }
+}))
 if (cspViolations.length) { fail++; results.push({ viewport: '-', scenario: '-', name: 'Nincs CSP-sértés', status: 'FAIL', error: cspViolations.slice(0, 5).join(' ¦ ') }) }
 else results.push({ viewport: '-', scenario: '-', name: 'Nincs CSP-sértés', status: 'PASS' })
 const count = s => results.filter(r => r.status === s).length
 const summary = { at: new Date().toISOString(), run: RUN, evidence: evidence(), app, viewports: VIEWPORTS, pass: count('PASS'), fail: count('FAIL'), skip: count('SKIP'), na: count('NA'),
-  axe_pages_checked: axeResults.length, axe_serious_critical_total: axeResults.reduce((a, x) => a + x.serious_critical, 0), metrics, results, axe: axeResults }
+  axe_pages_checked: axeResults.length, axe_serious_critical_total: axeResults.reduce((a, x) => a + x.serious_critical, 0), metrics, inventory, infra_events: infraEvents, server_5xx_total: serverErrors.length, results, axe: axeResults }
 if (OUT) { mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, JSON.stringify(summary, null, 2) + '\n') }
 console.log('\nForgatókönyvenkénti mérés (kattintás összesen / ebből válasz / egyéb; mezőkitöltés; szerverkérés; mp):')
 for (const m of metrics) console.log(`  ${m.viewport.padEnd(7)} ${m.scenario.padEnd(16)} ${String(m.completion_pct).padStart(3)}% ${m.activated ? 'aktiválva' : 'piszkozat'}  lépés ${m.lifecycle_steps_passed}  kattintás ${m.clicks_total} (${m.answer_clicks} + ${m.clicks_excluding_answers})  mező ${m.fields_filled}  POST ${m.server_posts}  ${m.seconds} mp`)
+console.log('\nForgatókönyvenkénti leltár (PASS/FAIL/SKIP/N/A):')
+for (const r of inventory) console.log(`  ${r.status.padEnd(4)} ${r.viewport.padEnd(7)} ${r.scenario.padEnd(16)} ${r.pass}/${r.fail}/${r.skip}/${r.na}${r.failed_steps.length ? '  hibás: ' + r.failed_steps.join('; ') : ''}`)
+if (infraEvents.length) console.log(`Infrastruktúra-események (korlátozott helyreállítás): ${infraEvents.length} – részletek a JSON infra_events mezőjében`)
 console.log(`\nF12 MUNKÁLTATÓI FORGATÓKÖNYVEK (böngésző): ${fail ? 'FAIL' : 'PASS'} – ${summary.pass} PASS, ${summary.fail} FAIL, ${summary.skip} SKIP, ${summary.na} N/A; axe: ${summary.axe_pages_checked} oldal, serious/critical ${summary.axe_serious_critical_total}`)
 process.exit(fail ? 1 : 0)

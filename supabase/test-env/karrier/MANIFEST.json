@@ -294,6 +294,16 @@
         "f5-legal-consent"
       ],
       "sha256": "703f60c15885a2c9ab31e0cbe77c2810d0179ddb5f1bb12a2dc9da6ff3872e91"
+    },
+    {
+      "order": 28,
+      "id": "test-platform-home",
+      "path": "supabase/test-env/karrier/96_local_platform_home_minimal.sql",
+      "kind": "csak helyi teszt: a platform kezdőoldalának (/) üres technikai táblái (categories, places, programs – a repó production-definíciói)",
+      "depends_on": [
+        "base"
+      ],
+      "sha256": "972c2372f79f631c97dacce78bc4c7649d4a189ae06bf84f7276af55e0aa4c23"
     }
   ],
   "included_in_atomic": [

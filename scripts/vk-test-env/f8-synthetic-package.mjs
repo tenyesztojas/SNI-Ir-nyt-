@@ -5,20 +5,19 @@
  * A bemenet O*NET-FORMÁTUMÚ, de kitalált SYN.* azonosítójú, egységes 3.1 értékű sorokból áll: NEM valódi O*NET-adat,
  * NEM szakmai érték, production-importra NEM használható (a csomag methodology_ref-je „SZINT”). Kimenet: gitignore-olt mappa.
  */
-import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 const out = resolve(process.argv.find(a => a.startsWith('--out='))?.slice(6) ?? '.vk-test-env/f8-synthetic')
 const inDir = join(out, 'input'), onet = join(inDir, 'onet'); mkdirSync(onet, { recursive: true })
-const HEAD = 'O*NET-SOC Code\tElement ID\tElement Name\tScale ID\tCategory\tData Value\tN\tRecommend Suppress'
-const WC = ['Sounds, Noise Levels Are Distracting or Uncomfortable', 'Physical Proximity', 'Telephone Conversations', 'Face-to-Face Discussions', 'E-Mail',
-  'Letters and Memos', 'Deal With External Customers', 'Work With Work Group or Team', 'Contact With Others', 'Importance of Repeating Same Tasks',
-  'Time Pressure', 'Freedom to Make Decisions', 'Spend Time Making Repetitive Motions', 'Outdoors, Exposed to Weather', 'Outdoors, Under Cover']
-const AB = ['Finger Dexterity', 'Manual Dexterity']
+// F25.1: a szintetikus O*NET-táblák a módszertanból (stabil Element ID, 31.0 név, horgonyok) – nem sodródhatnak el tőle
+const { syntheticOnetTexts } = await import('./onet-synthetic.mjs')
+const methodology = JSON.parse(readFileSync(new URL('../../docs/vedett-karrier/reference/v06-methodology.json', import.meta.url), 'utf8'))
 const SOCS = ['11-1111.00', '22-2222.00']
-const rows = (names, prefix, scale) => SOCS.flatMap(s => names.map((n, i) => `${s}\t${prefix}${i}\t${n}\t${scale}\tn/a\t3.1\t20\tN`))
-writeFileSync(join(onet, 'Work Context.txt'), [HEAD, ...rows(WC, 'SYN.W', 'CX')].join('\n') + '\n')
-writeFileSync(join(onet, 'Abilities.txt'), [HEAD, ...rows(AB, 'SYN.A', 'IM')].join('\n') + '\n')
+const T = syntheticOnetTexts(methodology, { socs: SOCS })
+writeFileSync(join(onet, 'Work Context.txt'), T.work_context)
+writeFileSync(join(onet, 'Abilities.txt'), T.abilities)
+writeFileSync(join(onet, 'Work Context Categories.txt'), T.categories)
 const base = { dataset: { id: 'vk-jobfamily-ref', version: '0.5.0', created_at: '2026-12-01', methodology_ref: 'SZINT', sources: [{ source_id: 'synthetic', name: 'S', version: '0', license: 'szintetikus – nem valódi adat (teszt)', url: 'https://example.test' }] },
   job_family_skills: [{ job_family_slug: 'a', skill_code: 'x', relevance: 'core', provenance: { kind: 'unknown', source_occupation_codes: SOCS, validation_status: 'unvalidated' } }],
   job_family_env_profile: [{ job_family_slug: 'a', entries: [] }] }

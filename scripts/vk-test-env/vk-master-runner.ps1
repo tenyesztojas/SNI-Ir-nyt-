@@ -61,14 +61,26 @@ function Invoke-Native([string]$file, [string[]]$argv, [string]$cwd, [int]$timeo
   $psi.StandardOutputEncoding = $Utf8; $psi.StandardErrorEncoding = $Utf8   # UTF-8 gyermekkimenet (különben OEM-kódlap → hibás ékezetek)
   $psi.Arguments = ($argv | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
   $p = [System.Diagnostics.Process]::Start($psi); $p.StandardInput.Close()
-  $outTask = $p.StandardOutput.ReadToEndAsync(); $errTask = $p.StandardError.ReadToEndAsync()
-  $sw = [Diagnostics.Stopwatch]::StartNew()
-  while (-not $p.WaitForExit(30000)) {
-    Write-Host ("    … {0} fut: {1} mp" -f $label, [int]$sw.Elapsed.TotalSeconds)   # életjel
-    if ($sw.Elapsed.TotalSeconds -ge $timeoutSec) { [void](Exec 'taskkill.exe' @('/PID', "$($p.Id)", '/T', '/F') 30); [IO.File]::WriteAllText($log, "IDOTULLEPES ($timeoutSec mp)", $Utf8); return 124 }   # csak a saját folyamatfa
-  }
-  $p.WaitForExit()
-  [IO.File]::WriteAllText($log, (Mask ($outTask.Result + "`n--- stderr ---`n" + $errTask.Result)), $Utf8)
+  # F25.7: élő, maszkolt közvetítés soronként (nem puffereljük a teljes kimenetet); a napló folyamatosan íródik (flush)
+  $w = New-Object IO.StreamWriter($log, $false, $Utf8); $w.AutoFlush = $true
+  $sw = [Diagnostics.Stopwatch]::StartNew(); $last = 0; $next = 30
+  $to = $p.StandardOutput.ReadLineAsync(); $te = $p.StandardError.ReadLineAsync(); $outOpen = $true; $errOpen = $true
+  try {
+    while ($outOpen -or $errOpen) {
+      $any = $false
+      if ($outOpen -and $to.IsCompleted) { $l = $to.Result; if ($null -eq $l) { $outOpen = $false } else { $m = Mask $l; $w.WriteLine($m); Write-Host ("  │ {0,5}s {1}" -f [int]$sw.Elapsed.TotalSeconds, $(if ($m.Length -gt 230) { $m.Substring(0, 230) + '…' } else { $m })); $to = $p.StandardOutput.ReadLineAsync(); $any = $true; $last = $sw.Elapsed.TotalSeconds } }
+      if ($errOpen -and $te.IsCompleted) { $l = $te.Result; if ($null -eq $l) { $errOpen = $false } else { $m = Mask $l; $w.WriteLine("[stderr] $m"); Write-Host ("  │ {0,5}s [stderr] {1}" -f [int]$sw.Elapsed.TotalSeconds, $(if ($m.Length -gt 230) { $m.Substring(0, 230) + '…' } else { $m })) -ForegroundColor DarkYellow; $te = $p.StandardError.ReadLineAsync(); $any = $true; $last = $sw.Elapsed.TotalSeconds } }
+      if (-not $any) {
+        if ($sw.Elapsed.TotalSeconds -ge $timeoutSec) {
+          [void](Exec 'taskkill.exe' @('/PID', "$($p.Id)", '/T', '/F') 30)   # csak a saját folyamatfa
+          $w.WriteLine("IDOTULLEPES ($timeoutSec mp) – utolsó kimenet $([int]$last) mp-nél"); Write-Host "    IDŐTÚLLÉPÉS ($label, $timeoutSec mp; utolsó kimenet $([int]$last) mp-nél)" -ForegroundColor Red; return 124
+        }
+        if ($sw.Elapsed.TotalSeconds -ge $next) { if (($sw.Elapsed.TotalSeconds - $last) -ge 30) { Write-Host ("    … {0} fut: {1} mp · nincs új kimenet 30 mp óta · időkorlát {2} mp" -f $label, [int]$sw.Elapsed.TotalSeconds, $timeoutSec) }; $next += 30 }
+        Start-Sleep -Milliseconds 150
+      }
+    }
+    $p.WaitForExit()
+  } finally { $w.Dispose() }
   return $p.ExitCode
 }
 # ── v3 worktree-biztonság ────────────────────────────────────────────────────────────────────────────────────────
@@ -320,6 +332,8 @@ function Test-UatGate($wt) {
   if (@($f.open_critical_items).Count) { return "nyitott kritikus tétel: $(@($f.open_critical_items)[0])" }
   # a referenciaadatok technikai feldolgozását UGYANENNEK a futásnak a tényleges lépései igazolják (nem a commitolt fájl):
   # valódi v0.6 csomag előállítása, importja a helyi DB-be és a tényleges csomag funkcionális E2E-je – mind PASS
+  $int = @($j.results | Where-Object { "$($_.name)" -eq 'Belső eredmények (minden tesztcsoport)' } | Select-Object -Last 1)
+  if (-not $int.Count -or "$($int[0].status)" -ne 'PASS') { return "a tesztcsoportok belső eredménye nem PASS vagy hiányzik ($(if ($int.Count) { $int[0].status } else { 'nincs' }))" }
   foreach ($req in (Get-UatRequiredSteps)) {
     $hit = @($j.results | Where-Object { "$($_.name)" -eq $req } | Select-Object -Last 1)
     if (-not $hit.Count) { return "a referenciaadatok technikai feldolgozása nincs igazolva – hiányzó lépés: $req" }
@@ -394,8 +408,33 @@ function Write-Diag {
     New-Item -ItemType Directory -Force -Path $stg | Out-Null
     foreach ($f in 'master-report.md', 'master-report.json', 'e2e-report.md', 'sources-report.json', 'reference-resolve.json', 'uat-report.md') { $p = Join-Path $script:Base $f; if (Test-Path -LiteralPath $p) { Copy-Item -LiteralPath $p $stg } }
     if (Test-Path -LiteralPath $Logs) { Copy-Item -Recurse -LiteralPath $Logs (Join-Path $stg 'master-logs') }
-    Get-ChildItem -Recurse -File $stg | Where-Object { $_.Name -like 'credentials*' -or $_.Name -like '.env*' -or $_.Extension -in '.zip', '.heapsnapshot' } | Remove-Item -Force
-    foreach ($f in Get-ChildItem -Recurse -File $stg) { [IO.File]::WriteAllText($f.FullName, (Mask ([IO.File]::ReadAllText($f.FullName))), $Utf8) }
+    # F25.7: a belső E2E-diagnosztika is (nem csak a master-log kivonata): csoportnaplók, strukturált eredmények,
+    # belső összesítés, hibás böngészős tesztek képernyőképei, a saját stack konténerállapota. Privát referenciaforrás,
+    # referenciacsomag és annak képernyőképei NEM kerülnek bele.
+    if ($Wt -and (Test-Path -LiteralPath $Wt)) {
+      $we = Join-Path $Wt '.vk-test-env'; $ws = Join-Path $stg 'e2e-internal'; New-Item -ItemType Directory -Force -Path $ws | Out-Null
+      foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $we 'logs') -File -Filter '*.log' -ErrorAction SilentlyContinue)) { Copy-Item -LiteralPath $f.FullName $ws }
+      foreach ($f in 'internal-results.json', 'e2e-report.md', 'f11-f13-db.json', 'karrier-browser-e2e.json') { $p = Join-Path $we $f; if (Test-Path -LiteralPath $p) { Copy-Item -LiteralPath $p $ws } }
+      $er = Join-Path $Wt 'e2e-results'
+      if (Test-Path -LiteralPath $er) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $er -Recurse -File -ErrorAction SilentlyContinue | Where-Object { ($_.Extension -eq '.json' -and $_.Length -lt 5MB) -or ($_.Extension -eq '.png' -and $_.Name -like 'fail-*' -and $_.FullName -notmatch '[\\/]reference') })) {
+          $rel = $f.FullName.Substring($er.Length).TrimStart('\', '/'); $dst = Join-Path (Join-Path $ws 'e2e-results') $rel
+          New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null; Copy-Item -LiteralPath $f.FullName $dst
+        }
+      }
+      $cs = New-Object System.Collections.ArrayList
+      foreach ($svc in 'db', 'auth', 'kong', 'rest', 'realtime', 'storage', 'studio') {
+        $n = "supabase_${svc}_vk-karrier-parity"   # csak a SAJÁT stack, pontos névvel
+        $i = Exec 'docker' @('inspect', '-f', '{{.State.Status}} restarts={{.RestartCount}} oom={{.State.OOMKilled}} exit={{.State.ExitCode}} started={{.State.StartedAt}}', $n) 30
+        [void]$cs.Add("$n : $(if ($i.Code -eq 0) { "$($i.Out)".Trim() } else { 'nem fut / nincs' })")
+        if ($i.Code -eq 0 -and $svc -in 'auth', 'kong', 'rest', 'db') { $l = Exec 'docker' @('logs', '--tail', '300', $n) 60; [IO.File]::WriteAllText((Join-Path $ws "container-$svc.log"), (Mask "$($l.Out)"), $Utf8) }
+      }
+      $st = Exec 'docker' @('stats', '--no-stream', '--format', '{{.Name}} {{.CPUPerc}} {{.MemUsage}}') 60
+      [void]$cs.Add(''); [void]$cs.Add('docker stats (saját stack sorai):'); foreach ($ln in ("$($st.Out)" -split "`n")) { if ($ln -match 'vk-karrier-parity') { [void]$cs.Add($ln.Trim()) } }
+      [IO.File]::WriteAllText((Join-Path $ws 'containers.txt'), ($cs -join "`r`n"), $Utf8)
+    }
+    Get-ChildItem -Recurse -File $stg | Where-Object { $_.Name -like 'credentials*' -or $_.Name -like '.env*' -or $_.Extension -in '.zip', '.heapsnapshot' -or $_.Name -like 'vk-reference-data*' -or $_.Name -like 'vk-skills-description*' } | Remove-Item -Force
+    foreach ($f in Get-ChildItem -Recurse -File $stg | Where-Object { $_.Extension -ne '.png' }) { [IO.File]::WriteAllText($f.FullName, (Mask ([IO.File]::ReadAllText($f.FullName))), $Utf8) }
     $zip = Join-Path $dd ("vk-master-diag-" + $ExpectedHead.Substring(0, 7) + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.zip')
     Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory($stg, $zip)
     Remove-Item -Recurse -Force $stg; Write-Host "Diagnosztikai csomag (maszkolt): $zip" -ForegroundColor Yellow
@@ -524,6 +563,12 @@ if ($Uat) {
     }
     $onetDir = Join-Path $work 'onet31'; Expand-Archive -LiteralPath $on.path -DestinationPath $onetDir -Force
     $od = @(Get-ChildItem $onetDir -Recurse -Filter 'Work Context.txt')[0].DirectoryName
+    $env:VK_ONET_DIR = $od   # a worktree-ben futó E2E-futtató is a hivatalos, kibontott O*NET 31.0-t lássa (F25.1)
+    # F25.1: valódi O*NET 31.0 forráskompatibilitás (stabil Element ID, 31.0 név, skála, tartomány, horgonyok – minden hiba
+    # egyetlen futásban; forras-preflight a pipeline-ban is). FAIL esetén a pipeline úgyis megállna – a pontos lista a naplóban.
+    $log = Join-Path $Logs 'onet-real-compat.log'
+    $rcc = Invoke-Native 'node' @('scripts/vk-test-env/onet-real-regression.mjs', "--onet-dir=$od", "--out=$(Join-Path $script:Base 'reference\onet-real-compat.json')") $Wt 600 $log 'O*NET 31.0 forráskompatibilitás'
+    Add-Result 'F25.1 O*NET 31.0 forráskompatibilitás (valódi fájl)' $(switch ($rcc) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "$(Last-Match $log 'FORRÁSKOMPATIBILITÁS|BLOCKED') · master-logs\onet-real-compat.log"
     $cwFile = Join-Path $script:Base 'reference\crosswalk-v06.json'; $cw = if (Test-Path $cwFile) { $cwFile } else { 'from-base' }
     $date = (Get-Date).ToString('yyyy-MM-dd'); $hashes = @(); $rc = 0
     foreach ($k in 1, 2) {   # kétszeri futtatás: bájtazonos kimenet = reprodukálható
@@ -534,7 +579,7 @@ if ($Uat) {
       $hashes += (Get-FileHash (Join-Path $o 'vk-reference-data-v0.6.0.json') -Algorithm SHA256).Hash
     }
     if ($rc -eq 3) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'BLOCKED' "$(Last-Match $log 'F8 forrásfeloldás') · master-logs\$(Split-Path -Leaf $log)" }
-    elseif ($rc -ne 0) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'FAIL' "$(Last-Match $log '(F8 forrásfeloldás: FAIL|STOP|SCHEMA|hiba)') · master-logs\$(Split-Path -Leaf $log)" }
+    elseif ($rc -ne 0) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'FAIL' "$(Last-Match $log '(FORRÁS-ELŐELLENŐRZÉS.*FAIL|F8 forrásfeloldás: FAIL|STOP|SCHEMA|hiba)') · master-logs\$(Split-Path -Leaf $log)" }
     elseif ($hashes[0] -ne $hashes[1]) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'FAIL' "nem reprodukálható: $($hashes[0].Substring(0,12)) ≠ $($hashes[1].Substring(0,12))" }
     else {
       $script:V06 = Join-Path $script:Base 'reference\v06-out1\vk-reference-data-v0.6.0.json'
@@ -562,9 +607,10 @@ if ($Uat) {
   Checkpointed 'Karrier unit-regresszió' {
     $log = Join-Path $Logs 'unit.log'
     # explicit TAP-riporter: a Node 23+ alapértelmezett „spec” kimenetében nincs „# tests” sor (üres részletmező volt)
-    $rc = Invoke-Native 'node' @('--test', '--test-reporter=tap', '--experimental-strip-types', '__tests__/vedett-karrier/*.test.ts') $Wt 1800 $log 'unit'
-    $cnt = "$(Last-Match $log '^# tests') $(Last-Match $log '^# pass') $(Last-Match $log '^# fail')".Trim()
-    $st = if ($rc -eq 0 -and (Last-Match $log '^# fail 0')) { 'PASS' } else { 'FAIL' }
+    # F25.5: a közös manifest futtatója (Linux CI és Windows CI ugyanezt futtatja); 3 = kihagyott teszt → nem PASS
+    $rc = Invoke-Native 'node' @('scripts/vk-test-env/unit-run.mjs', "--out=$(Join-Path $Logs 'unit-result.json')") $Wt 1800 $log 'unit'
+    $cnt = "$(Last-Match $log '^# tests') $(Last-Match $log '^# pass') $(Last-Match $log '^# fail') $(Last-Match $log '^# skipped')".Trim()
+    $st = if ($rc -eq 0 -and (Last-Match $log '^# fail 0')) { 'PASS' } elseif ($rc -eq 3) { 'SKIP' } else { 'FAIL' }
     $bad = @(Select-String -Path $log -Pattern '^\s*not ok \d+ - (.+)$' -ErrorAction SilentlyContinue | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() } | Where-Object { $_ -notmatch '\.test\.ts$' } | Select-Object -First 8)
     $det = if ($cnt) { $cnt } else { "nincs TAP-összesítés (kilépési kód $rc)" }
     if ($st -eq 'FAIL') { $det += " · sikertelen: $(if ($bad.Count) { $bad -join ' ¦ ' } else { 'lásd napló' })" }
@@ -596,7 +642,17 @@ if ($Uat) {
     foreach ($row in (Get-Content $rep -Encoding UTF8 | Where-Object { $_ -match '^\| (?!Lépés|---)' })) {
       $c = $row.Trim('|').Split('|'); if ($c.Count -ge 2) { $s = $c[1].Trim(); $st = if ($s -match '^PASS') { 'PASS' } elseif ($s -match '^SKIP') { 'SKIP' } elseif ($s -match '^BLOCKED_DEPENDENCY') { 'BLOCKED_DEPENDENCY' } elseif ($s -match '^BLOCKED') { 'BLOCKED' } else { 'FAIL' }; Add-Result ('E2E: ' + $c[0].Trim()) $st $s }
     }
-    foreach ($j in 'karrier-browser-e2e.json', 'f11-f13-db.json') { $p = Join-Path $Wt ".vk-test-env\$j"; if (Test-Path $p) { Copy-Item -Force $p (Join-Path $script:Base $j) } }
+    foreach ($j in 'karrier-browser-e2e.json', 'f11-f13-db.json', 'internal-results.json') { $p = Join-Path $Wt ".vk-test-env\$j"; if (Test-Path $p) { Copy-Item -Force $p (Join-Path $script:Base $j) } }
+    # F25.5: a tesztcsoportok BELSŐ FAIL/SKIP/BLOCKED eredményei külön, kötelező lépésként (a futtatói PASS ezt nem fedheti el)
+    $ir = Join-Path $Wt '.vk-test-env\internal-results.json'; $irj = $null
+    if (Test-Path -LiteralPath $ir) { try { $irj = Get-Content -LiteralPath $ir -Raw -Encoding UTF8 | ConvertFrom-Json } catch {} }
+    if ($null -eq $irj) { Add-Result 'Belső eredmények (minden tesztcsoport)' 'FAIL' 'nincs/olvashatatlan internal-results.json – a belső eredmény ismeretlen' }
+    else {
+      $t = $irj.totals; $det = "$($t.pass) PASS, $($t.fail) FAIL, $($t.skip) SKIP, $($t.blocked) BLOCKED, $($t.na) N/A · internal-results.json"
+      if (@($irj.failing).Count) { $det += " · belső FAIL: $(@($irj.failing) -join ', ')" }
+      if (@($irj.skipping).Count) { $det += " · belső SKIP: $(@($irj.skipping) -join ', ')" }
+      Add-Result 'Belső eredmények (minden tesztcsoport)' $(if ("$($irj.status)" -eq 'PASS') { 'PASS' } elseif ("$($irj.status)" -eq 'SKIP') { 'SKIP' } else { 'FAIL' }) $det
+    }
   } else { Add-Result 'helyi stack + E2E' 'FAIL' "nincs e2e-report.md (kilépési kód $rc) – master-logs\e2e.log" }
   if ($rc -notin 0, 3 -and -not @($results | Where-Object { ($_.Name -like 'E2E:*' -or $_.Name -eq 'helyi stack + E2E') -and $_.Status -eq 'FAIL' }).Count) { Add-Result 'helyi stack + E2E (kilépési kód)' 'FAIL' "kód $rc · master-logs\e2e.log" }
 }   # -Uat else

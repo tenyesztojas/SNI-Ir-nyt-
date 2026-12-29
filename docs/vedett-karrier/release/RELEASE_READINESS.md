@@ -1,14 +1,14 @@
-# Release readiness – Védett Karrier (2026-12-29, F24 lezárás, befagyasztott RC)
+# Release readiness – Védett Karrier (2026-12-29, F25 stabilizáció, befagyasztott javító RC)
 
 | Státusz | Állapot | Bizonyíték |
 |---|---|---|
-| TECHNICAL_READY (helyi/CI) | **IGEN – csak külső blokkolók maradtak** | CI-LINUX 194036b: teljes integrált regresszió friss Docker-stacken 45 PASS, 0 FAIL, 2 SKIP (privát referenciacsomag – B-02); unit 800/800; F21 389/0. CI-WINDOWS 194036b: zöld (unit, tsc, lint, build, PS 5.1 öntesztek). LINUX-LOCAL friss futás: 45 PASS / 0 FAIL / 2 SKIP. |
-| LOCAL_WINDOWS_VERIFIED | NEM | B-01 – a végső tulajdonosi futás adja (egy indítóblokk). A Windows-futtató most a Linux integrált blokk minden csomagját futtatja. |
+| TECHNICAL_READY (helyi/CI) | **IGEN (LINUX-LOCAL) – az f8f16f7 Windows-hibái javítva; a natív Windows-futás hátravan** | F25 regresszió friss Docker-stacken: minden lépés PASS (unit a javítás után 813/813), belső összesítés 2087 PASS / 0 FAIL / 2 SKIP (privát referenciacsomag hiánya), F12 413/0/0, F16 228/228, F21 389/0, CSP 22/22; valódi O*NET 31.0 17/17 – részletek: docs/vedett-karrier/f25/F25_LEZARAS.md |
+| LOCAL_WINDOWS_VERIFIED | NEM | B-01 – az f8f16f7 futás NO-GO volt (3 FAIL, 1 BLOCKED); az F25 RC-n egyetlen indítóblokkal fut. Korábbi PASS nem örökölhető. |
 | HOSTED_VERIFIED | NEM | B-03 (0 Ft feltétel) |
-| REFERENCE_DATA | BLOCKED (B-02) | A valódi v0.6 a tulajdonos gépén készül (v0.5 + O*NET 31.0); az UAT-kapu ezt az adott futásból ellenőrzi. Szintetikus csomag nem helyettesíti. |
+| REFERENCE_DATA | BLOCKED (B-02) | O*NET 31.0 hivatalos fájl kompatibilis (F25.1); a privát v0.5 csomag csak a tulajdonos gépén van – a valódi v0.6 ott készül, az UAT-kapu az adott futásból ellenőrzi. Szintetikus csomag nem helyettesíti. |
 | PROFESSIONAL_VALIDATION_PENDING | IGEN | 0 szakértőileg validált érték; szintetikus szakértői fiókok (D3) |
 | LEGAL_APPROVAL_PENDING | IGEN | B/C, DPIA, B-11 (napló-megőrzés) |
-| OPEN_OBSERVATION | B-14 | egyszeri c1 React #418 (CI 8f2b316), helyben nem reprodukálható; a teszt nem lazult |
+| OPEN_OBSERVATION | B-14, B-15 | B-14: egyszeri c1 React #418, NEM javítottként jelölve; B-15: F12 GoTrue-504 gyökéroka ideiglenes (Windows-diagnosztika nem érkezett meg) |
 | PRODUCTION_APPROVAL_PENDING | IGEN | production main 0a57e17, production DB, Vercel, Auth változatlan; funkciókapuk zárva |
 
 ## Döntés

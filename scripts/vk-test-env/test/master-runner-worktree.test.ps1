@@ -158,11 +158,16 @@ try {
   [IO.File]::WriteAllText($fzp, '{"status":"FROZEN_RC","open_critical_items":["F12 hiányzik"]}', $Utf8)
   Ok ((Test-UatGate $gw) -match 'nyitott kritikus') 'UAT-kapu: nyitott kritikus tétellel zárva'
   [IO.File]::WriteAllText($fzp, '{"status":"FROZEN_RC","open_critical_items":[]}', $Utf8)
+  Ok ((Test-UatGate $gw) -match 'belső eredménye.*nincs') 'UAT-kapu: a tesztcsoportok belső eredménye nélkül zárva (F25.5)'
+  $intOk = @{ name = 'Belső eredmények (minden tesztcsoport)'; status = 'PASS' }
+  & $wr @{ commit = $c2; overall = 'PASS'; results = @(@{ name = 'x'; status = 'PASS' }, $intOk) }
   Ok ((Test-UatGate $gw) -match 'referenciaadat.*hiányzó lépés') 'UAT-kapu: a futásban nem igazolt referenciaadat-feldolgozással zárva (a commitolt jelző nem elég)'
   $refOk = @(Get-UatRequiredSteps | ForEach-Object { @{ name = $_; status = 'PASS' } })
-  & $wr @{ commit = $c2; overall = 'PASS'; results = @(@{ name = 'x'; status = 'PASS' }) + $refOk[0..1] }
+  & $wr @{ commit = $c2; overall = 'PASS'; results = @(@{ name = 'x'; status = 'PASS' }, $intOk) + $refOk[0..1] }
   Ok ((Test-UatGate $gw) -match 'E2E referenciaadat') 'UAT-kapu: a tényleges csomag E2E-je nélkül zárva'
   & $wr @{ commit = $c2; overall = 'PASS'; results = @(@{ name = 'x'; status = 'PASS' }) + $refOk }
+  Ok ((Test-UatGate $gw) -match 'belső eredménye') 'UAT-kapu: belső eredmény-lépés hiányában zárva, még ha minden más PASS is'
+  & $wr @{ commit = $c2; overall = 'PASS'; results = @(@{ name = 'x'; status = 'PASS' }, $intOk) + $refOk }
   Ok ((Test-UatGate $gw) -eq '') 'UAT-kapu: minden feltétel teljesül → nyitva'
   Remove-Item -Force $mr
 
@@ -189,6 +194,20 @@ try {
   $l1.Dispose(); $l3 = Open-RunLock $script:Base; Ok ($null -ne $l3) 'a zár elengedése után új indítás lehetséges'; $l3.Dispose()
 
   Ok ((& $foreignState) -eq $foreignBefore -and (& $nmOk) -and (Git @('-C', $repo, 'rev-parse', 'HEAD')).Out.Trim() -eq $c2) 'végállapot: repo HEAD, node_modules és idegen worktree-k érintetlenek'
+  # F25.7: élő, maszkolt kimenetközvetítés (Invoke-Native nem puffereli a teljes kimenetet; a napló soronként íródik)
+  $js = Join-Path $tmp 'stream.js'
+  [IO.File]::WriteAllText($js, "let i=0;const t=setInterval(()=>{i++;console.log('sor '+i+(i===2?' token eyJabcdefghijkl.abcdefghijkl.abcdefg':''));if(i===3){console.error('hiba-sor');}if(i===4){clearInterval(t);process.exitCode=5}},150)", $Utf8)
+  $slog = Join-Path $tmp 'stream.log'
+  $rc = Invoke-Native 'node' @($js) $tmp 60 $slog 'stream'
+  $st = [IO.File]::ReadAllText($slog)
+  Ok ($rc -eq 5) 'élő közvetítés: a gyermek kilépési kódja megmarad' "rc=$rc"
+  Ok (($st -match 'sor 1') -and ($st -match 'sor 4') -and ($st -match '\[stderr\] hiba-sor')) 'élő közvetítés: stdout és stderr soronként a naplóban'
+  Ok (($st -notmatch 'eyJabcdefghijkl\.abcdefghijkl') -and ($st -match 'eyJ\*\*\*')) 'élő közvetítés: a token maszkolva (napló és konzol)'
+  if ($env:OS -eq 'Windows_NT') {
+    [IO.File]::WriteAllText($js, "setTimeout(()=>{},20000)", $Utf8)
+    $t0 = Get-Date; $rc = Invoke-Native 'node' @($js) $tmp 3 $slog 'timeout'
+    Ok (($rc -eq 124) -and (((Get-Date) - $t0).TotalSeconds -lt 15) -and ([IO.File]::ReadAllText($slog) -match 'IDOTULLEPES')) 'élő közvetítés: időkorlát okkal naplózva, csak a saját folyamatfa áll le'
+  }
 } finally {
   if ($sleeper -and -not $sleeper.HasExited) { try { $sleeper.Kill() } catch {} }
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

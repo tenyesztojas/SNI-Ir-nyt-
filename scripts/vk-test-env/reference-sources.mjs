@@ -92,7 +92,7 @@ export async function resolveSources(o) {
     else {
       const buf = readFileSync(o.onetZip); zipHash = sha256(buf)
       let names = null; try { names = await zipNames(buf) } catch { names = null }
-      const need = Object.values(onetSpec.files), have = new Set((names ?? []).map(n => n.split(/[\\/]/).pop()))
+      const need = [...Object.values(onetSpec.files), ...Object.values(onetSpec.reference_files ?? {})], have = new Set((names ?? []).map(n => n.split(/[\\/]/).pop()))
       const mm = checkManifest(basename(o.onetZip), zipHash)
       if (!names) add('onet_zip', 'FAIL', `Az O*NET ZIP sérült vagy nem ZIP: ${basename(o.onetZip)}.`, { sha256: zipHash })
       else if (mm) add('onet_zip', 'FAIL', mm, { sha256: zipHash })
@@ -134,6 +134,13 @@ export async function resolveSources(o) {
         const buf = readFileSync(p), h = sha256(buf); tableHashes.push({ name: f, sha256: h })
         const mm = checkManifest(f, h); if (mm) { add('onet_files', 'FAIL', mm); continue }
         try { parseOnetTable(buf.toString('utf8'), f) } catch (e) { probs.push(e.message) }
+      }
+      // F25.1: a CX-skála horgonyai (Work Context Categories.txt) – a hivatalos csomag része; nélküle a skálaszemantika nem ellenőrizhető
+      for (const f of Object.values(onetSpec.reference_files ?? {})) {
+        const p = join(o.onetDir, f)
+        if (!existsSync(p)) { probs.push(`hiányzik: ${f} (a skálahorgonyok ellenőrzéséhez)`); continue }
+        const buf = readFileSync(p), h = sha256(buf); tableHashes.push({ name: f, sha256: h })
+        const mm = checkManifest(f, h); if (mm) { add('onet_files', 'FAIL', mm); continue }
       }
       if (probs.length) add('onet_files', 'BLOCKED', `Az O*NET szöveges fájlok nem használhatók: ${probs.join('; ')}. ${fetchHint}`)
       else if (!checks.some(c => c.id === 'onet_files')) add('onet_files', 'OK', `O*NET táblák: ${tableHashes.map(t => t.name).join(', ')} (oszlopséma rendben)`, { files: tableHashes })

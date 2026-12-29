@@ -28,11 +28,11 @@ async function serve(routes: Record<string, [number, Buffer]>) {
 }
 
 test('F8 O*NET-beszerzés: valódi HTTP-letöltés, ZIP-ellenőrzés, SHA256 + forráskövetés, ismételt futás hash-összevetéssel', async () => {
-  const good = zip({ 'db_31_0_text/Work Context.txt': 'a', 'db_31_0_text/Abilities.txt': 'b', 'db_31_0_text/Occupation Data.txt': 'c' })
+  const good = zip({ 'db_31_0_text/Work Context.txt': 'a', 'db_31_0_text/Abilities.txt': 'b', 'db_31_0_text/Occupation Data.txt': 'c', 'db_31_0_text/Work Context Categories.txt': 'd' })
   const srv = await serve({ '/ok.zip': [200, good], '/bad.zip': [200, zip({ 'Work Context.txt': 'a' })], '/evil.zip': [200, zip({ '../x/Work Context.txt': 'a', 'Abilities.txt': 'b', 'Occupation Data.txt': 'c' })] })
   const dir = mkdtempSync(join(tmpdir(), 'vk-onet-'))
   try {
-    assert.equal(zipEntryNames(good).length, 3)
+    assert.equal(zipEntryNames(good).length, 4)
     const r = await fetchOnet({ dest: dir, url: srv.url('/ok.zip') }); assert.equal(r.status, 'OK'); assert.equal(r.reused, false)
     const prov = JSON.parse(readFileSync(join(dir, 'db_31_0_text.provenance.json'), 'utf8'))
     assert.equal(prov.license, 'CC BY 4.0'); assert.equal(prov.version, '31.0'); assert.match(prov.sha256, /^[0-9A-F]{64}$/); assert.equal(prov.size, good.length)
@@ -40,7 +40,7 @@ test('F8 O*NET-beszerzés: valódi HTTP-letöltés, ZIP-ellenőrzés, SHA256 + f
     writeFileSync(join(dir, OFFICIAL.file), Buffer.concat([good, Buffer.from('x')]))
     await assert.rejects(fetchOnet({ dest: dir, url: srv.url('/ok.zip') }), /SHA256-ja eltér/)          // manipulált meglévő fájl
     const d2 = mkdtempSync(join(tmpdir(), 'vk-onet-'))
-    await assert.rejects(fetchOnet({ dest: d2, url: srv.url('/bad.zip') }), /hiányzó belső fájl: Abilities.txt, Occupation Data.txt/)
+    await assert.rejects(fetchOnet({ dest: d2, url: srv.url('/bad.zip') }), /hiányzó belső fájl: Abilities.txt, Occupation Data.txt, Work Context Categories.txt/)
     await assert.rejects(fetchOnet({ dest: d2, url: srv.url('/evil.zip') }), /veszélyes útvonal/)
     await assert.rejects(fetchOnet({ dest: d2, url: srv.url('/nincs.zip') }), (e: { code: string }) => e.code === 'BLOCKED')
     await assert.rejects(fetchOnet({ dest: d2, url: 'http://example.com/x.zip' }), /csak HTTPS/)

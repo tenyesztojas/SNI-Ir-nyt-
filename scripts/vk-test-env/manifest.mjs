@@ -44,6 +44,7 @@ const STEPS = [
   { id: 'f9-validation-search-bulk', path: 'supabase/migrations/20261230000001_vedett_karrier_validation_search_bulk.sql', kind: 'F9 DB-oldali szűrés/lapozás + tömeges TOVABBI_INFO (additív)', depends_on: ['f9-validation-workspace', 'f21-security-hardening'] },
   { id: 'f21-truncate-hardening', path: 'supabase/migrations/20261230000200_vedett_karrier_truncate_hardening.sql', kind: 'F21 TRUNCATE-jog visszavonása a Karrier tábláin (anon/authenticated), csak jogelvétel, additív', depends_on: ['f9-validation-search-bulk', 'f12-employer-profile-edit'] },
   { id: 'test-feature-flags', path: 'supabase/test-env/karrier/95_local_feature_flags.sql', kind: 'csak helyi teszt: funkciókapcsolók nyitása (productionben tilos)', depends_on: ['f5-legal-consent'] },
+  { id: 'test-platform-home', path: 'supabase/test-env/karrier/96_local_platform_home_minimal.sql', kind: 'csak helyi teszt: a platform kezdőoldalának (/) üres technikai táblái (categories, places, programs – a repó production-definíciói)', depends_on: ['base'] },
 ]
 
 const INCLUDED_IN_ATOMIC = [

@@ -49,6 +49,22 @@ function Mask-File([string]$p) {
     [IO.File]::WriteAllText($p, $t)
   }
 }
+function Mask-Line([string]$l) {   # F25.7: élő közvetítés – soronkénti maszkolás (ugyanazok a minták, mint a Mask-File-ban)
+  $l = [regex]::Replace("$l", '(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+', '$1***')
+  $l = [regex]::Replace($l, '(postgres(ql)?://[^:\s]+:)[^@\s]+@', '$1***@')
+  [regex]::Replace($l, '("?E2E_[A-Z0-9_]*PASSWORD"?\s*[:=]\s*)"?[^\s",]+', '$1***')
+}
+function Read-NewLines([string]$p, [ref]$pos, [ref]$rest) {   # a napló hozzáfűzött része (megosztott olvasás), csak teljes sorok
+  try {
+    $fs = New-Object IO.FileStream($p, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+    try {
+      if ($fs.Length -le $pos.Value) { return @() }
+      [void]$fs.Seek($pos.Value, [IO.SeekOrigin]::Begin); $buf = New-Object byte[] ($fs.Length - $pos.Value); $n = $fs.Read($buf, 0, $buf.Length); $pos.Value += $n
+    } finally { $fs.Dispose() }
+    $t = $rest.Value + [Text.Encoding]::UTF8.GetString($buf, 0, $n); $parts = $t -split "\r?\n"
+    $rest.Value = $parts[-1]; return @($parts[0..($parts.Count - 2)] | Where-Object { $_.Trim() })
+  } catch { return @() }
+}
 function Last-Line([string]$p) {   # a futó folyamat naplójának utolsó nem üres sora (megosztott olvasás, maszkolva)
   try {
     $fs = New-Object IO.FileStream($p, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
@@ -64,16 +80,21 @@ function Run-Cmd([string]$name, [string]$cmdline, [int]$TimeoutSec = 900) {
   $log = Join-Path $Logs "e2e-$name.log"
   $p = Start-Process -FilePath 'cmd.exe' -ArgumentList "/d /s /c `"($cmdline) < nul > `"$log`" 2>&1`"" -PassThru -WindowStyle Hidden
   $null = $p.Handle   # PS 5.1: a kilépési kód csak gyorsítótárazott handle mellett olvasható
-  $sw = [Diagnostics.Stopwatch]::StartNew(); $next = 30
-  while (-not $p.WaitForExit(5000)) {
+  $sw = [Diagnostics.Stopwatch]::StartNew(); $next = 30; $pos = [long]0; $rest = ''
+  # F25.7: a gyermek kimenete soronként, maszkolva, élőben látszik (nem csak 30 mp-es életjel); a napló folyamatosan íródik
+  $show = { foreach ($l in @(Read-NewLines $log ([ref]$pos) ([ref]$rest))) { $m = Mask-Line $l; if ($m.Length -gt 220) { $m = $m.Substring(0, 220) + '…' }; Write-Host ("    │ {0,5}s {1}" -f [int]$sw.Elapsed.TotalSeconds, $m); $script:LastOut = $sw.Elapsed.TotalSeconds } }
+  $script:LastOut = 0
+  while (-not $p.WaitForExit(2000)) {
+    & $show
     if ($sw.Elapsed.TotalSeconds -ge $TimeoutSec) {
       & taskkill.exe /PID $p.Id /T /F 2>$null | Out-Null; Mask-File $log
       Add-Content -Path $log -Encoding UTF8 -Value "IDŐTÚLLÉPÉS: $TimeoutSec mp után a futtató leállította (csak a saját folyamatfát)"
-      Write-Host "    IDŐTÚLLÉPÉS ($TimeoutSec mp) – $name" -ForegroundColor Red; return 124
+      Write-Host "    IDŐTÚLLÉPÉS ($TimeoutSec mp) – $name · utolsó kimenet $([int]$script:LastOut) mp-nél: $(Last-Line $log)" -ForegroundColor Red; return 124
     }
-    if ($sw.Elapsed.TotalSeconds -ge $next) { Write-Host ("    … {0,4} mp · {1}" -f [int]$sw.Elapsed.TotalSeconds, (Last-Line $log)); $next += 30 }
+    if ($sw.Elapsed.TotalSeconds -ge $next) { if (($sw.Elapsed.TotalSeconds - $script:LastOut) -ge 30) { Write-Host ("    … {0,4} mp · nincs új kimenet 30 mp óta · időkorlát {1} mp" -f [int]$sw.Elapsed.TotalSeconds, $TimeoutSec) }; $next += 30 }
   }
-  $p.WaitForExit(); $rc = $p.ExitCode; Mask-File $log; return $rc
+  $p.WaitForExit(); & $show; if ($rest.Trim()) { Write-Host ("    │ {0}" -f (Mask-Line $rest)) }
+  $rc = $p.ExitCode; Mask-File $log; return $rc
 }
 function Capture([string]$cmdline) {
   $tmp = Join-Path $Base ("cap-" + [guid]::NewGuid().ToString('N') + '.tmp')
@@ -81,6 +102,7 @@ function Capture([string]$cmdline) {
   finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
 }
 $Times = New-Object System.Collections.ArrayList
+$script:GroupNo = 0; $script:IntTotal = 0; $script:IntDone = 0; $script:LastOut = 0
 $RunStart = Get-Date
 $RunId = [guid]::NewGuid().ToString('N')   # futásazonosító: a strukturált eredmények ehhez kötöttek (nem fájl-időbélyeghez)
 # StrictMode-biztos mezőolvasás (hiányzó JSON-mező nem kivétel)
@@ -94,6 +116,9 @@ function Step([string]$name, [scriptblock]$body, [switch]$Independent, [string]$
   # tesztcsoportok (ezeket a master runner már lefuttatta) NEM futnak; az eredményük nem PASS, hanem „UAT mód – nem futott”.
   if ($Uat -and $Independent -and $name -notin $script:UatKeep) { [void]$Results.Add(@($name, 'UAT mód – nem futott')); return }
   if ($script:InfraFailed -or ($script:Failed -and -not $Independent)) { [void]$Results.Add(@($name, 'SKIP (előfeltétel-hiba)')); Write-Host ("{0,-58} SKIP" -f $name); return }
+  $script:GroupNo++; $np = @($Results | Where-Object { $_[1] -ne 'PASS' }).Count
+  $left = if ($script:IntTotal) { " · integrált csomag $($script:IntDone + 1)/$($script:IntTotal), hátra $($script:IntTotal - $script:IntDone - 1)" } else { '' }
+  Write-Host ("▶ #{0} {1} · eddig {2} PASS / {3} nem PASS · eltelt {4:mm\:ss}{5}" -f $script:GroupNo, $name, (@($Results).Count - $np), $np, ((Get-Date) - $RunStart), $left) -ForegroundColor Cyan
   # -DependsOn: a függő tesztcsoport csak az előfeltétel tényleges PASS-a után fut; különben BLOCKED_DEPENDENCY (nem PASS,
   # és nem önálló alkalmazáshiba – a jelentés külön mutatja)
   if ($DependsOn) {
@@ -354,6 +379,12 @@ try {
   $env:VK_APP_URL = $env:E2E_BASE_URL
   Step 'F11-F13 DB/RLS (valodi API)' -Independent { Run-Step 'F11-F13 DB/RLS (valodi API)' "node --import ./scripts/vk-test-env/render/register.mjs scripts/vk-test-env/f11-f13-db-test.mjs --out=`"$(Join-Path $Base 'f11-f13-db.json')`"" 600 }
   Step 'F8 szintetikus v0.6 csomag (valodi pipeline)' -Independent { Run-Step 'F8 szintetikus v0.6 csomag (valodi pipeline)' 'node scripts/vk-test-env/f8-synthetic-package.mjs' 300 }
+  # F25.1: valódi O*NET 31.0 forráskompatibilitás (a master runner -FetchOnet után a kibontott hivatalos mappával; ott külön
+  # master-lépés is). Forrás nélkül SKIP – szintetikus helyettesítő nincs, hamis PASS nincs.
+  $onetDir = if ($env:VK_ONET_DIR) { $env:VK_ONET_DIR } else { Join-Path $Base 'reference\v06-work\onet31\db_31_0_text' }
+  if (Test-Path -LiteralPath (Join-Path $onetDir 'Work Context Categories.txt')) {
+    Step 'F25.1 O*NET 31.0 forraskompatibilitas (valodi fajl)' -Independent { Run-Step 'F25.1 O*NET 31.0 forraskompatibilitas (valodi fajl)' "node scripts/vk-test-env/onet-real-regression.mjs --onet-dir=`"$onetDir`" --out=.vk-test-env/onet-real-compat.json" 600 }
+  } else { [void]$Results.Add(@('F25.1 O*NET 31.0 forraskompatibilitas (valodi fajl)', 'SKIP (nincs hivatalos O*NET 31.0 – a master runner -FetchOnet kapcsolóval tölti le)')) }
   Step 'F9-F12 bongeszo E2E (valodi CSS, axe, lablec)' -Independent -DependsOn 'F8 szintetikus v0.6 csomag (valodi pipeline)' {
     Run-Step 'F9-F12 bongeszo E2E (valodi CSS, axe, lablec)' "node --import ./scripts/vk-test-env/render/register.mjs scripts/vk-test-env/karrier-browser-e2e-local.mjs --package=.vk-test-env/f8-synthetic/out/vk-reference-data-v0.6.0.json --out=`"$(Join-Path $Base 'karrier-browser-e2e.json')`"" 1500
   }
@@ -379,14 +410,17 @@ try {
     @('F11/F16/F19 fejlec + preferencialap E2E (PDF is)', 'node scripts/vk-test-env/c1-header-pref-e2e.mjs', ''),
     @('F16 utvonal-leltar (zsakutca, hiba-/betoltesi allapot)', 'node scripts/vk-test-env/f16-route-inventory.mjs', ''),
     @('F16 teljes felhasznaloi folyamat E2E (desktop + mobil 320/375, axe)', 'node scripts/vk-test-env/f16-flow-e2e.mjs', ''),
-    @('F12 12 munkaltatoi forgatokonyv E2E', 'node scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs', ''),
+    @('F12 12 munkaltatoi forgatokonyv E2E', 'node scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs --out=e2e-results/f12/results.json', ''),
     @('megorzesi cleanup (dry-run, helyi)', 'node scripts/vk-test-env/retention-cleanup.mjs', '')
   )
   $env:VK_HTTP_GATE = 'open'
+  $script:IntTotal = $Int.Count; $script:IntDone = 0
   foreach ($t in $Int) {
     $nm = $t[0]; $cl = $t[1]; $dep = $t[2]
     if ($dep) { Step $nm -Independent -DependsOn $dep { Run-Step $nm $cl 1800 } } else { Step $nm -Independent { Run-Step $nm $cl 1800 } }
+    $script:IntDone++
   }
+  $script:IntTotal = 0
   if (-not $Uat) {
     # automatizált UAT-füstpróba a teljes futás részeként (a tulajdonosi UAT csak ezután, a -Uat módban indul)
     Step 'UAT-fiokok (szintetikus) – automatikus' -Independent -DependsOn $F8 { Run-Step 'UAT-fiokok (szintetikus) – automatikus' "$RG scripts/vk-test-env/uat-setup.mjs --package=$Syn" 600 }
@@ -436,7 +470,15 @@ try {
     $n = JProp $j 'skip'; if ($null -eq $n) { [void]$sk.Add("- [$g] ismeretlen: nincs skip-mező"); continue }
     if ([int]$n -gt 0 -or $names.Count) { [void]$sk.Add("- [$g] $([Math]::Max([int]$n, $names.Count)) SKIP: $($names -join ' ¦ ')") }
   }
-  $lines += @('', "Belső SKIP: $(if ($sk.Count) { ($sk | ForEach-Object { ($_ -split ' SKIP')[0] -replace '^- ', '' }) -join ', ' } else { 'nincs' })") + $sk
+  # F25.5: minden tesztcsoport belső FAIL/SKIP/BLOCKED eredménye strukturáltan (nem csak a desktop/mobile/discovery results.json)
+  $agg = Capture "node scripts/vk-test-env/aggregate-internal.mjs --logs=`"$Logs`" --prefix=e2e- --out=`"$(Join-Path $Base 'internal-results.json')`""
+  $aggLines = @("$($agg[1])" -split "\r?\n" | Where-Object { $_.Trim() })
+  $aggSkip = @($aggLines | Where-Object { $_ -match '^Belső SKIP: (.+)$' } | ForEach-Object { $Matches[1] } | Where-Object { $_ -ne 'nincs' })
+  $aggFail = @($aggLines | Where-Object { $_ -match '^Belső FAIL: (.+)$' } | ForEach-Object { $Matches[1] } | Where-Object { $_ -ne 'nincs' })
+  $skAll = @($sk | ForEach-Object { ($_ -split ' SKIP')[0] -replace '^- ', '' }) + $aggSkip
+  $lines += @('', "Belső SKIP: $(if ($skAll.Count) { $skAll -join ', ' } else { 'nincs' })", "Belső FAIL: $(if ($aggFail.Count) { $aggFail -join ', ' } else { 'nincs' })") + $sk
+  $lines += @('', '## Belső eredmények (strukturált, internal-results.json)', '') + @($aggLines | Where-Object { $_ -notmatch '^Belső (SKIP|FAIL): ' })
+  if ($agg[0] -ne 0 -and $agg[0] -ne 3 -and $agg[0] -ne 1) { $lines += "FIGYELEM: a belső összesítő nem futott le (kód $($agg[0])) – a belső eredmény ISMERETLEN, nem PASS" }
   if ($Failed) {
     $nd = Join-Path $Logs 'e2e-next-dev.log'
     if (Test-Path $nd) { Mask-File $nd; $lines += @('', '## next dev napló (utolsó releváns sorok, maszkolva)', '') + @(Get-Content $nd -Tail 400 -Encoding UTF8 | Where-Object { $_ -match 'rror|Unhandled|failed|GET /|POST /' } | Select-Object -Last 25 | ForEach-Object { "    $_" }) }

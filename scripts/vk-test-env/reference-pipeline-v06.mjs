@@ -30,7 +30,7 @@ import { repoRootFrom } from './lib/paths.mjs'
 import { normalizeCrosswalk, mappingSection, validateMappingSection, reviewSourceValue, mappingIndex, licenseIndex, licenseAllowsRaw, MappingError } from './reference-mapping.mjs'
 import { resolveSources, resolveSummary } from './reference-sources.mjs'
 
-export const PIPELINE_VERSION = '0.6.0-pipeline.2'
+export const PIPELINE_VERSION = '0.6.0-pipeline.3'   // .3: F25.1 – stabil Element ID + teljes forrás-előellenőrzés
 export const sha256 = b => createHash('sha256').update(b).digest('hex')
 export class PipelineError extends Error { constructor(code, msg) { super(`${code}: ${msg}`); this.code = code } }
 
@@ -59,12 +59,84 @@ export function parseOnetTable(text, label = 'onet') {
   })
 }
 
-/** Elemnév → elemazonosító, KIZÁRÓLAG a forrásfájlból; hiány vagy többértelműség → hiba (nincs kitalált ID). */
-export function resolveElement(rows, name, scale) {
+/**
+ * Elem feloldása a forrásfájlból. F25.1: elsődlegesen a STABIL O*NET Element ID (spec.id) azonosít; a fájlbeli név és a skála
+ * egyezését is megköveteljük (névváltozás → ELEMENT_NAME_MISMATCH, nem csendes közelítés). Azonosító nélküli (régi) hívásnál
+ * a név alapján old fel – hiány vagy többértelműség → hiba (nincs kitalált ID).
+ */
+export function resolveElement(rows, nameOrSpec, scaleArg) {
+  const spec = typeof nameOrSpec === 'object' ? nameOrSpec : { name: nameOrSpec, scale: scaleArg }
+  const { name, scale } = spec
+  if (spec.id) {
+    const hit = rows.filter(r => r.id === spec.id && r.scale === scale)
+    if (!hit.length) throw new PipelineError('ELEMENT_NOT_FOUND', `${spec.id} (${scale}) nincs a forrásfájlban ('${name}')`)
+    const found = [...new Set(hit.map(r => r.name))]
+    if (found.length !== 1 || found[0] !== name) throw new PipelineError('ELEMENT_NAME_MISMATCH', `${spec.id} (${scale}): a forrásban '${found.join(' | ')}', a módszertan '${name}'-t vár`)
+    return spec.id
+  }
   const ids = [...new Set(rows.filter(r => r.name === name && r.scale === scale).map(r => r.id))]
   if (ids.length === 0) throw new PipelineError('ELEMENT_NOT_FOUND', `'${name}' (${scale}) nincs a forrásfájlban`)
   if (ids.length > 1) throw new PipelineError('ELEMENT_AMBIGUOUS', `'${name}' (${scale}) több azonosítóval: ${ids.join(', ')}`)
   return ids[0]
+}
+
+/** Work Context Categories.txt (horgonyleírások): Element ID, Scale ID, Category, Category Description. */
+export function parseOnetCategories(text, label = 'Work Context Categories.txt') {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.length)
+  if (!lines.length) throw new PipelineError('SCHEMA', `${label}: üres fájl`)
+  const head = lines[0].split('\t')
+  for (const c of ['Element ID', 'Scale ID', 'Category', 'Category Description']) if (!head.includes(c)) throw new PipelineError('SCHEMA', `${label}: hiányzó oszlop: ${c}`)
+  const ix = Object.fromEntries(head.map((h, i) => [h, i]))
+  return lines.slice(1).map(l => { const f = l.split('\t'); return { id: f[ix['Element ID']], scale: f[ix['Scale ID']], category: f[ix.Category], description: f[ix['Category Description']] } })
+}
+
+/**
+ * F25.1 – teljes forráskompatibilitási előellenőrzés: a módszertan MINDEN elemére egyetlen futásban jelenti az összes
+ * hiányzó vagy hibás leképezést (azonosító, név, skála, értéktartomány, felhasználható sorok, CX-horgonyok szemantikája).
+ * Nem állít elő és nem közelít értéket. { status: 'PASS'|'FAIL', errors: [...], elements: [...] }
+ */
+export function preflightOnet({ methodology, tables, categories }) {
+  const errors = [], elements = []
+  const scaleRange = sc => methodology.scales?.[sc]?.range
+  const catIndex = new Map((categories ?? []).map(c => [`${c.id}|${c.scale}|${c.category}`, c.description]))
+  for (const [code, spec] of Object.entries(methodology.sub_dimensions)) {
+    for (const e of spec.elements ?? []) {
+      const file = methodology.scales?.[e.scale]?.file ?? (e.scale === 'IM' ? 'abilities' : 'work_context')
+      const rows = tables[file] ?? []
+      const el = { sub_dimension: code, used: !!spec.transformation, id: e.id ?? null, scale: e.scale, name: e.name, issues: [] }
+      const add = (c, msg, extra = {}) => { const er = { code: c, sub_dimension: code, id: e.id ?? null, scale: e.scale, expected_name: e.name, message: msg, ...extra }; errors.push(er); el.issues.push(c) }
+      if (!e.id) add('ELEMENT_ID_MISSING', 'a módszertani elemhez nincs stabil O*NET Element ID rögzítve')
+      const byId = rows.filter(r => r.id === e.id)
+      const hit = byId.filter(r => r.scale === e.scale)
+      if (e.id && !byId.length) {
+        const sameName = [...new Set(rows.filter(r => r.name === e.name).map(r => r.id))]
+        add('ELEMENT_NOT_FOUND', `${e.id} nincs a(z) ${file} fájlban`, sameName.length ? { found_ids_by_name: sameName } : {})
+      } else if (e.id && !hit.length) add('SCALE_NOT_FOUND', `${e.id}: nincs ${e.scale} skálájú sor (van: ${[...new Set(byId.map(r => r.scale))].join(', ')})`)
+      if (hit.length) {
+        const names = [...new Set(hit.map(r => r.name))]
+        if (names.length !== 1 || names[0] !== e.name) add('ELEMENT_NAME_MISMATCH', `a forrásban '${names.join(' | ')}'`, { found_name: names.join(' | ') })
+        const usable = hit.filter(r => (r.category === 'n/a' || r.category === '' || r.category === undefined) && !r.suppress)
+        const rng = scaleRange(e.scale)
+        if (!rng) add('SCALE_UNDEFINED', `a módszertan nem rögzíti a(z) ${e.scale} skála tartományát`)
+        else {
+          const out = usable.filter(r => r.value < rng[0] || r.value > rng[1])
+          if (out.length) add('VALUE_OUT_OF_RANGE', `${out.length} érték a [${rng[0]}, ${rng[1]}] tartományon kívül (pl. ${out[0].soc}: ${out[0].value})`)
+        }
+        if (!usable.length) add('NO_USABLE_ROWS', 'nincs nem-elnyomott, kategória nélküli (n/a) sor')
+        el.rows = hit.length; el.usable_rows = usable.length
+        if (usable.length) { const vs = usable.map(r => r.value); el.min = Math.min(...vs); el.max = Math.max(...vs) }
+      }
+      if (e.anchors) {
+        if (!categories) add('ANCHORS_SOURCE_MISSING', 'a horgonyok nem ellenőrizhetők: Work Context Categories.txt nincs megadva')
+        else for (const [cat, want] of Object.entries(e.anchors)) {
+          const got = catIndex.get(`${e.id}|CXP|${cat}`)
+          if (got !== want) add('ANCHOR_MISMATCH', `${cat}. kategória: a forrásban '${got ?? 'nincs'}', a módszertan '${want}'-t vár (skálairány/jelentés változhatott)`)
+        }
+      }
+      elements.push(el)
+    }
+  }
+  return { status: errors.length ? 'FAIL' : 'PASS', checked: elements.length, used: elements.filter(x => x.used).length, errors, elements }
 }
 
 const band = (v, lo = 1, hi = 5) => Math.min(hi, Math.max(lo, Math.floor(v + 0.5)))
@@ -74,7 +146,7 @@ const lowerMedian = a => { const s = [...a].sort((x, y) => x - y); return s[Math
 export function deriveEntry(code, spec, tr, tables, socs) {
   const els = spec.elements.map(e => {
     const rows = tables[e.scale === 'IM' ? 'abilities' : 'work_context']
-    return { ...e, id: resolveElement(rows, e.name, e.scale), rows }
+    return { ...e, id: resolveElement(rows, e), rows }
   })
   const perSoc = {}
   for (const soc of [...socs].sort()) {
@@ -118,11 +190,17 @@ const isReviewed = p => ['internally_reviewed', 'expert_validated', 'rejected'].
 const valueOf = e => e.typical_ordinal ?? e.typical_category ?? e.typical_boolean ?? e.typical_frequency ?? null
 
 /** Fő transzformáció. Tiszta függvény: ugyanarra a bemenetre bájtazonos kimenet. */
-export function buildV06({ base, methodology, mapping, subDims, tables, crosswalk, crosswalkBasis = 'crosswalk_file', crosswalkSources = [], synthetic = false, version, date, onetVersion, sourceFiles = [] }) {
+export function buildV06({ base, methodology, mapping, subDims, tables, categories, crosswalk, crosswalkBasis = 'crosswalk_file', crosswalkSources = [], synthetic = false, version, date, onetVersion, sourceFiles = [] }) {
   if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) throw new PipelineError('ARG', '--version=X.Y.Z kötelező')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) throw new PipelineError('ARG', '--date=YYYY-MM-DD kötelező (determinizmus: nincs rendszeridő)')
   const expected = methodology.sources.onet.expected_version
   if (onetVersion !== expected) throw new PipelineError('SOURCE_VERSION', `O*NET verzió: ${onetVersion} – a módszertan ${expected}-t vár`)
+  // F25.1: teljes forrás-előellenőrzés – MINDEN hiányzó/hibás leképezés egyszerre (nem az első hibánál áll meg)
+  const pre = preflightOnet({ methodology, tables, categories })
+  if (pre.status !== 'PASS') {
+    const err = new PipelineError('SOURCE_PREFLIGHT', `${pre.errors.length} forráskompatibilitási hiba ${pre.checked} elemen: ${pre.errors.map(x => `${x.code} ${x.sub_dimension} ${x.id ?? ''} ${x.message}`).join(' ¦ ')}`)
+    err.preflight = pre; throw err
+  }
   const codes = new Set(subDims.map(s => s.code))
   for (const k of Object.keys(methodology.sub_dimensions)) if (!codes.has(k)) throw new PipelineError('UNKNOWN_DIMENSION', k)
   for (const k of Object.keys(mapping.sub_dimensions)) if (!codes.has(k)) throw new PipelineError('UNKNOWN_DIMENSION', k)
@@ -211,6 +289,10 @@ export function buildV06({ base, methodology, mapping, subDims, tables, crosswal
     totals: tally, unknown_reasons: reasons, changes: changes.sort((a, b) => `${a.family}|${a.code}`.localeCompare(`${b.family}|${b.code}`)),
     conflicts, families_without_crosswalk: families.filter(f => !cwn.families[f.job_family_slug]).map(f => f.job_family_slug),
     families_without_onet_primary: families.filter(f => cwn.families[f.job_family_slug] && !cwn.families[f.job_family_slug].primary.onet_soc.length).map(f => f.job_family_slug),
+    // F25.1: a megfeleltetés nélküli / O*NET fő jelölt nélküli családok EXPLICIT ismeretlenek – szakértői validációt igényelnek
+    families_requiring_expert_validation: families.filter(f => !cwn.families[f.job_family_slug] || !cwn.families[f.job_family_slug].primary.onet_soc.length)
+      .map(f => ({ family: f.job_family_slug, reason: !cwn.families[f.job_family_slug] ? 'no_crosswalk' : 'no_onet_primary', status: 'unknown – szakértői validáció szükséges' })),
+    source_preflight: { status: pre.status, checked: pre.checked, used: pre.used, elements: pre.elements.map(x => ({ sub_dimension: x.sub_dimension, id: x.id, scale: x.scale, name: x.name, used: x.used, usable_rows: x.usable_rows ?? 0, min: x.min ?? null, max: x.max ?? null })) },
     occupation_mapping: mappingReport, license_filter: licenseReport,
     source_files: [...sourceFiles].sort((a, b) => a.name.localeCompare(b.name)) }
   return { data, report }
@@ -328,10 +410,22 @@ async function main() {
     const p = join(dir, f); if (!existsSync(p)) throw new PipelineError('SOURCE_MISSING', `${p} – töltsd le az O*NET ${methodology.sources.onet.expected_version} szöveges adatbázist`)
     const buf = readFileSync(p); sourceFiles.push({ name: f, sha256: sha256(buf) }); tables[k] = parseOnetTable(buf.toString('utf8'), f)
   }
+  // F25.1: horgonyleírások (CX-skála szemantikája) – a hivatalos csomag része; hiánya a preflightban hiba (nem csendes)
+  let categories
+  for (const f of Object.values(methodology.sources.onet.reference_files ?? {})) {
+    const p = join(dir, f)
+    if (existsSync(p)) { const buf = readFileSync(p); sourceFiles.push({ name: f, sha256: sha256(buf) }); categories = parseOnetCategories(buf.toString('utf8'), f) }
+  }
+  // teljes forrás-előellenőrzés: egy futásban az összes hiányzó/hibás leképezés (jelentés: forras-preflight.json)
+  const pre = preflightOnet({ methodology, tables, categories })
+  mkdirSync(out, { recursive: true }); writeFileSync(join(out, 'forras-preflight.json'), pretty(pre))
+  for (const e of pre.errors) console.log(`  PREFLIGHT ${e.code.padEnd(22)} ${e.sub_dimension.padEnd(26)} ${e.id ?? '-'} [${e.scale}] ${e.message}`)
+  console.log(`FORRÁS-ELŐELLENŐRZÉS (O*NET ${methodology.sources.onet.expected_version}): ${pre.status} – ${pre.checked} elem (${pre.used} használt), ${pre.errors.length} hiba · ${join(out, 'forras-preflight.json')}`)
+  if (process.argv.includes('--preflight-only')) { process.exitCode = pre.status === 'PASS' ? 0 : 1; return }
   const fromBase = need('crosswalk') === 'from-base'
   const cwRaw = fromBase ? null : JSON.parse(readFileSync(arg('crosswalk'), 'utf8').replace(/^\uFEFF/, ''))
   const version = need('version')
-  const { data, report } = buildV06({ base, methodology, mapping, subDims: VKMM_SUB_DIMENSIONS, tables, crosswalk: fromBase ? crosswalkFromBase(base) : cwRaw.families,
+  const { data, report } = buildV06({ base, methodology, mapping, subDims: VKMM_SUB_DIMENSIONS, tables, categories, crosswalk: fromBase ? crosswalkFromBase(base) : cwRaw.families,
     crosswalkBasis: fromBase ? 'v05_source_occupation_codes' : 'crosswalk_file', crosswalkSources: cwRaw?.sources ?? [], synthetic: res.synthetic,
     version, date: need('date'), onetVersion: arg('onet-version') ?? '31.0', sourceFiles })
   // sémakapu: a meglévő import-séma (docs/vedett-karrier/f3/reference-import.schema.json) + a megfeleltetés tartalmi szabályai

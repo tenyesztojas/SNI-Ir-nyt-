@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url'
 export const OFFICIAL = {
   version: '31.0', file: 'db_31_0_text.zip', url: 'https://www.onetcenter.org/dl_files/database/db_31_0_text.zip',
   license: 'CC BY 4.0', attribution: 'O*NET 31.0 Database, U.S. Department of Labor, Employment and Training Administration (USDOL/ETA). Used under CC BY 4.0.',
-  expect: ['Work Context.txt', 'Abilities.txt', 'Occupation Data.txt'], maxBytes: 300 * 1024 * 1024,
+  expect: ['Work Context.txt', 'Abilities.txt', 'Occupation Data.txt', 'Work Context Categories.txt'], maxBytes: 300 * 1024 * 1024,
 }
 export class FetchError extends Error { constructor(code, msg) { super(msg); this.code = code } }
 

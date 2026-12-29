@@ -7,7 +7,7 @@ linkeket nem követ), valamint az eredeti repó .vk-test-env\reference mappájá
 hálózatot és adatbázist nem használ. A már feldolgozott v0.5 JSON-t (vk-reference-data-v1.json) újrahasznosítja, de az eredeti
 ZIP hiányát külön jelzi (PROCESSED, nem OK). Ellenőrzés: méret, SHA256 (ahol ismert), ZIP-épség és elvárt belső fájlok, PDF-fejléc.
 A megtalált forrásokat a gitignore-olt .vk-test-env\reference\sources\ mappába másolja (repóba, bundle-be NEM kerül).
-Nyers KSH/O*NET/ESCO forrás commitolása és publikálása TILOS. Kilépés: 0 mind megvan · 3 BLOCKED (hiányzik) · 1 FAIL (sérült/eltérő).
+Nyers KSH/O*NET/ESCO forrás commitolása és publikálása TILOS. Kilépés: 0 kötelező források rendben (opcionális hiány = figyelmeztetés) · 3 BLOCKED (kötelező hiányzik) · 1 FAIL (kötelező sérült/eltérő).
 #>
 [CmdletBinding()]
 param([string[]]$ExtraDir = @(), [string]$Report, [string]$RepoRoot)
@@ -20,15 +20,19 @@ $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Dest = Join-Path $Root '.vk-test-env\reference\sources'
 if (-not $Report) { $Report = Join-Path $Root '.vk-test-env\reference\sources-report.json' }
 
+# F25.2 – forrásszintek (Tier): required = a v0.6 pipeline tényleges bemenete (hiánya BLOCKED, hibája FAIL);
+#   optional = kutatási/szakértői forrás, a v0.6 nem olvassa (hiánya/hibája dokumentált FIGYELMEZTETÉS);
+#   future = jövőbeli referenciaadat-bővítés (KSH FEOR–ISCO; hiánya FIGYELMEZTETÉS). A szint nem mentesít a licenc alól:
+#   KSH-forrás nem kerül a repóba, és kereskedelmi adatfeldolgozásban jóváhagyás nélkül nem használható.
 # Ismert források. Sha256: csak ahol a tulajdonos igazolt értéket adott; máshol a hash-t rögzítjük, nem találjuk ki.
 $Known = @(
-  @{ Id = 'v05';   Name = 'vedett-karrier-referencia-v0.5.zip'; Kind = 'zip'; Size = 358169; Sha256 = '9CEFDC9BDB7E36BBD62290499E637CE2F04FDA0D78D1534F82E13BE2C4176C8A'; Expect = @('vk-reference-data-v1.json', 'vk-skills-description-hu.json') },
-  @{ Id = 'onet';  Name = 'db_31_0_text.zip'; Kind = 'zip'; Expect = @('Work Context.txt', 'Abilities.txt', 'Occupation Data.txt') },
-  @{ Id = 'esco';  Name = 'ESCO dataset - v1.2.1 - classification - hu - csv.zip'; Kind = 'zip'; Expect = @('occupations_hu.csv', 'ISCOGroups_hu.csv') },
-  @{ Id = 'f3';    Name = 'vedett-karrier-f3-chatgpt-csomag.zip'; Kind = 'zip'; Expect = @() },
-  @{ Id = 'feor_utmutato'; Name = 'feor_isco_modsz_utmut_2013_12_19.pdf'; Kind = 'pdf' },
-  @{ Id = 'feor_isco';     Name = 'fordkulcs_feor_isco_hu.pdf'; Kind = 'pdf' },
-  @{ Id = 'isco_feor';     Name = 'fordkulcs_isco_feor_hu.pdf'; Kind = 'pdf' }
+  @{ Id = 'v05';   Name = 'vedett-karrier-referencia-v0.5.zip'; Tier = 'required'; Kind = 'zip'; Size = 358169; Sha256 = '9CEFDC9BDB7E36BBD62290499E637CE2F04FDA0D78D1534F82E13BE2C4176C8A'; Expect = @('vk-reference-data-v1.json', 'vk-skills-description-hu.json') },
+  @{ Id = 'onet';  Name = 'db_31_0_text.zip'; Tier = 'required'; Kind = 'zip'; Expect = @('Work Context.txt', 'Abilities.txt', 'Occupation Data.txt') },
+  @{ Id = 'esco';  Name = 'ESCO dataset - v1.2.1 - classification - hu - csv.zip'; Tier = 'optional'; Kind = 'zip'; Expect = @('occupations_hu.csv', 'ISCOGroups_hu.csv') },
+  @{ Id = 'f3';    Name = 'vedett-karrier-f3-chatgpt-csomag.zip'; Tier = 'optional'; Kind = 'zip'; Expect = @() },
+  @{ Id = 'feor_utmutato'; Name = 'feor_isco_modsz_utmut_2013_12_19.pdf'; Tier = 'future'; Kind = 'pdf' },
+  @{ Id = 'feor_isco';     Name = 'fordkulcs_feor_isco_hu.pdf'; Tier = 'future'; Kind = 'pdf' },
+  @{ Id = 'isco_feor';     Name = 'fordkulcs_isco_feor_hu.pdf'; Tier = 'future'; Kind = 'pdf' }
 )
 $base = @()
 foreach ($v in @($env:USERPROFILE, $env:HOME)) { if ($v) { $base += @((Join-Path $v 'Downloads'), (Join-Path $v 'Desktop'), (Join-Path $v 'Documents'), (Join-Path $v 'OneDrive\Desktop'), (Join-Path $v 'OneDrive\Documents'), (Join-Path $v 'Desktop\Projekt'), (Join-Path $v 'Downloads\vedett-karrier')) } }
@@ -56,12 +60,13 @@ $Searched = @($Dirs | ForEach-Object { "$_ (legfelső szint)" }) + @($Deep | For
 function Get-AltPattern([string]$name) { $b = [IO.Path]::GetFileNameWithoutExtension($name); $e = [IO.Path]::GetExtension($name); '^' + [regex]::Escape($b) + '( \(\d+\)| - (Másolat|Copy)( \(\d+\))?)?' + [regex]::Escape($e) + '$' }
 
 $results = New-Object System.Collections.ArrayList
-$anyFail = $false; $anyMissing = $false
+$anyFail = $false; $anyMissing = $false; $warn = New-Object System.Collections.ArrayList
 foreach ($k in $Known) {
   $pat = Get-AltPattern $k.Name
   $hits = @(@(foreach ($d in $Dirs) { Get-ChildItem -LiteralPath $d -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $pat } }) + @($deepFiles | Where-Object { $_.Name -match $pat }))
   $seen = @{}; $hits = @($hits | Where-Object { $key = $_.FullName.ToLowerInvariant(); if ($seen.ContainsKey($key)) { $false } else { $seen[$key] = 1; $true } })
-  $r = [ordered]@{ id = $k.Id; name = $k.Name; status = 'MISSING'; path = $null; size = $null; sha256 = $null; detail = '' }
+  $req = $k.Tier -eq 'required'
+  $r = [ordered]@{ id = $k.Id; name = $k.Name; tier = $k.Tier; status = 'MISSING'; path = $null; size = $null; sha256 = $null; detail = '' }
   if ($hits.Count -eq 0) {
     # a v0.5 eredeti ZIP helyett a már feldolgozott, importált JSON (forráskövetéssel) újrahasznosítható – a ZIP hiánya látszik
     $proc = @($repoDirs | ForEach-Object { Join-Path $_ 'vk-reference-data-v1.json' } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1)
@@ -70,7 +75,8 @@ foreach ($k in $Known) {
       $r.detail = 'az eredeti ZIP nem található; a korábban importált vk-reference-data-v1.json újrahasznosítva (hash rögzítve)'
       [void]$results.Add($r); continue
     }
-    $anyMissing = $true; $r.detail = "nem található ($($Searched.Count) vizsgált hely, alternatív nevekkel)"; [void]$results.Add($r); continue
+    if ($req) { $anyMissing = $true } else { [void]$warn.Add("$($k.Name) ($($k.Tier)): hiányzik") }
+    $r.detail = "nem található ($($Searched.Count) vizsgált hely, alternatív nevekkel)"; [void]$results.Add($r); continue
   }
   $f = $hits[0]; $r.path = $f.FullName; $r.size = $f.Length
   $r.sha256 = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash
@@ -93,7 +99,7 @@ foreach ($k in $Known) {
     $fs = [System.IO.File]::OpenRead($f.FullName); try { $b = New-Object byte[] 5; [void]$fs.Read($b, 0, 5) } finally { $fs.Dispose() }
     if ([System.Text.Encoding]::ASCII.GetString($b) -ne '%PDF-') { $problems += 'nem PDF (fejléc)' }
   }
-  if ($problems.Count) { $anyFail = $true; $r.status = 'FAIL'; $r.detail = ($problems -join '; ') }
+  if ($problems.Count) { if ($req) { $anyFail = $true } else { [void]$warn.Add("$($k.Name) ($($k.Tier)): $($problems -join '; ')") }; $r.status = 'FAIL'; $r.detail = ($problems -join '; ') }
   else {
     New-Item -ItemType Directory -Force -Path $Dest | Out-Null
     $target = Join-Path $Dest $k.Name
@@ -102,14 +108,15 @@ foreach ($k in $Known) {
   }
   [void]$results.Add($r)
 }
-$overall = if ($anyFail) { 'FAIL' } elseif ($anyMissing) { 'BLOCKED' } else { 'PASS' }
+$overall = if ($anyFail) { 'FAIL' } elseif ($anyMissing) { 'BLOCKED' } elseif ($warn.Count) { 'PASS_WITH_WARNINGS' } else { 'PASS' }
 $st = @{}; foreach ($r in $results) { $st[$r.id] = $r.status }
 $pipelineReady = ($st['v05'] -in 'OK', 'PROCESSED') -and $st['onet'] -eq 'OK'
-foreach ($r in $results) { Write-Host ("{0,-8} {1,-55} {2}" -f $r.status, $r.name, $r.detail) }
-Write-Host "Vizsgált helyek: $($Searched.Count) · F8 forrásállapot: $overall · v0.6 pipeline bemenete (v0.5 + O*NET): $(if ($pipelineReady) { 'TELJES' } else { 'HIÁNYOS' })"
+foreach ($r in $results) { Write-Host ("{0,-8} {1,-9} {2,-55} {3}" -f $r.status, $r.tier, $r.name, $r.detail) }
+foreach ($w in $warn) { Write-Host "FIGYELMEZTETÉS (nem blokkoló, dokumentált): $w" }
+Write-Host "Vizsgált helyek: $($Searched.Count) · F8 forrásállapot: $overall$(if ($warn.Count) { " ($($warn.Count) figyelmeztetés)" }) · v0.6 pipeline bemenete (v0.5 + O*NET): $(if ($pipelineReady) { 'TELJES' } else { 'HIÁNYOS' })"
 if (-not $pipelineReady) { Write-Host 'Az F8.4 (v0.6 valódi forrásokból) a hiányzó/hibás v0.5 vagy O*NET forrás miatt BLOCKED marad; mesterséges érték nem készül.' }
-elseif ($overall -ne 'PASS') { Write-Host 'A v0.6 pipeline bemenete teljes; a többi forrás (ESCO, KSH FEOR–ISCO, F3) hiánya a v0.6-ot nem blokkolja, de a forrásállapot nem PASS.' }
+elseif ($warn.Count) { Write-Host 'A v0.6 pipeline kötelező bemenete teljes; az opcionális/jövőbeli források (ESCO, F3, KSH FEOR–ISCO) hiánya a v0.6-ot nem blokkolja, de figyelmeztetésként rögzítve.' }
 New-Item -ItemType Directory -Force -Path (Split-Path $Report) | Out-Null
-$json = [ordered]@{ at = (Get-Date).ToUniversalTime().ToString('o'); overall = $overall; pipeline_ready = $pipelineReady; searched_dirs = $Searched.Count; searched = $Searched; sources = $results } | ConvertTo-Json -Depth 4
+$json = [ordered]@{ at = (Get-Date).ToUniversalTime().ToString('o'); overall = $overall; pipeline_ready = $pipelineReady; warnings = @($warn); tiers = [ordered]@{ required = 'a v0.6 pipeline bemenete – hiánya BLOCKED'; optional = 'kutatási/szakértői – figyelmeztetés'; future = 'jövőbeli bővítés – figyelmeztetés' }; searched_dirs = $Searched.Count; searched = $Searched; sources = $results } | ConvertTo-Json -Depth 4
 [System.IO.File]::WriteAllText($Report, $json, (New-Object System.Text.UTF8Encoding $true))   # BOM: PS 5.1 Get-Content is helyesen olvassa
 exit $(if ($anyFail) { 1 } elseif ($anyMissing) { 3 } else { 0 })

@@ -13,7 +13,8 @@ import { writeFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { assertKarrierTestTarget, need } from './_guard.mjs'
-import { buildV06, parseOnetTable } from './reference-pipeline-v06.mjs'
+import { buildV06, parseOnetTable, parseOnetCategories } from './reference-pipeline-v06.mjs'
+import { syntheticOnetTexts } from './onet-synthetic.mjs'
 import { runImport } from './import-reference-data.mjs'
 import { itemsFromPackage } from './validation-batch-import.mjs'
 
@@ -32,15 +33,12 @@ const ok = (c, name, why = '') => { n++; console.log(`${c ? 'PASS' : 'FAIL'}  ${
 const tag = `vkf8alt-${Date.now()}-${process.pid}`
 const KSH_SECRET = `KSH-NYERS-${tag}`
 
-// ── SZINTETIKUS bemenet (O*NET-formátum, kitalált SYN.* azonosítók; valódi családslugok a kódlista-ellenőrzéshez) ──
-const HEAD = 'O*NET-SOC Code\tElement ID\tElement Name\tScale ID\tCategory\tData Value\tN\tRecommend Suppress'
-const WC = ['Sounds, Noise Levels Are Distracting or Uncomfortable', 'Physical Proximity', 'Telephone Conversations', 'Face-to-Face Discussions', 'E-Mail',
-  'Letters and Memos', 'Deal With External Customers', 'Work With Work Group or Team', 'Contact With Others', 'Importance of Repeating Same Tasks',
-  'Time Pressure', 'Freedom to Make Decisions', 'Spend Time Making Repetitive Motions', 'Outdoors, Exposed to Weather', 'Outdoors, Under Cover']
-const AB = ['Finger Dexterity', 'Manual Dexterity']
+// ── SZINTETIKUS bemenet (O*NET-formátum, a módszertan elemazonosítóival; valódi családslugok a kódlista-ellenőrzéshez) ──
 const SOCS = ['11-1111.00', '22-2222.00']
-const rows = (names, p, scale) => SOCS.flatMap(s => names.map((nm, i) => `${s}\tSYN.${p}${i}\t${nm}\t${scale}\tn/a\t2.2\t20\tN`))
-const tables = { work_context: parseOnetTable([HEAD, ...rows(WC, 'W', 'CX')].join('\n')), abilities: parseOnetTable([HEAD, ...rows(AB, 'A', 'IM')].join('\n')) }
+// F25.1: a táblák a módszertanból (stabil O*NET Element ID, 31.0 név, horgonyok); az értékek szintetikusak
+const T = syntheticOnetTexts(methodology, { socs: SOCS, value: 2.2 })
+const tables = { work_context: parseOnetTable(T.work_context), abilities: parseOnetTable(T.abilities) }
+const categories = parseOnetCategories(T.categories)
 const base = {
   dataset: { id: 'vk-f8-alt-szintetikus', version: '0.5.0', created_at: '2026-12-01', methodology_ref: 'SZINTETIKUS',
     sources: [{ source_id: 'synthetic', name: 'Szintetikus', version: '0', license: 'szintetikus – teszt', url: 'https://example.test' },
@@ -54,7 +52,7 @@ const crosswalk = {
       { system: 'isco08', code: '4132', rationale_hu: 'SZINTETIKUS ISCO-alternatíva.', uncertainty: 'low' },
       { system: 'feor08', code: '4131', rationale_hu: 'KSH – nem kerülhet ki.', uncertainty: 'low' }] },
 }
-const { data } = buildV06({ base, methodology, mapping: srcMapping, subDims: VKMM_SUB_DIMENSIONS, tables, crosswalk, synthetic: true, version: '0.6.0', date: '2026-12-28', onetVersion: '31.0' })
+const { data } = buildV06({ base, methodology, mapping: srcMapping, subDims: VKMM_SUB_DIMENSIONS, tables, categories, crosswalk, synthetic: true, version: '0.6.0', date: '2026-12-28', onetVersion: '31.0' })
 const dir = mkdtempSync(join(tmpdir(), 'vkf8alt-')), file = join(dir, 'pkg.json'); writeFileSync(file, JSON.stringify(data))
 
 const admin = createClient(api, svc, { auth: { persistSession: false } })

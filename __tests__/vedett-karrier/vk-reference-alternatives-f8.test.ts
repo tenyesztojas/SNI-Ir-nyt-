@@ -1,5 +1,5 @@
 // F8 – megfeleltetés alternatív jelöltekkel, sémakapu, licencszűrés, végső forrásfeloldás, v0.5→v0.6 lefedettség.
-// MINDEN bemenet SZINTETIKUS (O*NET-formátumú, kitalált SYN.* azonosítókkal) – nem valódi O*NET-adat, nem szakmai megfeleltetés.
+// MINDEN bemenet SZINTETIKUS (O*NET-formátumú, a módszertan stabil elemazonosítóival) – nem valódi O*NET-adat, nem szakmai megfeleltetés.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs'
@@ -9,7 +9,8 @@ import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { deflateRawSync } from 'node:zlib'
 // @ts-expect-error – .mjs modul típusdeklaráció nélkül
-import { buildV06, parseOnetTable, canonical, validationRows, toCsv, PipelineError } from '../../scripts/vk-test-env/reference-pipeline-v06.mjs'
+import { buildV06, parseOnetTable, parseOnetCategories, canonical, validationRows, toCsv, PipelineError } from '../../scripts/vk-test-env/reference-pipeline-v06.mjs'
+import { syntheticOnetTexts } from '../../scripts/vk-test-env/onet-synthetic.mjs'
 // @ts-expect-error – .mjs modul típusdeklaráció nélkül
 import { normalizeCrosswalk, mappingSection, validateMappingSection, reviewSourceValue, classifyLicense, MappingError } from '../../scripts/vk-test-env/reference-mapping.mjs'
 // @ts-expect-error – .mjs modul típusdeklaráció nélkül
@@ -26,16 +27,11 @@ import { VKMM_SUB_DIMENSIONS } from '../../lib/vedett-karrier/seed/vkmm-seed.ts'
 
 const methodology = JSON.parse(readFileSync('docs/vedett-karrier/reference/v06-methodology.json', 'utf8'))
 const srcMapping = JSON.parse(readFileSync('docs/vedett-karrier/reference/v06-source-mapping.json', 'utf8'))
-const HEAD = 'O*NET-SOC Code\tElement ID\tElement Name\tScale ID\tCategory\tData Value\tN\tRecommend Suppress'
-const WC = ['Sounds, Noise Levels Are Distracting or Uncomfortable', 'Physical Proximity', 'Telephone Conversations', 'Face-to-Face Discussions', 'E-Mail',
-  'Letters and Memos', 'Deal With External Customers', 'Work With Work Group or Team', 'Contact With Others', 'Importance of Repeating Same Tasks',
-  'Time Pressure', 'Freedom to Make Decisions', 'Spend Time Making Repetitive Motions', 'Outdoors, Exposed to Weather', 'Outdoors, Under Cover']
-const AB = ['Finger Dexterity', 'Manual Dexterity']
+// F25.1: szintetikus értékek a módszertani elemekre (stabil O*NET Element ID, 31.0 név) – nem valódi O*NET-adat
 const SOCS = ['11-1111.00', '22-2222.00', '33-3333.00', '44-4444.00']
-const lines = (names: string[], p: string, scale: string, val: (soc: string) => number) => SOCS.flatMap(s => names.map((n, i) => `${s}\tSYN.${p}${i}\t${n}\t${scale}\tn/a\t${val(s)}\t20\tN`))
-const wcText = [HEAD, ...lines(WC, 'W', 'CX', s => (s === '44-4444.00' ? 4.9 : 2.2))].join('\n') + '\n'
-const abText = [HEAD, ...lines(AB, 'A', 'IM', () => 2.2)].join('\n') + '\n'
-const tables = () => ({ work_context: parseOnetTable(wcText), abilities: parseOnetTable(abText) })
+const T = syntheticOnetTexts(methodology, { socs: SOCS, value: (s: string, e: any) => (e.scale === 'CX' && s === '44-4444.00' ? 4.9 : 2.2) })
+const CAT = parseOnetCategories(T.categories)
+const tables = () => ({ work_context: parseOnetTable(T.work_context), abilities: parseOnetTable(T.abilities) })
 const KSH_SECRET = 'KSH-NYERS-ERTEK-7f3a'
 const base = () => ({
   dataset: { id: 'vk-jobfamily-ref', version: '0.5.0', created_at: '2026-12-01', methodology_ref: 'SZINTETIKUS',
@@ -58,7 +54,7 @@ const cw = () => ({
       { system: 'isco08', code: '4222', rationale_hu: 'korlátozott forrásból – nem kerülhet ki.', uncertainty: 'low', source_id: 'ksh' }] },
   kerteszet: { primary: { onet_soc: [], isco08: ['6113'] }, uncertainty: 'high', rationale_hu: 'SZINTETIKUS: csak ISCO-08 fő jelölt.', alternatives_status: 'not_assessed', alternatives: [] },
 })
-const run = (o: Record<string, unknown> = {}) => buildV06({ base: base(), methodology, mapping: srcMapping, subDims: VKMM_SUB_DIMENSIONS, tables: tables(), crosswalk: cw(),
+const run = (o: Record<string, unknown> = {}) => buildV06({ base: base(), methodology, mapping: srcMapping, subDims: VKMM_SUB_DIMENSIONS, tables: tables(), categories: CAT, crosswalk: cw(),
   version: '0.6.0', date: '2026-12-28', onetVersion: '31.0', ...o })
 const mapOf = (d: any, slug: string) => d.job_family_occupation_mapping.find((m: any) => m.job_family_slug === slug)
 
@@ -205,12 +201,12 @@ function zip(files: Record<string, string>) {
 }
 function fixtureDir(o: { baseLicense?: string, prov?: Record<string, unknown> | null, crosswalk?: unknown } = {}) {
   const d = mkdtempSync(join(tmpdir(), 'vk-f8-res-')), on = join(d, 'onet31'); mkdirSync(on)
-  writeFileSync(join(on, 'Work Context.txt'), wcText); writeFileSync(join(on, 'Abilities.txt'), abText)
+  writeFileSync(join(on, 'Work Context.txt'), T.work_context); writeFileSync(join(on, 'Abilities.txt'), T.abilities); writeFileSync(join(on, 'Work Context Categories.txt'), T.categories)
   const b = base(); b.dataset.sources = [{ source_id: 'onet', name: 'O*NET', version: '31.0', license: o.baseLicense ?? 'CC BY 4.0', url: 'https://www.onetcenter.org/' }]
   b.job_family_skills[0].provenance = { kind: 'unknown', source_id: 'onet', source_occupation_codes: ['11-1111.00'], validation_status: 'unvalidated' } as any
   b.job_family_env_profile[0].entries = []
   writeFileSync(join(d, 'v1.json'), JSON.stringify(b))
-  const z = zip({ 'db_31_0_text/Work Context.txt': wcText, 'db_31_0_text/Abilities.txt': abText, 'db_31_0_text/Occupation Data.txt': 'x' })
+  const z = zip({ 'db_31_0_text/Work Context.txt': T.work_context, 'db_31_0_text/Abilities.txt': T.abilities, 'db_31_0_text/Work Context Categories.txt': T.categories, 'db_31_0_text/Occupation Data.txt': 'x' })
   writeFileSync(join(d, 'db_31_0_text.zip'), z)
   const sha = createHash('sha256').update(z).digest('hex').toUpperCase()
   if (o.prov !== null) writeFileSync(join(d, 'db_31_0_text.provenance.json'), JSON.stringify({ version: '31.0', license: 'CC BY 4.0', url: 'https://www.onetcenter.org/dl_files/database/db_31_0_text.zip',
@@ -279,7 +275,7 @@ test('lefedettség v0.5 → v0.6: determinisztikus, átmenetek, értékvesztés-
     { sub_dimension_code: 'env_noise', status: 'unknown', provenance: { kind: 'unknown', validation_status: 'unvalidated' } },
     { sub_dimension_code: 'env_light', status: 'value', typical_ordinal: 3, provenance: { kind: 'professional_inference', source_id: 'synthetic', validation_status: 'expert_validated' } }] as any
   v05.job_family_skills[0].provenance = { kind: 'unknown', source_id: 'synthetic', validation_status: 'unvalidated' } as any
-  const { data: v06 } = buildV06({ base: v05, methodology, mapping: srcMapping, subDims: VKMM_SUB_DIMENSIONS, tables: tables(), crosswalk: cw(), synthetic: true, version: '0.6.0', date: '2026-12-28', onetVersion: '31.0' })
+  const { data: v06 } = buildV06({ base: v05, methodology, mapping: srcMapping, subDims: VKMM_SUB_DIMENSIONS, tables: tables(), categories: CAT, crosswalk: cw(), synthetic: true, version: '0.6.0', date: '2026-12-28', onetVersion: '31.0' })
   const c = compareCoverage(v05, v06, srcMapping, VKMM_SUB_DIMENSIONS, { files: { v05: { name: 'v1.json', sha256: 'a'.repeat(64) }, v06: { name: 'v06.json', sha256: 'b'.repeat(64) } } })
   assert.equal(c.synthetic, true); assert.equal(c.real_reference_data, false); assert.match(c.status_hu, /^SZINTETIKUS/)
   assert.equal(c.totals.v05.entries, 2); assert.equal(c.totals.v05.value, 1)

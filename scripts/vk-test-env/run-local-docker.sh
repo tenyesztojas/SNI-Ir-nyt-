@@ -120,7 +120,8 @@ step "SQL-jogosultsági tesztek" sql_tests
 docker rm -f "$SQLC" >/dev/null 2>&1
 
 # 4) Egységtesztek, typecheck, lint, build
-step "Karrier + biztonsági egységtesztek" bash -c 'set -o pipefail; node --test --experimental-strip-types __tests__/vedett-karrier/*.test.ts __tests__/security/*.test.ts 2>&1 | tail -12'
+# F25.5: a közös manifest (docs/vedett-karrier/release/test-manifest.json) – ugyanaz, mint a Windows CI-ben és a master runnerben
+step "Karrier + biztonsági egységtesztek" bash -c 'set -o pipefail; node scripts/vk-test-env/unit-run.mjs --out=.vk-test-env/logs/unit-result.json 2>&1 | tail -4'
 step "typecheck" npx tsc --noEmit -p .
 step "lint" bash -c 'npx next lint > /tmp/vk-lint.$$ 2>&1; rc=$?; grep -c "Warning:" /tmp/vk-lint.$$ | sed "s/^/warnings: /"; grep " Error:" /tmp/vk-lint.$$; rm -f /tmp/vk-lint.$$; exit $rc'
 export NEXT_PUBLIC_SUPABASE_URL=$VK_TEST_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY=$VK_TEST_ANON_KEY \
@@ -168,6 +169,13 @@ step "Karrieriránytű E2E (asztali+mobil)" env E2E_BASE_URL=http://localhost:30
 step "preferencia-fixture (valódi trigger)" node scripts/vk-test-env/preference-fixture-db-test.mjs
 # F8–F21 integrált csomagok (DB/RLS, negatív, böngészős E2E desktop+mobil+axe) – szintetikus adat, saját tagelt fiókok, sorosan
 step "F8 szintetikus v0.6 csomag" node scripts/vk-test-env/f8-synthetic-package.mjs
+# F25.1: valódi O*NET 31.0 forráskompatibilitás (stabil Element ID, név, skála, tartomány, horgonyok) – csak a hivatalos fájlokkal;
+# forrás nélkül SKIP (nem szintetikus helyettesítő, nem hamis PASS). VK_ONET_DIR = a kibontott db_31_0_text mappa.
+if [ -f "${VK_ONET_DIR:-.vk-test-env/onet31/db_31_0_text}/Work Context Categories.txt" ]; then
+  step "F25.1 O*NET 31.0 forráskompatibilitás (valódi fájl)" node scripts/vk-test-env/onet-real-regression.mjs --onet-dir="${VK_ONET_DIR:-.vk-test-env/onet31/db_31_0_text}" --out=.vk-test-env/onet-real-compat.json
+else
+  NAMES+=("F25.1 O*NET 31.0 forráskompatibilitás (valódi fájl)"); STATUS+=("SKIP (nincs hivatalos O*NET 31.0 a VK_ONET_DIR-ben)"); SECS+=(0); echo "O*NET 31.0 forráskompatibilitás: SKIP"
+fi
 SYN=.vk-test-env/f8-synthetic/out/vk-reference-data-v0.6.0.json
 step "F8 lefedettség v0.5→v0.6 (szintetikus bemenet, SZINTETIKUS jelöléssel)" node scripts/vk-test-env/reference-coverage-audit.mjs --compare --v05=.vk-test-env/f8-synthetic/input/base.json --v06=$SYN --out=.vk-test-env/f8-synthetic/audit-v05-v06
 step "F8 alternatív jelöltek: import → validációs köteg → tételek (DB/RLS, tranzakcióban izolált)" node scripts/vk-test-env/reference-alternatives-db-test.mjs
@@ -199,6 +207,10 @@ if [ -f "${VK_REFERENCE_DIR:-.vk-test-env/reference}/vk-reference-data-v1.json" 
 else
   NAMES+=("Referenciaadat E2E (tényleges csomag)"); STATUS+=("SKIP (nincs csomag a VK_REFERENCE_DIR-ben)"); SECS+=(0); echo "Referenciaadat E2E: SKIP"
 fi
+
+# F25.5: a tesztcsoportok belső FAIL/SKIP/BLOCKED eredményeinek strukturált összesítése (a lépés-PASS ezt nem fedi el).
+# Tájékoztató lépés: a belső SKIP (pl. hiányzó privát referenciacsomag) itt is látszik, de nem alakítja át a lépések eredményét.
+node scripts/vk-test-env/aggregate-internal.mjs --logs="$LOGS" --out=.vk-test-env/internal-results.json 2>&1 | tail -6 || true
 
 report
 exit $FAILED

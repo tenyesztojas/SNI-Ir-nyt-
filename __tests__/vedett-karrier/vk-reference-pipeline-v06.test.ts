@@ -2,31 +2,23 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { buildV06, parseOnetTable, resolveElement, crosswalkFromBase, canonical, validationRows, toCsv, PipelineError, rowId, DECISIONS }
+import { buildV06, parseOnetTable, parseOnetCategories, preflightOnet, resolveElement, crosswalkFromBase, canonical, validationRows, toCsv, PipelineError, rowId, DECISIONS }
   from '../../scripts/vk-test-env/reference-pipeline-v06.mjs'
+import { syntheticOnetTexts, ONET_HEAD as HEAD } from '../../scripts/vk-test-env/onet-synthetic.mjs'
 import { validateSchema, validateContent } from '../../scripts/vk-test-env/import-reference-data.mjs'
 import { VKMM_SUB_DIMENSIONS } from '../../lib/vedett-karrier/seed/vkmm-seed.ts'
 
 const methodology = JSON.parse(readFileSync('docs/vedett-karrier/reference/v06-methodology.json', 'utf8'))
 const mapping = JSON.parse(readFileSync('docs/vedett-karrier/reference/v06-source-mapping.json', 'utf8'))
-const HEAD = 'O*NET-SOC Code\tElement ID\tElement Name\tScale ID\tCategory\tData Value\tN\tRecommend Suppress'
-// szintetikus elemazonosítók (SYN.*): a pipeline a NEVET oldja fel a fájlból, azonosítót nem talál ki
-const WC = [['Sounds, Noise Levels Are Distracting or Uncomfortable', 'SYN.1'], ['Physical Proximity', 'SYN.2'], ['Telephone Conversations', 'SYN.3'],
-  ['Face-to-Face Discussions', 'SYN.4'], ['E-Mail', 'SYN.5'], ['Letters and Memos', 'SYN.6'], ['Deal With External Customers', 'SYN.7'], ['Work With Work Group or Team', 'SYN.8'],
-  ['Contact With Others', 'SYN.9'], ['Importance of Repeating Same Tasks', 'SYN.10'], ['Time Pressure', 'SYN.11'], ['Freedom to Make Decisions', 'SYN.12'],
-  ['Spend Time Making Repetitive Motions', 'SYN.13'], ['Outdoors, Exposed to Weather', 'SYN.14'], ['Outdoors, Under Cover', 'SYN.15']]
-const AB = [['Finger Dexterity', 'SYN.A1'], ['Manual Dexterity', 'SYN.A2']]
+// F25.1: a szintetikus táblák a MÓDSZERTANBÓL épülnek (stabil O*NET Element ID, 31.0 név, horgonyok) – a fixture nem sodródhat el
+// a valódi forrástól. Az értékek szintetikusak; a felülírás a 31.0 vagy a 31.0 előtti név szerint is megadható.
 type Over = Record<string, Record<string, number | [number, 'Y']>>
+const CAT = parseOnetCategories(syntheticOnetTexts(methodology).categories)
 function tables(over: Over = {}) {
-  const socs = ['11-1111.00', '22-2222.00', '33-3333.00']
-  const line = (soc: string, [name, id]: string[], scale: string) => {
-    const o = over[soc]?.[name]; const [v, s] = Array.isArray(o) ? o : [o ?? 2.2, 'N']
-    return `${soc}\t${id}\t${name}\t${scale}\tn/a\t${v}\t20\t${s}`
-  }
-  const wc = [HEAD, ...socs.flatMap(s => WC.map(e => line(s, e, 'CX'))), `11-1111.00\tSYN.1\t${WC[0][0]}\tCXP\t1\t40\t20\tN`]   // CXP-sor: nem használható
-  const ab = [HEAD, ...socs.flatMap(s => AB.map(e => line(s, e, 'IM')))]
-  return { work_context: parseOnetTable(wc.join('\n')), abilities: parseOnetTable(ab.join('\r\n')) }
+  const T = syntheticOnetTexts(methodology, { socs: ['11-1111.00', '22-2222.00', '33-3333.00'], value: 2.2, over })
+  return { work_context: parseOnetTable(T.work_context), abilities: parseOnetTable(T.abilities.replace(/\n/g, '\r\n')) }
 }
+const NOISE = '4.C.2.b.1.a'
 const base = () => ({
   dataset: { id: 'vk-jobfamily-ref', version: '0.5.0', created_at: '2026-12-01', methodology_ref: 'SZINTETIKUS', sources: [{ source_id: 'synthetic', name: 'Szintetikus', version: '0', license: 'n/a', url: 'https://example.test' }] },
   job_family_skills: [{ job_family_slug: 'admin-strukturalt', skill_code: 'data-entry', relevance: 'core', provenance: { kind: 'professional_inference', source_id: 'synthetic', source_occupation_codes: ['11-1111.00', '22-2222.00'], validation_status: 'unvalidated' } }],
@@ -38,7 +30,7 @@ const base = () => ({
     { job_family_slug: 'kerteszet', notes_hu: null, entries: [] }],
 })
 const cw = { 'admin-strukturalt': ['11-1111.00', '22-2222.00'] }
-const run = (o: Partial<Parameters<typeof buildV06>[0]> = {}) => buildV06({ base: base(), methodology, mapping, subDims: VKMM_SUB_DIMENSIONS, tables: tables(), crosswalk: cw, version: '0.6.0', date: '2026-12-23', onetVersion: '31.0', ...o })
+const run = (o: Partial<Parameters<typeof buildV06>[0]> = {}) => buildV06({ base: base(), methodology, mapping, subDims: VKMM_SUB_DIMENSIONS, tables: tables(), categories: CAT, crosswalk: cw, version: '0.6.0', date: '2026-12-23', onetVersion: '31.0', ...o })
 const entry = (d: any, fam: string, code: string) => d.job_family_env_profile.find((f: any) => f.job_family_slug === fam).entries.find((e: any) => e.sub_dimension_code === code)
 
 test('módszertan: mind az 51 aldimenzió besorolva (2: 14, 3: 17, 4: 20), minden 2-es transzformációval', () => {
@@ -57,7 +49,7 @@ test('transzformáció: CX-sáv, alsó medián, forrásérték megőrizve, unval
   const e = entry(run({ tables: t }).data, 'admin-strukturalt', 'env_noise')
   assert.equal(e.status, 'value'); assert.equal(e.typical_ordinal, 3)
   assert.equal(e.provenance.kind, 'source_transformed'); assert.equal(e.provenance.validation_status, 'unvalidated')
-  assert.match(e.provenance.source_element, /^SYN\.1 /); assert.deepEqual(e.provenance.source_value, { '11-1111.00': { 'SYN.1': 2.6 }, '22-2222.00': { 'SYN.1': 3.4 } })
+  assert.match(e.provenance.source_element, /^4\.C\.2\.b\.1\.a /); assert.deepEqual(e.provenance.source_value, { '11-1111.00': { [NOISE]: 2.6 }, '22-2222.00': { [NOISE]: 3.4 } })
 })
 test('többértelműség: foglalkozások közti sávterjedelem > 1 → unknown, érték nélkül (nem átlag, nem 0)', () => {
   const t = tables({ '11-1111.00': { 'Sounds, Noise Levels Are Distracting or Uncomfortable': 1.2 }, '22-2222.00': { 'Sounds, Noise Levels Are Distracting or Uncomfortable': 4.8 } })
@@ -95,7 +87,7 @@ test('megfeleltetés nélküli család: minden transzformálható aldimenzió un
 test('hibaágak: rossz forrásverzió, hiányzó elem, hiányzó oszlop, hiányzó dátum, ismeretlen dimenzió, inkompatibilis modell', () => {
   assert.throws(() => run({ onetVersion: '30.0' }), (e: PipelineError) => e.code === 'SOURCE_VERSION')
   const t = tables(); t.work_context = t.work_context.filter((r: any) => r.name !== 'Time Pressure')
-  assert.throws(() => run({ tables: t }), (e: PipelineError) => e.code === 'ELEMENT_NOT_FOUND')
+  assert.throws(() => run({ tables: t }), (e: any) => e.code === 'SOURCE_PREFLIGHT' && e.preflight.errors.some((x: any) => x.code === 'ELEMENT_NOT_FOUND' && x.id === '4.C.3.d.1'))
   assert.throws(() => parseOnetTable('O*NET-SOC Code\tElement ID\n1\t2'), (e: PipelineError) => e.code === 'SCHEMA')
   assert.throws(() => parseOnetTable(`${HEAD}\n11-1111.00\tX\tY\tCX\tn/a\tabc\t1\tN`), (e: PipelineError) => e.code === 'SCHEMA')
   assert.throws(() => run({ date: '' }), (e: PipelineError) => e.code === 'ARG')
@@ -127,4 +119,30 @@ test('szakértői CSV: stabil sorazonosító, üres döntésoszlopok, sor-ellen�
 test('megfeleltetés a v0.5 forráskövetéséből (új adatgyűjtés nélkül), csak érvényes O*NET-SOC formátum', () => {
   const b = base(); b.job_family_skills[0].provenance.source_occupation_codes.push('nem-kod')
   assert.deepEqual(crosswalkFromBase(b), { 'admin-strukturalt': ['11-1111.00', '22-2222.00'] })
+})
+
+test('F25.1 azonosító szerinti feloldás: a stabil Element ID dönt, névváltozás → ELEMENT_NAME_MISMATCH (nincs csendes közelítés)', () => {
+  const t = tables()
+  assert.equal(resolveElement(t.work_context, { id: NOISE, scale: 'CX', name: 'Exposed to Sounds, Noise Levels that are Distracting or Uncomfortable' }), NOISE)
+  assert.throws(() => resolveElement(t.work_context, { id: NOISE, scale: 'CX', name: 'Sounds, Noise Levels Are Distracting or Uncomfortable' }), (e: PipelineError) => e.code === 'ELEMENT_NAME_MISMATCH')
+  assert.throws(() => resolveElement(t.work_context, { id: '9.Z.9', scale: 'CX', name: 'x' }), (e: PipelineError) => e.code === 'ELEMENT_NOT_FOUND')
+  for (const s of Object.values(methodology.sub_dimensions) as any[]) for (const e of s.elements ?? []) assert.match(e.id, /^(4\.C|1\.A)\./, `${e.name}: stabil O*NET Element ID kötelező`)
+})
+test('F25.1 előellenőrzés: MINDEN hiba egyetlen futásban (több hiányzó/átnevezett/skálán kívüli elem egyszerre)', () => {
+  const t = tables({ '11-1111.00': { 'Finger Dexterity': 6.5 } })
+  t.work_context = t.work_context.filter((r: any) => r.id !== '4.C.2.a.3').map((r: any) => r.id === '4.C.3.d.1' ? { ...r, name: 'Time Pressure (régi)' } : r)
+  const pre = preflightOnet({ methodology, tables: t, categories: CAT })
+  assert.equal(pre.status, 'FAIL')
+  const codes = pre.errors.map((e: any) => `${e.code}:${e.id}`)
+  for (const c of ['ELEMENT_NOT_FOUND:4.C.2.a.3', 'ELEMENT_NAME_MISMATCH:4.C.3.d.1', 'VALUE_OUT_OF_RANGE:1.A.2.a.3']) assert.ok(codes.includes(c), `${c} – ${codes.join(', ')}`)
+  assert.equal(preflightOnet({ methodology, tables: tables(), categories: CAT }).status, 'PASS')
+  const noAnchors = preflightOnet({ methodology, tables: tables() })
+  assert.ok(noAnchors.errors.length > 0 && noAnchors.errors.every((e: any) => e.code === 'ANCHORS_SOURCE_MISSING'), 'horgonyfájl nélkül nem PASS')
+  const flipped = CAT.map((c: any) => c.id === '4.C.3.a.4' && c.category === '1' ? { ...c, description: 'A lot of freedom' } : c)
+  assert.ok(preflightOnet({ methodology, tables: tables(), categories: flipped }).errors.some((e: any) => e.code === 'ANCHOR_MISMATCH' && e.id === '4.C.3.a.4'))
+})
+test('F25.1 a szintetikus fixture-ek a módszertanból épülnek – nincs beégetett, 31.0 előtti elemnév a tesztekben és a generátorokban', () => {
+  for (const f of ['__tests__/vedett-karrier/vk-reference-pipeline-v06.test.ts', '__tests__/vedett-karrier/vk-reference-alternatives-f8.test.ts', 'scripts/vk-test-env/f8-synthetic-package.mjs', 'scripts/vk-test-env/reference-alternatives-db-test.mjs'])
+    { const legacy = ['Outdoors, Exposed', ' to Weather', 'Work With Work Group', ' or Team'], src = readFileSync(f, 'utf8')
+      assert.ok(!src.includes(`'${legacy[0]}${legacy[1]}'`) && !src.includes(`'${legacy[2]}${legacy[3]}'`), f) }
 })

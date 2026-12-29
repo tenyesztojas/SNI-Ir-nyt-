@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 /** @type {import('next').NextConfig} */
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -73,7 +74,13 @@ const LEGACY_VEDETTMUNKA_REDIRECTS = [
   ["/vedettkarrier", VK_HOME],
 ].map(([source, destination]) => ({ source, destination, permanent: false }));
 
+// F25.6: a workspace-gyökér rögzítése a projekt mappájára. Egy beágyazott, izolált worktree-ben (a master runner
+// .vk-test-env\wt-master mappája) a Next különben a szülő repó package-lock.json-ját találná meg, és azt választaná
+// gyökérnek (nem izolált build). Vercelen és normál checkoutban ez azonos az alapértelmezéssel (egyetlen lockfile).
+const projectRoot = fileURLToPath(new URL('.', import.meta.url))
+
 const nextConfig = {
+  outputFileTracingRoot: projectRoot,
   async redirects() {
     return [
       ...LEGACY_VEDETTMUNKA_REDIRECTS,

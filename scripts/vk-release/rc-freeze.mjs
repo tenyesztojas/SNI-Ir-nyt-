@@ -19,8 +19,13 @@ const sha = (f) => { const b = readFileSync(f); const t = b.includes(0) ? b : Bu
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim()
 
 const manifest = JSON.parse(readFileSync('supabase/test-env/karrier/MANIFEST.json', 'utf8'))
-const files = git('ls-files', 'supabase/migrations/*vedett_karrier*', 'supabase/test-env/karrier', 'scripts/vk-test-env', 'scripts/vk-release',
-  'scripts/e2e', 'package.json', 'package-lock.json', 'middleware.ts', 'next.config.mjs', 'next.config.js', 'next.config.ts')
+// F25: a befagyasztás lefedi az alkalmazáskódot (Karrier app/lib/components/API), az ÖSSZES migrációt, a teszteket, a futtatókat,
+// a manifesteket (teszt-, migrációs, módszertani), a CI-munkafolyamatokat és a lockfile-okat
+const files = git('ls-files', 'supabase/migrations', 'supabase/test-env/karrier', 'scripts/vk-test-env', 'scripts/vk-release',
+  'scripts/e2e', 'package.json', 'package-lock.json', 'middleware.ts', 'next.config.mjs', 'next.config.js', 'next.config.ts', 'tsconfig.json',
+  'app/vedett-karrier', 'app/api/vedett-karrier', 'lib/vedett-karrier', 'components/vedett-karrier', '__tests__',
+  'docs/vedett-karrier/release/test-manifest.json', 'docs/vedett-karrier/reference/v06-methodology.json', 'docs/vedett-karrier/reference/v06-source-mapping.json',
+  '.github/workflows/vk-linux-ci.yml', '.github/workflows/vk-windows-ci.yml')
   .split('\n').filter((f) => f && existsSync(f) && f !== OUT).sort()
 
 if (process.argv.includes('--check')) {
@@ -34,7 +39,7 @@ const evPath = arg('evidence'); if (!evPath) { console.error('--evidence=<json> 
 const ev = JSON.parse(readFileSync(evPath, 'utf8'))
 const freeze = {
   status: 'FROZEN_RC',
-  scope: 'Védett Karrier F8–F24 – technikai Release Candidate (helyi/CI bizonyítékokkal; production telepítési engedélyt NEM jelent)',
+  scope: 'Védett Karrier F8–F25 – technikai javító Release Candidate (helyi/CI bizonyítékokkal; production telepítési engedélyt NEM jelent)',
   frozen_commit_rule: 'a befagyasztott commit az, amely ezt a fájlt bevezeti; minden későbbi változás új RC-t igényel',
   parent_commit: git('rev-parse', 'HEAD'),
   production_base_commit: '0a57e17a65cead2ac80b9f82a557ed6786d29d18',

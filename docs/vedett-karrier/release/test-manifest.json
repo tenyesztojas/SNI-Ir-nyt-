@@ -1,0 +1,13 @@
+{
+  "schema": "vk-test-manifest/1",
+  "version": 1,
+  "note": "F25.5 – közös, verziózott egységteszt-manifest. A Linux CI (run-local-docker.sh), a Windows CI (vk-windows-ci.yml) és a natív Windows master runner (vk-master-runner.ps1) kizárólag ebből dolgozik a scripts/vk-test-env/unit-run.mjs futtatón keresztül. Platformfüggő tesztet a platforms mező jelöl; kizárást csak indoklással az excluded listába lehet tenni – csendben nem veszhet el teszt.",
+  "unit": {
+    "suites": [
+      { "id": "karrier", "glob": "__tests__/vedett-karrier/*.test.ts", "platforms": ["linux", "win32"], "purpose": "Védett Karrier egység- és szerződéstesztek" },
+      { "id": "security", "glob": "__tests__/security/*.test.ts", "platforms": ["linux", "win32"], "purpose": "platformbiztonsági regresszió (employer_note hotfix, legacy végpontok, CSP/zod)" }
+    ],
+    "excluded": []
+  },
+  "skip_policy": "Bármely kihagyott (skipped/todo) teszt a futást NEM-PASS-sá teszi (kilépési kód 3); FAIL esetén 1."
+}

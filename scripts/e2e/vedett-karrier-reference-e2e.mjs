@@ -115,7 +115,7 @@ ok(inv.length === 0, `motor: ismeretlen soha nem illeszkedő/nehézség; nem val
 
 // 3. böngésző
 const { chromium, devices } = await import('playwright')
-const browser = await chromium.launch(env.E2E_BROWSER_CHANNEL ? { channel: env.E2E_BROWSER_CHANNEL } : {})
+const browser = await chromium.launch(env.VK_CHROMIUM_PATH ? { executablePath: env.VK_CHROMIUM_PATH } : env.E2E_BROWSER_CHANNEL ? { channel: env.E2E_BROWSER_CHANNEL } : {})
 const SCALE = Math.min(5, Math.max(1, Number(env.E2E_TIMEOUT_SCALE) || 1)), T = ms => Math.round(ms * SCALE)
 const descTexts = new Set(descs.map(d => String(d.description_hu ?? '').trim()).filter(Boolean))
 for (const vp of ['desktop', 'mobile']) {
@@ -124,6 +124,7 @@ for (const vp of ['desktop', 'mobile']) {
   const csp = []; await watchCsp(ctx, csp)
   ctx.setDefaultTimeout(T(30000)); ctx.setDefaultNavigationTimeout(T(30000))
   const p = await ctx.newPage()
+  p.on('pageerror', e => console.log(`  PAGEERROR ${String(e.message).slice(0, 200)}`))
   p.on('response', r => { if (r.status() >= 500 && r.url().startsWith(BASE)) console.log(`  HTTP ${r.status()} ${new URL(r.url()).pathname}`) })
   await loginVia(p, { base: BASE, next: '/vedett-karrier/karrieriranytu', email: creds.E2E_RLS_EMAIL, password: creds.E2E_RLS_PASSWORD, T })
   await p.goto(`${BASE}/vedett-karrier/karrieriranytu`)
@@ -137,24 +138,36 @@ for (const vp of ['desktop', 'mobile']) {
   const btn = p.getByRole('button', { name: /Csak szükséges sütik/ }); if (await btn.isVisible().catch(() => false)) await btn.click()
 
   // Karrieriránytű: a kártyák magyarázata = a motor kimenete a valódi adatra
-  const card = name => p.locator('div.rounded-xl').filter({ has: p.getByRole('heading', { name, exact: true }) }).first()
-  await p.locator('h2, h3').first().waitFor({ timeout: T(30000) }).catch(() => {})
+  // F17 kártyaszerződés: <article aria-labelledby> + a család címsora (a régi div.rounded-xl szerkezet megszűnt)
+  const card = name => p.locator('article').filter({ has: p.getByRole('heading', { name, exact: true }) }).first()
+  // F17 óta a kártyák egy Suspense-határ mögött, streamelve érkeznek: a betöltési helyőrző eltűnéséig várunk (nem az első címsorig)
+  const tLoad = Date.now()
+  const streamed = await p.getByText('Karrieriránytű betöltése…').waitFor({ state: 'detached', timeout: T(60000) }).then(() => true, () => false)
+  ok(streamed, `${vp}: a Karrieriránytű tartalma betöltődik (streamelt Suspense-határ, ${Date.now() - tLoad} ms)`, 'a betöltési helyőrző 60 s után is látszik')
   const shown = []
   for (const f of fams) if (await card(f.name_hu).isVisible().catch(() => false)) shown.push(f)
   ok(shown.some(f => interestSlugs.includes(f.slug)), `${vp}: Karrieriránytű valódi referenciájú családkártyákat mutat (${shown.length})`, `látható: ${shown.map(f => f.slug).join(', ') || 'egy sem'}`)
   const bad = []
   for (const f of shown) {
-    const t = await card(f.name_hu).innerText(), c = expected.get(f.slug)
+    const el = card(f.name_hu), c = expected.get(f.slug)
+    const t = await el.innerText(), all = (await el.textContent()) ?? ''   // textContent: a zárt <details> tartalma is
     const nm = code => SUB.get(code)?.name_user_hu ?? code
     const line = re => (t.split('\n').find(l => re.test(l)) ?? '')
-    if (c.fits.length ? !c.fits.every(code => line(/Ami illeszkedik hozzád:/).includes(nm(code))) : /Ami illeszkedik hozzád:/.test(t)) bad.push(`${f.slug}: illeszkedő`)
-    if (c.mayBeHard.length ? !c.mayBeHard.every(code => line(/Ami nehézséget jelenthet:/).includes(nm(code))) : /Ami nehézséget jelenthet:/.test(t)) bad.push(`${f.slug}: nehézség`)
-    if (!new RegExp(`Amiről még nincs elegendő információ:\\s*${c.unknown.length} szempont`).test(t)) bad.push(`${f.slug}: ismeretlen darabszám (várt ${c.unknown.length})`)
-    if (!new RegExp(`Ellenőrzött általános adat ${c.validatedReferences} szempontról`).test(t)) bad.push(`${f.slug}: validált darabszám`)
-    if (/előzetes, még nem ellenőrzött/.test(t) !== c.unvalidated.length > 0) bad.push(`${f.slug}: előzetes jelölés`)
-    if (/alkalmas|pontszám|%/.test(t)) bad.push(`${f.slug}: minősítés/pontszám`)
+    const envBox = el.locator('div', { has: p.getByRole('heading', { name: /Munkakörülmények – általános kép/ }) }).last()
+    const envText = (await envBox.count()) ? await envBox.innerText() : ''
+    if (c.fits.length ? !c.fits.every(code => line(/Ami illeszkedhet a válaszaidhoz:/).includes(nm(code))) : /Ami illeszkedhet a válaszaidhoz:/.test(t)) bad.push(`${f.slug}: illeszkedő`)
+    if (c.mayBeHard.length ? !c.mayBeHard.every(code => line(/Amire érdemes rákérdezni:/).includes(nm(code))) : /Amire érdemes rákérdezni:/.test(t)) bad.push(`${f.slug}: nehézség`)
+    const unk = all.match(/(\d+) munkakörülményről nincs elég információ/)
+    if (c.unknown.length ? Number(unk?.[1]) !== c.unknown.length : !!unk) bad.push(`${f.slug}: ismeretlen darabszám (várt ${c.unknown.length}, látható ${unk?.[1] ?? 'nincs'})`)
+    const cov = envText.match(/Általános adat (\d+) körülményről van \((\d+)-ból\)/)
+    if (!cov || Number(cov[1]) !== c.referenceCoverage.withReference || Number(cov[2]) !== c.referenceCoverage.total) bad.push(`${f.slug}: lefedettség (várt ${c.referenceCoverage.withReference}/${c.referenceCoverage.total}, látható ${cov ? cov[1] + '/' + cov[2] : 'nincs'})`)
+    // validált/előzetes: a környezeti blokk forrásjelölése „Előzetes adat”, ha van nem validált érték, különben „Dokumentált adat”
+    if (/Előzetes adat/.test(envText) !== c.unvalidated.length > 0) bad.push(`${f.slug}: előzetes jelölés (nem validált ${c.unvalidated.length})`)
+    if (c.unvalidated.length === 0 && c.validatedReferences > 0 && !/Dokumentált adat/.test(envText)) bad.push(`${f.slug}: validált jelölés hiányzik`)
+    // a kártya egyetlen engedett előfordulása a tagadó megnyugtatás („nem jelenti, hogy nem lennél alkalmas”); minden más „alkalmas” minősítésnek számít
+    if (/alkalmas|pontszám|\d+\s*%/.test(t.replace(/nem jelenti, hogy nem lennél alkalmas/g, ''))) bad.push(`${f.slug}: minősítés/pontszám`)
   }
-  ok(shown.length > 0 && bad.length === 0, `${vp}: kártyák magyarázata egyezik a motorral (illeszkedő, nehézség, ismeretlen db, validált db, előzetes jelölés; nincs pontszám)`, bad.slice(0, 5).join('; '))
+  ok(shown.length > 0 && bad.length === 0, `${vp}: kártyák magyarázata egyezik a motorral (illeszkedő, nehézség, ismeretlen db, lefedettség, validált/előzetes jelölés; nincs pontszám)`, bad.slice(0, 5).join('; '))
   await p.screenshot({ path: join(OUT, `${vp}-karrieriranytu.png`), fullPage: true })
 
   // munkakörcsalád-lista: mind a 25 család
@@ -174,7 +187,7 @@ for (const vp of ['desktop', 'mobile']) {
     const sec = p.getByTestId('family-env-profile')
     if (!en.length) { if (await sec.count()) pbad.push(`${f.slug}: profil nélkül is megjelenik`); continue }
     await sec.waitFor({ timeout: T(20000) }).catch(() => {})
-    const li = await sec.locator('li').count(), pre = await sec.locator('li', { hasText: 'Előzetes' }).count()
+    const li = await sec.locator('li').count(), pre = await sec.locator('li').filter({ has: p.locator('span', { hasText: /^Előzetes$/ }) }).count()   // a jelvény (kis-/nagybetű-érzékeny, pontos), nem az aldimenzió nevében szereplő „előzetes” szó
     const s = await sec.innerText().catch(() => '')
     if (li !== nVal) pbad.push(`${f.slug}: értékes sor ${li} ≠ ${nVal}`)
     if (pre !== nPre) pbad.push(`${f.slug}: „Előzetes” ${pre} ≠ ${nPre}`)
