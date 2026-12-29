@@ -2,13 +2,14 @@
  * Védett Karrier – F9 szakértői validációs munkafelület.
  * Hozzáférés: csak szakértő (vk_validation_experts, admin adja) – szerveroldali ellenőrzés + RLS (fail-closed).
  * Admin jogosultság önmagában csak olvasásra elég; döntést kizárólag szakértő hozhat.
- * Keresés, szűrés, csoportosítás, lapozás: szerveroldalon, URL-paraméterekből. Nincs kliensoldali JS-függőség: minden művelet
+ * Keresés, szűrés, rendezés és lapozás: az ADATBÁZISBAN (vk_validation_search_items, RLS a munkamenettel), URL-paraméterekből;
+ * a szerver csak az aktuális oldal tételeit kéri le. A csoportosítás az oldal tételein történik. Nincs kliensoldali JS-függőség: minden művelet
  * szerveroldali űrlap (CSP-barát, billentyűzettel kezelhető). A szakértő felhasználói személyes profilokhoz nem fér hozzá:
  * ez az oldal kizárólag a vk_validation_* táblákat olvassa.
  */
 import { redirect } from 'next/navigation'
-import { getValidationAccess, listBatches, listItems, myCurrentDecisions, itemHistory, recentDecisions, batchOverview, getImport } from '../../../lib/vedett-karrier/validation/data'
-import { FilterInput, applyFilter, groupItems, paginate, progress, nextItem, bulkPreview, sourceOf } from '../../../lib/vedett-karrier/validation/model'
+import { getValidationAccess, listBatches, itemHistory, recentDecisions, batchProgress, getImport, searchItems, batchFacets, itemsByIds, myDecisionsFor } from '../../../lib/vedett-karrier/validation/data'
+import { FilterInput, groupItems, bulkPreview, type CurrentDecision, type Progress } from '../../../lib/vedett-karrier/validation/model'
 import { Dashboard } from '../../../components/vedett-karrier/validation/Dashboard'
 import { ItemDetail } from '../../../components/vedett-karrier/validation/ItemDetail'
 import { FilterForm, ItemList, BulkPreviewPanel, ImportUpload, ImportPreviewPanel } from '../../../components/vedett-karrier/validation/Panels'
@@ -41,24 +42,28 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     q: one('q'), family: one('family'), sub: one('sub'), dimension: one('dimension'), source: one('source'),
     status: one('status'), unc: one('unc'), sort: one('sort'), group: one('group'), p: one('p'),
   })
-  const [items, mine, recent, overview] = await Promise.all([
-    listItems(batch.id), myCurrentDecisions(batch.id, acc.userId), recentDecisions(batch.id, 10), batchOverview(batches, acc.userId),
-  ])
-  const p = progress(items, mine)
-  const nxt = nextItem(items, mine)
-  const selectedId = one('next') === '1' ? nxt?.id : one('item')
-  const selected = items.find(i => i.id === selectedId)
-  const history = selected ? await itemHistory(selected.id) : []
-  const shown = applyFilter(items, mine, filter, FILTER_CTX)
-  const pg = paginate(shown, filter.p, PER_PAGE)
-  const groups = groupItems(pg.items, filter.group, groupLabel, FILTER_CTX)
-  const pendingTop = applyFilter(items, mine, { status: 'pending', sort: 'uncertainty' }).slice(0, 5)
-  const families = [...new Set(items.map(i => i.job_family_slug))].sort()
-  const subs = [...new Set(items.map(i => i.sub_dimension_code ?? i.skill_code ?? ''))].filter(Boolean).sort()
-  const sources = [...new Set(items.map(sourceOf))].sort()
   const canDecide = acc.isExpert && batch.status === 'open'
-  const bulk = one('bulk') === '1' && canDecide ? bulkPreview(items, many('itemIds'), one('bdecision')) : null
-  const imp = one('import') ? await getImport(one('import')!) : null
+  const importId = one('import')
+  const bulkIds = one('bulk') === '1' && canDecide ? many('itemIds') : []
+  const [list, pendingTop, facets, recent, prog, imp] = await Promise.all([
+    searchItems(batch.id, filter, PER_PAGE, filter.p * PER_PAGE),
+    searchItems(batch.id, { status: 'pending', sort: 'uncertainty' }, 5, 0),
+    batchFacets(batch.id), recentDecisions(batch.id, 10), batchProgress(batches.map(b => b.id)), importId ? getImport(importId) : Promise.resolve(null),
+  ])
+  const p: Progress = prog.get(batch.id) ?? { total: 0, decided: 0, pending: 0, accepted: 0, modified: 0, rejected: 0, unknown_kept: 0, review: 0 }
+  const overview = batches.map(b => ({ batch: b, total: prog.get(b.id)?.total ?? 0, decided: prog.get(b.id)?.decided ?? 0 }))
+  const selectedId = one('next') === '1' ? pendingTop.items[0]?.id : one('item')
+  const impItemIds = imp && imp.batch_id === batch.id ? imp.rows.map(r => r.item_id) : []
+  const extraIds = [...new Set([...(selectedId ? [selectedId] : []), ...bulkIds, ...impItemIds])]
+  const extraItems = extraIds.length ? await itemsByIds(batch.id, extraIds) : []
+  const extraMine = extraItems.length ? await myDecisionsFor(extraItems.map(i => i.id), acc.userId) : new Map<string, CurrentDecision>()
+  const mine = new Map<string, CurrentDecision>([...extraMine, ...list.mine])
+  const selected = selectedId ? extraItems.find(i => i.id === selectedId) : undefined
+  const history = selected ? await itemHistory(selected.id) : []
+  const pg = { items: list.items, page: Math.floor(list.offset / PER_PAGE), pages: Math.max(1, Math.ceil(list.total / PER_PAGE)), total: list.total,
+    from: list.total ? list.offset + 1 : 0, to: list.offset + list.items.length }
+  const groups = groupItems(pg.items, filter.group, groupLabel, FILTER_CTX)
+  const bulk = one('bulk') === '1' && canDecide ? bulkPreview(extraItems, bulkIds, one('bdecision')) : null
   const listHref = hrefWith(batch.id, filter)
   const exportHref = hrefWith(batch.id, { ...filter, p: 0, sort: undefined, group: undefined }, {}, `${BASE}/export`)
 
@@ -72,15 +77,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         {one('ok') && <p role="status" className="rounded border border-green-300 bg-green-50 p-2 text-sm break-words">{one('ok')}</p>}
       </header>
 
-      <Dashboard batchId={batch.id} p={p} overview={overview} pending={pendingTop} recent={recent} userId={acc.userId} filter={filter} exportHref={exportHref} />
+      <Dashboard batchId={batch.id} p={p} overview={overview} pending={pendingTop.items} recent={recent} userId={acc.userId} filter={filter} exportHref={exportHref} />
 
-      {imp && imp.batch_id === batch.id && <ImportPreviewPanel batchId={batch.id} imp={imp} items={new Map(items.map(i => [i.id, i]))} canDecide={canDecide} backHref={listHref} />}
+      {imp && imp.batch_id === batch.id && <ImportPreviewPanel batchId={batch.id} imp={imp} items={new Map(extraItems.map(i => [i.id, i]))} canDecide={canDecide} backHref={listHref} />}
       {bulk && <BulkPreviewPanel batchId={batch.id} preview={bulk} decision={one('bdecision')} mine={mine} cancelHref={listHref} />}
       {selected && <ItemDetail item={selected} batchId={batch.id} history={history} mine={mine.get(selected.id)} userId={acc.userId} canDecide={canDecide} />}
 
       <section aria-labelledby="h-list" className="space-y-3">
-        <h2 id="h-list" className="text-lg font-semibold">Tételek ({shown.length})</h2>
-        <FilterForm batchId={batch.id} filter={filter} families={families} subs={subs} sources={sources} />
+        <h2 id="h-list" className="text-lg font-semibold">Tételek ({list.total})</h2>
+        <FilterForm batchId={batch.id} filter={filter} families={facets.families} subs={facets.subs} sources={facets.sources} />
         <ItemList batchId={batch.id} filter={filter} groups={groups} mine={mine} canDecide={canDecide} page={pg} />
       </section>
 

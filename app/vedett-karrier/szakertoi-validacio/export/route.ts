@@ -5,12 +5,10 @@
  * cellák semlegesítve (model.neutralizeCell).
  */
 import { NextResponse, type NextRequest } from 'next/server'
-import { getValidationAccess, listBatches, listItems, myCurrentDecisions } from '../../../../lib/vedett-karrier/validation/data'
-import { exportCsv, applyFilter, FilterInput } from '../../../../lib/vedett-karrier/validation/model'
-import { VKMM_SUB_DIMENSIONS } from '../../../../lib/vedett-karrier/seed/vkmm-seed'
+import { getValidationAccess, listBatches, listItems, myCurrentDecisions, searchAllItems } from '../../../../lib/vedett-karrier/validation/data'
+import { exportCsv, FilterInput } from '../../../../lib/vedett-karrier/validation/model'
 
 export const dynamic = 'force-dynamic'
-const SUB = new Map(VKMM_SUB_DIMENSIONS.map(s => [s.code, s]))
 
 export async function GET(req: NextRequest) {
   const acc = await getValidationAccess()
@@ -19,15 +17,10 @@ export async function GET(req: NextRequest) {
   const id = sp.get('batch') ?? ''
   const batch = (await listBatches()).find(b => b.id === id)
   if (!batch) return new NextResponse('A csomag nem található.', { status: 404 })
-  const items = await listItems(batch.id)
-  const mine = await myCurrentDecisions(batch.id, acc.userId)
-  // szűrő nélküli hívás (régi link) = teljes csomag; különben a listanézettel azonos szűrés
-  const filtered = sp.has('status')
-    ? applyFilter(items, mine, FilterInput.parse(Object.fromEntries(['q', 'family', 'sub', 'dimension', 'source', 'status', 'unc'].map(k => [k, sp.get(k) ?? undefined]))), {
-      dimOf: c => (c ? SUB.get(c)?.dimension_code : undefined) ?? '',
-      nameOf: i => (i.sub_dimension_code ? SUB.get(i.sub_dimension_code)?.name_user_hu : undefined) ?? '',
-    })
-    : items
+  // szűrő nélküli hívás (régi link) = teljes csomag; különben a listanézettel azonos, adatbázis-oldali szűrés
+  const { items: filtered, mine } = sp.has('status')
+    ? await searchAllItems(batch.id, FilterInput.parse(Object.fromEntries(['q', 'family', 'sub', 'dimension', 'source', 'status', 'unc'].map(k => [k, sp.get(k) ?? undefined]))))
+    : { items: await listItems(batch.id), mine: await myCurrentDecisions(batch.id, acc.userId) }
   const csv = exportCsv(filtered, mine)
   return new NextResponse(csv, { headers: {
     'Content-Type': 'text/csv; charset=utf-8',

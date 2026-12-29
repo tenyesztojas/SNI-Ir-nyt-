@@ -43,8 +43,8 @@ export function Dashboard({ batchId, p, overview, pending, recent, userId, filte
                 <tr key={o.batch.id} className="border-b last:border-0">
                   <th scope="row" className="py-1 pr-3 text-left font-normal"><Link className="underline" href={`${BASE}?batch=${o.batch.id}`} aria-current={o.batch.id === batchId ? 'page' : undefined}>{o.batch.title_hu}</Link>{o.batch.status === 'closed' ? ' (lezárt)' : ''}</th>
                   <td className="py-1 pr-3 text-right tabular-nums">{o.total}</td>
-                  <td className="py-1 pr-3 text-right tabular-nums">{o.decisions.length}</td>
-                  <td className="py-1 text-right tabular-nums">{ratio(o.decisions.length, o.total)}%</td>
+                  <td className="py-1 pr-3 text-right tabular-nums">{o.decided}</td>
+                  <td className="py-1 text-right tabular-nums">{ratio(o.decided, o.total)}%</td>
                 </tr>
               ))}
             </tbody>

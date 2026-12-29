@@ -5,7 +5,7 @@
 import Link from 'next/link'
 import { VKMM_DIMENSIONS } from '../../../lib/vedett-karrier/seed/vkmm-seed'
 import {
-  ITEM_STATES, STATE_LABEL_HU, DECISION_LABEL_HU, BULK_DECISIONS, itemState,
+  ITEM_STATES, STATE_LABEL_HU, DECISION_LABEL_HU, BULK_DECISIONS, BULK_REVIEW_MIN_RATIONALE, itemState,
   type BulkPreview, type CurrentDecision, type Decision, type Filter, type ValidationItem,
 } from '../../../lib/vedett-karrier/validation/model'
 import type { ImportRow } from '../../../lib/vedett-karrier/validation/data'
@@ -68,8 +68,9 @@ export function ItemList({ batchId, filter, groups, mine, canDecide, page }: {
         {page.page + 1 < page.pages && <Link className="underline min-h-11 inline-flex items-center" href={hrefWith(batchId, { ...filter, p: page.page + 1 })}>Következő oldal →</Link>}
       </nav>
       {canDecide && (
-        <fieldset className="min-w-0 rounded-xl border p-3 space-y-2"><legend className="font-medium">Tömeges döntés (csak homogén csoportra)</legend>
-          <p className="text-sm">Jelöld ki a tételeket ezen az oldalon, válassz döntést, majd nézd át az előnézetet. Mentés csak az előnézet megerősítése után történik.</p>
+        <fieldset className="min-w-0 rounded-xl border p-3 space-y-2"><legend className="font-medium">Tömeges döntés</legend>
+          <p className="text-sm">Jelöld ki a tételeket ezen az oldalon, válassz döntést, majd nézd át az előnézetet. Mentés csak az előnézet megerősítése után történik.
+            Elfogadás, elutasítás és ismeretlenként hagyás csak homogén csoportra adható; további vizsgálatra bármely kijelölt tétel jelölhető, konkrét indoklással.</p>
           <label className="block text-sm">Döntés<select name="bdecision" className="mt-1 block rounded border p-2" required defaultValue=""><option value="">válassz</option>{BULK_DECISIONS.map(d => <option key={d} value={d}>{DECISION_LABEL_HU[d]}</option>)}</select></label>
           <button type="submit" className="min-h-11 rounded border px-4">Tömeges döntés előnézete</button>
         </fieldset>
@@ -85,7 +86,8 @@ export function BulkPreviewPanel({ batchId, preview, decision, mine, cancelHref 
   return (
     <section aria-labelledby="h-bulk" className="rounded-xl border-2 border-amber-400 p-4 space-y-3" data-testid="vk-val-bulk-preview">
       <h2 id="h-bulk" className="text-lg font-semibold">Tömeges döntés előnézete</h2>
-      <p className="text-sm">Döntés: <strong>{label}</strong> · érintett tételek: <strong data-testid="vk-val-bulk-count">{preview.items.length}</strong> · homogén: {preview.homogeneous ? 'igen' : 'nem'}</p>
+      <p className="text-sm">Döntés: <strong>{label}</strong> · érintett tételek: <strong data-testid="vk-val-bulk-count">{preview.items.length}</strong> · homogén: {preview.homogeneous ? 'igen' : 'nem'}{!preview.needsHomogeneity && !preview.homogeneous ? ' (további vizsgálathoz nem feltétel)' : ''}</p>
+      {!preview.needsHomogeneity && <p className="text-sm">A „további vizsgálat” nem fogad el és nem utasít el értéket: a tételek a „További vizsgálat” állapotba kerülnek, és később egyenként újra eldöntendők.</p>}
       {preview.items.length > 0 && (
         <div className="overflow-x-auto focus-visible:outline focus-visible:outline-2" tabIndex={0} role="region" aria-label="Érintett tételek táblázata (görgethető)">
           <table className="w-full min-w-[22rem] text-sm">
@@ -110,8 +112,10 @@ export function BulkPreviewPanel({ batchId, preview, decision, mine, cancelHref 
         <form method="post" action={`${BASE}/muvelet`} className="space-y-2">
           <input type="hidden" name="op" value="bulk" /><input type="hidden" name="batch" value={batchId} /><input type="hidden" name="decision" value={decision} />
           {preview.items.map(i => <input key={i.id} type="hidden" name="itemIds" value={i.id} />)}
-          <label className="block text-sm">Indoklás (kötelező, minden érintett tételhez rögzül)<textarea name="rationale" rows={2} className="mt-1 block w-full rounded border p-2" required minLength={3} maxLength={2000} /></label>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="confirmHomogeneous" required /> Megerősítem: a fenti {preview.items.length} tételt átnéztem, azonos forrásra és transzformációra épülnek.</label>
+          <label className="block text-sm">{preview.needsHomogeneity ? 'Indoklás (kötelező, minden érintett tételhez rögzül)' : `Indoklás – mit kell megvizsgálni? (kötelező, legalább ${BULK_REVIEW_MIN_RATIONALE} karakter, minden érintett tételhez rögzül)`}<textarea name="rationale" rows={2} className="mt-1 block w-full rounded border p-2" required minLength={preview.needsHomogeneity ? 3 : BULK_REVIEW_MIN_RATIONALE} maxLength={2000} /></label>
+          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="confirmHomogeneous" required /> {preview.needsHomogeneity
+            ? `Megerősítem: a fenti ${preview.items.length} tételt átnéztem, azonos forrásra és transzformációra épülnek.`
+            : `Megerősítem: a fenti ${preview.items.length} tételt átnéztem, és további vizsgálatra jelölöm őket.`}</label>
           <button type="submit" className="min-h-11 rounded bg-blue-700 px-4 py-2 font-medium text-white">Tömeges döntés mentése</button>
         </form>
       )}

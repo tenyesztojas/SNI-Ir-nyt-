@@ -12,6 +12,7 @@ import Link from 'next/link'
 import { createClient } from '../../../lib/supabase/server'
 import { getEmployerByUserId, getJobRolesByEmployerId, getWorkplacesByEmployerId } from '../../../lib/vedett-karrier/employer/data'
 import { isEmployerApproved } from '../../../lib/vedett-karrier/employer/status'
+import { getPendingProfileRequest } from '../../../lib/vedett-karrier/employer/profile-data'
 import { EMPLOYER_REGISTRATION_CLOSED_MESSAGE, isEmployerRegistrationOpen } from '../../../lib/vedett-karrier/employer/registration-gate'
 import VkEmployerStatusBadge from '../../../components/vedett-karrier/employer/VkEmployerStatusBadge'
 import JobRoleCard from '../../../components/vedett-karrier/employer/JobRoleCard'
@@ -54,9 +55,10 @@ export default async function EmployerDashboardPage() {
   const isSuspended = employer.status === 'suspended'
   const isApproved = isEmployerApproved(employer)
 
-  const [roles, workplaces] = await Promise.all([
+  const [roles, workplaces, pendingProfileRequest] = await Promise.all([
     isApproved ? getJobRolesByEmployerId(employer.id) : Promise.resolve([]),
     isApproved ? getWorkplacesByEmployerId(employer.id) : Promise.resolve([]),
+    getPendingProfileRequest(employer.id),
   ])
 
   const workplaceMap = new Map(workplaces.map(w => [w.id, w]))
@@ -82,10 +84,22 @@ export default async function EmployerDashboardPage() {
             <dt className="text-gray-600">Kapcsolattartó (nem nyilvános)</dt><dd className="text-gray-900 break-all">{employer.contact_email}</dd>
             <dt className="text-gray-600">Weboldal</dt><dd className="text-gray-900 break-all">{employer.website_url ?? '–'}</dd>
           </dl>
+          {pendingProfileRequest && (
+            <p className="mt-2 text-xs font-semibold text-amber-900" data-testid="vk-org-profile-pending-note">
+              A szervezet nevének / weboldalának módosítása adminisztrátori ellenőrzésre vár.
+            </p>
+          )}
           <p className="mt-2 text-xs text-gray-600">
             {isRejected ? 'Az adatokat a javítás és újrabeküldés során módosíthatod.'
-              : 'Az adatok módosítását a kapcsolattartói címről kérheted; a változást adminisztrátor ellenőrzi.'}
+              : isApproved ? 'A kapcsolattartó e-mail-cím azonnal módosítható; a név és a weboldal módosítását adminisztrátor ellenőrzi.'
+              : isSuspended ? 'A felfüggesztés idején a szervezeti adatok nem módosíthatók.'
+              : 'Jóváhagyás után a szervezeti adatokat itt módosíthatod.'}
           </p>
+          {isApproved && (
+            <Link href="/vedett-karrier/munkaltato/profil" className="mt-2 inline-block text-sm font-semibold text-blue-700 underline">
+              Szervezeti adatok szerkesztése
+            </Link>
+          )}
         </section>
 
         {/* Pending state */}

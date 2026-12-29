@@ -18,6 +18,8 @@ import VkEmployerDecisionButtons from '../../../../components/vedett-karrier/adm
 import type { EmployerRow } from '../../../../lib/vedett-karrier/types/employer'
 import type { VkEmployerStatusEvent } from '../../../../lib/vedett-karrier/admin/employers'
 import VkAdminShell from '../../../../components/vedett-karrier/admin/VkAdminShell'
+import VkEmployerProfileReviewList from '../../../../components/vedett-karrier/employer/VkEmployerProfileReviewList'
+import { listPendingProfileRequestsForAdmin } from '../../../../lib/vedett-karrier/employer/profile-data'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Védett Karrier munkáltatók – Admin' }
@@ -75,9 +77,10 @@ export default async function AdminVkEmployersPage() {
   const { userId, isAdmin } = await isCurrentUserAdmin()
   if (!userId || !isAdmin) redirect('/')
 
-  const [employers, events] = await Promise.all([
+  const [employers, events, profileRequests] = await Promise.all([
     listVkEmployersForAdmin(),
     listVkEmployerStatusEvents(500),
+    listPendingProfileRequestsForAdmin(),   // F12: szervezetiadat-módosítási kérelmek
   ])
   const byId = new Map(employers.map(e => [e.id, e.organization_name]))
   const historyOf = (id: string) => events.filter(ev => ev.employer_id === id)
@@ -100,6 +103,16 @@ export default async function AdminVkEmployersPage() {
         {others.length === 0
           ? <p className="text-sm text-gray-700">Nincs ilyen munkáltató.</p>
           : <ul className="space-y-3">{others.map(e => <EmployerCard key={e.id} employer={e} adminUserId={userId} history={historyOf(e.id)} />)}</ul>}
+      </section>
+
+      <section aria-labelledby="vk-profile-requests-heading">
+        <h2 id="vk-profile-requests-heading" className="text-lg font-bold text-gray-900 mb-3">Szervezeti adatok módosítása – elbírálásra vár ({profileRequests.length})</h2>
+        <VkEmployerProfileReviewList items={profileRequests.map(r => ({
+          id: r.id, organizationName: r.vk_employers?.organization_name ?? r.previous_organization_name,
+          employerStatus: r.vk_employers?.status ?? '–', ownIsSelf: r.vk_employers?.owner_user_id === userId,
+          previousName: r.previous_organization_name, previousWebsite: r.previous_website_url,
+          proposedName: r.proposed_organization_name, proposedWebsite: r.proposed_website_url, createdLabel: formatDate(r.created_at),
+        }))} />
       </section>
 
       <section>
