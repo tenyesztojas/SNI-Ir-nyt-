@@ -558,7 +558,7 @@ async function globalNegatives(viewport, actors) {
     const before = (await db.query(`select count(*)::int n from job_role_env_values where job_role_id=$1`, [victim])).rows[0].n
     await otherPage.goto(`${app}/vedett-karrier/munkaltato/munkakorok/${actors.otherRole.draftRoleId}/szerkesztes`)
     await otherPage.getByRole('heading', { name: /^\d\. / }).first().waitFor()
-    await otherPage.getByRole('button', { name: /^2\. lépés/ }).click()
+    await otherPage.getByRole('button', { name: /^2\.(\s|$)/ }).click()
     let rewritten = 0
     await otherPage.route('**/*', async route => {
       const req = route.request()

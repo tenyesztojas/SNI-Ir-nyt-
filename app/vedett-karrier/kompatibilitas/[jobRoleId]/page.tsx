@@ -314,6 +314,7 @@ export default async function KompatibilitasPage(props: Props) {
               <Link
                 key={key}
                 href={`/vedett-karrier/kompatibilitas/${params.jobRoleId}${key === 'all' ? '' : `?filter=${key}`}`}
+                prefetch={false} /* sebességkorlátozott útvonal (compat 20/perc): a 4 szűrőlink előtöltése 429-et okozhatna */
                 className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                   filter === key
                     ? 'bg-sni-brand-teal text-gray-900 border-sni-brand-teal'

@@ -6,6 +6,10 @@
 import Link from 'next/link'
 import { ClipboardList, Wrench, Compass, LayoutGrid, Search, FileText, Lock, ArrowRight, type LucideIcon } from 'lucide-react'
 
+
+/** A sebességkorlátozott útvonalakat (middleware: compat 20/perc/IP) nem töltjük elő: a prefetch elhasználná a felhasználó keretét (429). */
+const noPrefetch = (href: string) => (href.startsWith('/vedett-karrier/kompatibilitas/') || href.startsWith('/vedett-karrier/preferencialap/megosztas/') ? false : undefined)
+
 export type KarrierStepKey = 'munkaprofil' | 'kepessegek' | 'karrieriranytu' | 'munkakorcsaladok' | 'lehetosegek' | 'preferencialap'
 
 export const KARRIER_STEPS: { key: KarrierStepKey; label: string; href: string; icon: LucideIcon; why: string }[] = [
@@ -81,14 +85,14 @@ export function KarrierNextStep({ from, extra, primary }: { from: KarrierStepKey
       <ul className="mt-2 flex flex-wrap gap-2">
         {next && (
           <li>
-            <Link href={next.href} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900">
+            <Link href={next.href} prefetch={noPrefetch(next.href)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900">
               <span>{next.label}</span><ArrowRight size={16} aria-hidden="true" focusable="false" />
             </Link>
           </li>
         )}
         {extras.map(e => (
           <li key={e.href}>
-            <Link href={e.href} className="inline-flex min-h-[44px] items-center rounded-full border border-teal-700 bg-white px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900">
+            <Link href={e.href} prefetch={noPrefetch(e.href)} className="inline-flex min-h-[44px] items-center rounded-full border border-teal-700 bg-white px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900">
               {e.label}
             </Link>
           </li>

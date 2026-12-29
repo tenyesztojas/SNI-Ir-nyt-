@@ -275,6 +275,7 @@ export default async function OpportunityDetailPage(props: Props) {
           </p>
           <Link
             href={`/vedett-karrier/kompatibilitas/${opp.job_role_id}`}
+            prefetch={false} /* sebességkorlátozott útvonal: a prefetch elhasználná a keretet */
             className="text-sm font-medium text-blue-700 hover:underline"
           >
             Kompatibilitási Térkép megtekintése →

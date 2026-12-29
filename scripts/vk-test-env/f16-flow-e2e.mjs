@@ -38,7 +38,7 @@ const ok = (c, name, why = '') => { results.push({ name, pass: !!c, why: c ? und
 const cookieFor = s => ({ name: `sb-${new URL(api).hostname.split('.')[0]}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url'), url: app })
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 async function axe(page) {
-  await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+  await page.addScriptTag({ path: (process.env.VK_AXE_PATH || require.resolve('axe-core/axe.min.js')) })
   return page.evaluate(async tags => (await window.axe.run(document, { runOnly: tags })).violations
     .filter(x => x.impact === 'serious' || x.impact === 'critical').map(x => ({ id: x.id, n: x.nodes.length, where: x.nodes.slice(0, 2).map(n => n.html.slice(0, 120)) })), AXE_TAGS)
 }
@@ -156,7 +156,7 @@ try {
     // 4) képességek: a lépésjelzőből; egy képesség hozzáadása a felületen, mentési visszajelzés
     await Promise.all([page.waitForURL(/\/vedett-karrier\/kepessegek/), page.locator('nav[aria-label="Védett Karrier lépései"] a', { hasText: 'Képességek' }).click()])
     await checkStep(c, 'képességek', { step: 'Képességek' })
-    const add = page.getByRole('button', { name: /: hozzáadás$/ }).first()
+    const add = page.getByRole('button', { name: /^Hozzáadom – .+/ }).first()
     await add.click(); await page.getByRole('button', { name: 'Mentés' }).first().click()
     await page.locator('[role="status"]', { hasText: /^Mentve: / }).first().waitFor({ timeout: 20000 })
     ok(true, `[${vpName}] képességek: mentési visszajelzés (role=status „Mentve: …”)`)
