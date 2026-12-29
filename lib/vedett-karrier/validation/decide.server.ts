@@ -7,8 +7,8 @@
 import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '../../supabase/server'
-import { getValidationAccess, listItems, myCurrentDecisions, appliedImportWithHash } from './data'
-import { DecisionInput, BulkInput, precheckDecision, checkReimport, isHomogeneous, toImportRows, type DecisionInputT } from './model'
+import { getValidationAccess, listItems, myCurrentDecisions, appliedImportWithHash, itemsByIds } from './data'
+import { DecisionInput, BulkInput, precheckDecision, checkReimport, isHomogeneous, bulkNeedsHomogeneity, toImportRows, type DecisionInputT } from './model'
 
 export const PATH = '/vedett-karrier/szakertoi-validacio'
 const DB_ERR = (m: string) => /vk_validation: (.*)/.exec(m)?.[1] ?? 'A döntést az adatbázis elutasította.'
@@ -53,13 +53,19 @@ export async function bulkDecideCore(form: FormData): Promise<string> {
     itemIds: form.getAll('itemIds').map(String), decision: String(form.get('decision') ?? ''),
     rationale: String(form.get('rationale') ?? '').trim(), confirmHomogeneous: form.get('confirmHomogeneous') === 'on' ? true : undefined,
   })
-  if (!parsed.success) return (back(batch, { err: 'Tömeges döntés: jelölj ki 2–200 tételt, válassz döntést, írj indoklást, és erősítsd meg a homogenitást.' }))
-  const items = (await listItems(batch)).filter(i => parsed.data.itemIds.includes(i.id))
-  if (items.length !== parsed.data.itemIds.length || !isHomogeneous(items)) return (back(batch, { err: 'A kijelölt tételek nem homogének (azonos aldimenzió, forráselem, transzformáció szükséges).' }))
+  if (!parsed.success) {
+    const review = form.get('decision') === 'TOVABBI_INFO'
+    return (back(batch, { err: review && parsed.error.issues.some(i => i.path[0] === 'rationale')
+      ? parsed.error.issues.find(i => i.path[0] === 'rationale')!.message
+      : 'Tömeges döntés: jelölj ki 2–200 tételt, válassz döntést, írj indoklást, és erősítsd meg az előnézetet.' }))
+  }
+  const items = await itemsByIds(batch, parsed.data.itemIds)
+  if (items.length !== parsed.data.itemIds.length) return (back(batch, { err: 'A kijelölt tételek nem mind ebből a csomagból valók.' }))
+  if (bulkNeedsHomogeneity(parsed.data.decision) && !isHomogeneous(items)) return (back(batch, { err: 'A kijelölt tételek nem homogének (azonos aldimenzió, forráselem, transzformáció szükséges).' }))
   const supabase = await createClient()
   const { error } = await supabase.rpc('vk_validation_bulk_decide', { p_item_ids: parsed.data.itemIds, p_decision: parsed.data.decision, p_rationale: parsed.data.rationale })
   revalidatePath(PATH)
-  return (error ? back(batch, { err: DB_ERR(error.message) }) : back(batch, { ok: `${items.length} tétel döntése mentve.` }))
+  return (error ? back(batch, { err: DB_ERR(error.message) }) : back(batch, { ok: parsed.data.decision === 'TOVABBI_INFO' ? `${items.length} tétel további vizsgálatra jelölve.` : `${items.length} tétel döntése mentve.` }))
 }
 
 /**

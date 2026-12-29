@@ -57,12 +57,20 @@ export function precheckDecision(item: Pick<ValidationItem, 'data_status' | 'unc
   return null
 }
 
+export const BULK_DECISIONS = ['JOVAHAGY', 'ELUTASIT', 'NEM_MEGHATAROZHATO', 'TOVABBI_INFO'] as const
+/** A „további vizsgálat” nem állít értéket: tömegesen heterogén (de egy csomagon belüli) kijelölésre is adható, konkrét indoklással. */
+export const BULK_REVIEW_MIN_RATIONALE = 10
+export const bulkNeedsHomogeneity = (decision: string | undefined) => decision !== 'TOVABBI_INFO'
 export const BulkInput = z.object({
   itemIds: z.array(z.string().uuid()).min(2).max(200),
-  decision: z.enum(['JOVAHAGY', 'ELUTASIT', 'NEM_MEGHATAROZHATO']),
+  decision: z.enum(BULK_DECISIONS),
   rationale: z.string().trim().min(3).max(2000),
   confirmHomogeneous: z.literal(true),
-}).strict()
+}).strict().superRefine((d, ctx) => {
+  if (new Set(d.itemIds).size !== d.itemIds.length) ctx.addIssue({ code: 'custom', message: 'Ugyanaz a tétel többször szerepel.', path: ['itemIds'] })
+  if (d.decision === 'TOVABBI_INFO' && d.rationale.length < BULK_REVIEW_MIN_RATIONALE)
+    ctx.addIssue({ code: 'custom', message: `További vizsgálatra jelöléshez legalább ${BULK_REVIEW_MIN_RATIONALE} karakteres indoklás kell (mit kell megvizsgálni).`, path: ['rationale'] })
+})
 
 /** Tömeges döntés csak homogén csoportra (azonos aldimenzió/képesség, forráselem, transzformáció, adatállapot). */
 export const homogeneityKey = (i: ValidationItem) => [i.item_type, i.sub_dimension_code ?? i.skill_code, i.source_element ?? '∅', i.transformation ?? '∅', i.data_status].join('|')
@@ -166,8 +174,7 @@ export function nextItem(items: ValidationItem[], mine: Map<string, CurrentDecis
 }
 
 // ─── tömeges döntés előnézete ──────────────────────────────────────────────────────────────────────────────────
-export const BULK_DECISIONS = ['JOVAHAGY', 'ELUTASIT', 'NEM_MEGHATAROZHATO'] as const
-export interface BulkPreview { items: ValidationItem[]; missing: number; homogeneous: boolean; decisionOk: boolean; countOk: boolean; blockers: string[]; unknownIds: string[] }
+export interface BulkPreview { items: ValidationItem[]; missing: number; homogeneous: boolean; decisionOk: boolean; countOk: boolean; blockers: string[]; unknownIds: string[]; needsHomogeneity: boolean }
 /** A kijelölt tételek előnézete mentés előtt: mi érintett, és miért nem menthető (ha nem). */
 export function bulkPreview(all: ValidationItem[], ids: string[], decision: string | undefined): BulkPreview {
   const uniq = [...new Set(ids)]
@@ -176,17 +183,18 @@ export function bulkPreview(all: ValidationItem[], ids: string[], decision: stri
   const missing = uniq.length - items.length
   const homogeneous = isHomogeneous(items)
   const decisionOk = (BULK_DECISIONS as readonly string[]).includes(decision ?? '')
+  const needsHomogeneity = bulkNeedsHomogeneity(decision)
   const countOk = items.length >= 2 && items.length <= 200
   const blockers: string[] = []
   if (missing) blockers.push(`${missing} kijelölt tétel nem ebből a csomagból való.`)
   if (!countOk) blockers.push('Tömeges döntéshez 2–200 tételt jelölj ki.')
-  if (items.length >= 2 && !homogeneous) blockers.push('A kijelölt tételek nem homogének (azonos aldimenzió, forráselem, transzformáció és adatállapot szükséges).')
-  if (!decisionOk) blockers.push('Tömegesen csak elfogadás, elutasítás vagy „nem meghatározható – ismeretlenként hagyom” adható; a módosítás soronként történik.')
+  if (items.length >= 2 && !homogeneous && needsHomogeneity) blockers.push('A kijelölt tételek nem homogének (azonos aldimenzió, forráselem, transzformáció és adatállapot szükséges).')
+  if (!decisionOk) blockers.push('Tömegesen csak elfogadás, elutasítás, „nem meghatározható – ismeretlenként hagyom” vagy „további vizsgálatra jelölöm” adható; a módosítás soronként történik.')
   const unknownIds = items.filter(i => i.data_status === 'unknown').map(i => i.id)
   if (decision === 'JOVAHAGY' && unknownIds.length) blockers.push('Érték nélküli (ismeretlen) tétel nem fogadható el.')
   if (decision === 'JOVAHAGY' && items.some(i => i.uncertainty === 'high' || i.provenance_kind === 'professional_inference'))
     blockers.push('Magas bizonytalanságú vagy következtetett tétel tömegesen nem fogadható el (forrásmegjegyzés kell, soronként).')
-  return { items, missing, homogeneous, decisionOk, countOk, blockers, unknownIds }
+  return { items, missing, homogeneous, decisionOk, countOk, blockers, unknownIds, needsHomogeneity }
 }
 
 // ─── CSV export és ellenőrzött visszaimport (az offline csomaggal azonos sor_id / sor_ellenorzo) ─────────────

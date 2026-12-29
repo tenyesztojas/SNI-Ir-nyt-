@@ -580,7 +580,7 @@ async function globalNegatives(viewport, actors) {
       const r = await other.c.from(t).select('*').limit(50)
       expect(!!r.error || !(r.data ?? []).some(x => x.user_id === seeker.id || x.career_profile_id === actors.seekerProfileId), `${t}: a munkáltató látja a munkakereső adatait`)
     }
-    await otherPage.goto(`${app}/vedett-karrier/munkaprofil`)
+    await otherPage.goto(`${app}/vedett-karrier/munkaprofil`, { waitUntil: 'networkidle' })   // átirányítás után olvasunk (versenyhelyzet volt: page.content navigáció közben)
     const html = await otherPage.content()
     expect(!html.includes(actors.seekerMarker), 'a munkáltató böngészőjében megjelent a munkakereső megjegyzése')
   })
