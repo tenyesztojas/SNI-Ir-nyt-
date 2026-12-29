@@ -5,6 +5,7 @@
  * A jogosultság, az idempotencia és a konkurens módosítás ellenőrzése a szerveren / adatbázisban történik.
  */
 import { useId, useState, useTransition } from 'react'
+import { vkAdminFlash } from './VkAdminFlash'
 import { useRouter } from 'next/navigation'
 import { vkAdminAction, type VkAdminRequest } from '../../../lib/vedett-karrier/admin/actions'
 
@@ -48,6 +49,7 @@ export default function VkAdminActionButton({
       const r = await vkAdminAction(req)
       if (!r.ok) { setError(r.error); return }
       setOpen(false); setText(''); setDone(r.message ?? 'Kész.')
+      vkAdminFlash(r.message ?? 'Kész.')   // a keretben is megjelenik: a frissítés áthelyezheti ezt a sort
       router.refresh()
     })
   }

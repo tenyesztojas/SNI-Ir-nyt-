@@ -139,11 +139,20 @@ try {
   }
 
   // ── F11: teljes kompatibilitási oldal, valódi CSS ──
+  const rateLimitWaits = (globalThis.__vkRateLimitWaits ??= [])
   for (const view of ['?nezet=egyszeru', '']) {
     const label = view ? 'egyszerű' : 'részletes'
     for (const [vpName, vp, extra] of [['1280px', { width: 1280, height: 900 }, {}], ['320px', { width: 320, height: 800 }, {}], ['200% nagyítás', { width: 640, height: 450 }, { deviceScaleFactor: 2 }], ['csökkentett mozgás', { width: 1280, height: 900 }, { reducedMotion: 'reduce' }]]) {
       const ctx = await browser.newContext({ viewport: vp, ignoreHTTPSErrors: true, ...extra }); await ctx.addCookies([cookieFor(user.session)]); const page = await ctx.newPage()
-      const resp = await page.goto(`${app}/vedett-karrier/kompatibilitas/${activeRole}${view}`, { waitUntil: 'networkidle' })
+      // A middleware compat-korlátja (20/perc/IP) éles beállítás: a 8 egymás utáni teljes betöltés egy IP-ről túllépheti.
+      // 429 esetén a szerver Retry-After idejét kivárjuk és EGYSZER újrapróbálunk; a korlát nem lazul, a követelmény (200, axe, túllógás) változatlan.
+      const url = `${app}/vedett-karrier/kompatibilitas/${activeRole}${view}`
+      let resp = await page.goto(url, { waitUntil: 'networkidle' })
+      if (resp?.status() === 429) {
+        const wait = Math.min(65, Number(resp.headers()['retry-after']) || 60)
+        rateLimitWaits.push(`${label}/${vpName}: ${wait} mp`); await page.waitForTimeout(wait * 1000 + 500)
+        resp = await page.goto(url, { waitUntil: 'networkidle' })
+      }
       const v = await axe(page)
       const overflow = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('main *')].map(e => e.getBoundingClientRect().right - document.documentElement.clientWidth)))
       const headerOverflow = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('header *, body > div nav')].map(e => e.getBoundingClientRect().right - document.documentElement.clientWidth)))
@@ -224,5 +233,6 @@ try {
 }
 for (const f of findings) console.log(`ISMERT ELTÉRÉS (nem PASS, tulajdonosi döntés): ${f}`)
 if (out) writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), pass: n - fail, total: n, results, known_findings: [...findings] }, null, 2) + '\n')
+if (globalThis.__vkRateLimitWaits?.length) console.log(`INFO  compat sebességkorlát (429) kivárva és újrapróbálva: ${globalThis.__vkRateLimitWaits.join("; ")}`)
 console.log(`\nKARRIER BÖNGÉSZŐS E2E (valódi CSS, helyi): ${fail ? 'FAIL' : 'PASS'} (${n - fail}/${n})`)
 process.exit(fail ? 1 : 0)

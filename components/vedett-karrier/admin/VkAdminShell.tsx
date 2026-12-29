@@ -5,6 +5,7 @@
  */
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import VkAdminFlash from './VkAdminFlash'
 
 export const VK_ADMIN_SECTIONS = [
   { href: '/admin/vedett-karrier', label: 'Áttekintés' },
@@ -39,6 +40,7 @@ export default function VkAdminShell({ current, title, intro, children }: { curr
         <h1 className="text-2xl font-bold text-gray-900 break-words">{title}</h1>
         {intro && <p className="text-sm text-gray-700">{intro}</p>}
       </div>
+      <VkAdminFlash />
       {children}
     </div>
   )
