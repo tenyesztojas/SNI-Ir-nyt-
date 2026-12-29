@@ -155,11 +155,14 @@ try {
   Ok ((Test-UatGate $gw) -match 'más commitra') 'UAT-kapu: más commit PASS-a nem számít'
   & $wr @{ commit = $c2; overall = 'PASS'; results = @(@{ name = 'x'; status = 'PASS' }) }
   Ok ((Test-UatGate $gw) -match 'RC_FREEZE') 'UAT-kapu: befagyasztott RC nélkül zárva'
-  [IO.File]::WriteAllText($fzp, '{"status":"FROZEN_RC","open_critical_items":["F12 hiányzik"],"reference_data_processed":true}', $Utf8)
+  [IO.File]::WriteAllText($fzp, '{"status":"FROZEN_RC","open_critical_items":["F12 hiányzik"]}', $Utf8)
   Ok ((Test-UatGate $gw) -match 'nyitott kritikus') 'UAT-kapu: nyitott kritikus tétellel zárva'
-  [IO.File]::WriteAllText($fzp, '{"status":"FROZEN_RC","open_critical_items":[],"reference_data_processed":false}', $Utf8)
-  Ok ((Test-UatGate $gw) -match 'referenciaadat') 'UAT-kapu: feldolgozatlan referenciaadattal zárva'
-  [IO.File]::WriteAllText($fzp, '{"status":"FROZEN_RC","open_critical_items":[],"reference_data_processed":true}', $Utf8)
+  [IO.File]::WriteAllText($fzp, '{"status":"FROZEN_RC","open_critical_items":[]}', $Utf8)
+  Ok ((Test-UatGate $gw) -match 'referenciaadat.*hiányzó lépés') 'UAT-kapu: a futásban nem igazolt referenciaadat-feldolgozással zárva (a commitolt jelző nem elég)'
+  $refOk = @(Get-UatRequiredSteps | ForEach-Object { @{ name = $_; status = 'PASS' } })
+  & $wr @{ commit = $c2; overall = 'PASS'; results = @(@{ name = 'x'; status = 'PASS' }) + $refOk[0..1] }
+  Ok ((Test-UatGate $gw) -match 'E2E referenciaadat') 'UAT-kapu: a tényleges csomag E2E-je nélkül zárva'
+  & $wr @{ commit = $c2; overall = 'PASS'; results = @(@{ name = 'x'; status = 'PASS' }) + $refOk }
   Ok ((Test-UatGate $gw) -eq '') 'UAT-kapu: minden feltétel teljesül → nyitva'
   Remove-Item -Force $mr
 

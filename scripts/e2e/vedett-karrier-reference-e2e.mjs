@@ -26,7 +26,7 @@ import { runImport } from '../vk-test-env/import-reference-data.mjs'
 
 const env = process.env
 if (env.VK_TEST_TARGET !== 'local') { console.error('MEGTAGADVA: csak helyi Docker-Supabase-en.'); process.exit(2) }
-const OUT = 'e2e-results/reference'
+const OUT = env.VK_REFERENCE_FILE ? 'e2e-results/reference-v06' : 'e2e-results/reference'
 mkdirSync(OUT, { recursive: true })
 const checks = []
 const write = (extra = {}) => {
@@ -35,7 +35,8 @@ const write = (extra = {}) => {
   return { fail, skip }
 }
 const dir = env.VK_REFERENCE_DIR ?? '.vk-test-env/reference'
-const file = join(dir, 'vk-reference-data-v1.json'), descFile = join(dir, 'vk-skills-description-hu.json')
+// VK_REFERENCE_FILE: a valódi forrásokból előállt v0.6 csomag (master runner F8.4) – ugyanazzal a tényleges importtal és ellenőrzéssel
+const file = env.VK_REFERENCE_FILE || join(dir, 'vk-reference-data-v1.json'), descFile = join(dir, 'vk-skills-description-hu.json')
 if (!existsSync(file) || !existsSync(descFile)) {
   checks.push({ name: 'eredeti referenciacsomag elérhető', status: 'SKIP', error: `nincs a ${dir} mappában – helyettesítő adatot nem gyártunk` })
   write({ blocked: true }); console.log(`BLOCKED: a referenciacsomag nincs a ${dir} mappában (nem jelölt sikeresnek).`); process.exit(3)

@@ -341,6 +341,13 @@ try {
   if (Test-Path (Join-Path $Base 'reference\vk-reference-data-v1.json')) {
     Step 'E2E referenciaadat (tenyleges csomag)' -Independent { Run-Step 'E2E referenciaadat (tenyleges csomag)' 'node scripts/e2e/vedett-karrier-reference-e2e.mjs' 1200 }
   } else { Write-Host 'INFO: nincs referenciacsomag – a referencia-E2E nem futott (reference.functional_e2e: BLOCKED)' }
+  # F8.4: a valódi forrásokból előállt v0.6 csomag TÉNYLEGES helyi importja (egy tranzakció, importnapló) és funkcionális E2E-je
+  if ((Test-Path $v06) -and (Test-Path (Join-Path $Base 'reference\vk-skills-description-hu.json'))) {
+    Step 'E2E referenciaadat (valodi v0.6 csomag: import + funkcionalis)' -Independent -DependsOn 'F8.4 valodi v0.6 csomag: import dry-run (helyi DB)' {
+      $env:VK_REFERENCE_FILE = $v06
+      try { Run-Step 'E2E referenciaadat (valodi v0.6 csomag: import + funkcionalis)' 'node scripts/e2e/vedett-karrier-reference-e2e.mjs' 1200 } finally { Remove-Item Env:VK_REFERENCE_FILE -ErrorAction SilentlyContinue }
+    }
+  } else { Write-Host 'INFO: nincs valódi v0.6 csomag – a v0.6 import + E2E nem futott (a master runner UAT-kapuja zárva marad)' }
   # F8–F15: valódi DB/RLS (F11 bizonytalan válaszok, F12 munkáltatói életciklus, F13 pilot), szintetikus v0.6 csomag,
   # böngészős E2E valódi CSS-sel (F9 döntés mentése + újratöltés, F11 egyszerű/részletes nézet 320 px / 200% / csökkentett mozgás,
   # F11 varázsló billentyűzettel, F12 automatikus mentés, lábléc-kontraszt), szakértői felület axe lábléccel, CSP-smoke.

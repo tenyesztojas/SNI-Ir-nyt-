@@ -305,6 +305,7 @@ function Resume-Worktree($repo, $wt, $commit) {   # folytatás: érvényes marke
   Lock-OwnWorktree $repo $wt $o
   $o
 }
+function Get-UatRequiredSteps { @('F8.4 v0.6 csomag valódi forrásokból', 'E2E: F8.4 valodi v0.6 csomag: import dry-run (helyi DB)', 'E2E: E2E referenciaadat (tenyleges csomag)', 'E2E: E2E referenciaadat (valodi v0.6 csomag: import + funkcionalis)') }
 function Test-UatGate($wt) {
   $mr = Join-Path $script:Base 'master-report.json'
   if (-not (Test-Path -LiteralPath $mr)) { return 'nincs korábbi teljes automatizált futás (master-report.json)' }
@@ -317,7 +318,13 @@ function Test-UatGate($wt) {
   $f = $null; try { $f = Get-Content -LiteralPath $fz -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return 'olvashatatlan RC_FREEZE.json' }
   if ("$($f.status)" -ne 'FROZEN_RC') { return "az RC_FREEZE.json állapota nem FROZEN_RC ($($f.status))" }
   if (@($f.open_critical_items).Count) { return "nyitott kritikus tétel: $(@($f.open_critical_items)[0])" }
-  if (-not $f.reference_data_processed) { return 'a referenciaadatok technikai feldolgozása nincs igazolva (reference_data_processed)' }
+  # a referenciaadatok technikai feldolgozását UGYANENNEK a futásnak a tényleges lépései igazolják (nem a commitolt fájl):
+  # valódi v0.6 csomag előállítása, importja a helyi DB-be és a tényleges csomag funkcionális E2E-je – mind PASS
+  foreach ($req in (Get-UatRequiredSteps)) {
+    $hit = @($j.results | Where-Object { "$($_.name)" -eq $req } | Select-Object -Last 1)
+    if (-not $hit.Count) { return "a referenciaadatok technikai feldolgozása nincs igazolva – hiányzó lépés: $req" }
+    if ("$($hit[0].status)" -ne 'PASS') { return "a referenciaadatok technikai feldolgozása nincs igazolva – $req = $($hit[0].status)" }
+  }
   return ''
 }
 function Open-RunLock($base) {   # kizárólagos fájlzár: egy repón egyszerre egy runner (a folyamat végén az OS elengedi)

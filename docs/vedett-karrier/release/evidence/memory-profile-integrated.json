@@ -1,0 +1,374 @@
+{
+ "kind": "F21 HELYI memóriavizsgálat (nem production-mérés)",
+ "node": "v22.23.5",
+ "run": "f21mem-my8s2lyvff80",
+ "port": 3206,
+ "cycles": 5,
+ "requests_per_cycle": 1000,
+ "concurrency": 10,
+ "quiet_s": 20,
+ "final_quiet_s": 60,
+ "started": "2026-12-29T14:04:52.395Z",
+ "phases": [
+  {
+   "name": "indulás után",
+   "rss_mb": 244.8,
+   "hwm_mb": 244.8,
+   "rss_anon_mb": 202.4,
+   "rss_file_mb": 42.4,
+   "last_full_gc_after_used_mb": 92.2,
+   "last_full_gc_after_total_mb": 132.8
+  },
+  {
+   "name": "bemelegítés + nyugalom",
+   "rss_mb": 490.7,
+   "hwm_mb": 495.5,
+   "rss_anon_mb": 438.5,
+   "rss_file_mb": 52.2,
+   "last_full_gc_after_used_mb": 192.8,
+   "last_full_gc_after_total_mb": 267,
+   "load": {
+    "codes": {
+     "200": 287,
+     "429": 13
+    },
+    "net_errors": 0,
+    "p50_ms": 285,
+    "p95_ms": 823
+   }
+  },
+  {
+   "name": "pillanatkép 1 (teljes GC)",
+   "rss_mb": 700.4,
+   "hwm_mb": 760.7,
+   "rss_anon_mb": 647.5,
+   "rss_file_mb": 53,
+   "last_full_gc_after_used_mb": 131.9,
+   "last_full_gc_after_total_mb": 157.4
+  },
+  {
+   "name": "ciklus 1 vége",
+   "rss_mb": 948.2,
+   "hwm_mb": 948.2,
+   "rss_anon_mb": 895.1,
+   "rss_file_mb": 53.1,
+   "last_full_gc_after_used_mb": 193.4,
+   "last_full_gc_after_total_mb": 367.6,
+   "load": {
+    "codes": {
+     "200": 909,
+     "429": 91
+    },
+    "net_errors": 0,
+    "p50_ms": 379,
+    "p95_ms": 593
+   }
+  },
+  {
+   "name": "ciklus 1 + nyugalom",
+   "rss_mb": 948.2,
+   "hwm_mb": 948.2,
+   "rss_anon_mb": 895.1,
+   "rss_file_mb": 53.1,
+   "last_full_gc_after_used_mb": 193.4,
+   "last_full_gc_after_total_mb": 367.6
+  },
+  {
+   "name": "ciklus 2 vége",
+   "rss_mb": 972.3,
+   "hwm_mb": 972.3,
+   "rss_anon_mb": 919.2,
+   "rss_file_mb": 53.1,
+   "last_full_gc_after_used_mb": 203.5,
+   "last_full_gc_after_total_mb": 372.5,
+   "load": {
+    "codes": {
+     "200": 909,
+     "429": 91
+    },
+    "net_errors": 0,
+    "p50_ms": 396,
+    "p95_ms": 598
+   }
+  },
+  {
+   "name": "ciklus 2 + nyugalom",
+   "rss_mb": 972.3,
+   "hwm_mb": 972.3,
+   "rss_anon_mb": 919.2,
+   "rss_file_mb": 53.1,
+   "last_full_gc_after_used_mb": 203.5,
+   "last_full_gc_after_total_mb": 372.5
+  },
+  {
+   "name": "ciklus 3 vége",
+   "rss_mb": 992.8,
+   "hwm_mb": 992.8,
+   "rss_anon_mb": 939.7,
+   "rss_file_mb": 53.1,
+   "last_full_gc_after_used_mb": 190.3,
+   "last_full_gc_after_total_mb": 340.7,
+   "load": {
+    "codes": {
+     "200": 909,
+     "429": 91
+    },
+    "net_errors": 0,
+    "p50_ms": 408,
+    "p95_ms": 611
+   }
+  },
+  {
+   "name": "ciklus 3 + nyugalom",
+   "rss_mb": 992.8,
+   "hwm_mb": 992.8,
+   "rss_anon_mb": 939.7,
+   "rss_file_mb": 53.1,
+   "last_full_gc_after_used_mb": 190.3,
+   "last_full_gc_after_total_mb": 340.7
+  },
+  {
+   "name": "ciklus 4 vége",
+   "rss_mb": 993.8,
+   "hwm_mb": 993.8,
+   "rss_anon_mb": 940.7,
+   "rss_file_mb": 53.1,
+   "last_full_gc_after_used_mb": 205.8,
+   "last_full_gc_after_total_mb": 337.5,
+   "load": {
+    "codes": {
+     "200": 907,
+     "429": 93
+    },
+    "net_errors": 0,
+    "p50_ms": 400,
+    "p95_ms": 638
+   }
+  },
+  {
+   "name": "ciklus 4 + nyugalom",
+   "rss_mb": 993.8,
+   "hwm_mb": 993.8,
+   "rss_anon_mb": 940.7,
+   "rss_file_mb": 53.1,
+   "last_full_gc_after_used_mb": 205.8,
+   "last_full_gc_after_total_mb": 337.5
+  },
+  {
+   "name": "ciklus 5 vége",
+   "rss_mb": 993.7,
+   "hwm_mb": 993.7,
+   "rss_anon_mb": 940.7,
+   "rss_file_mb": 53.1,
+   "last_full_gc_after_used_mb": 192.7,
+   "last_full_gc_after_total_mb": 385,
+   "load": {
+    "codes": {
+     "200": 900,
+     "429": 100
+    },
+    "net_errors": 0,
+    "p50_ms": 380,
+    "p95_ms": 581
+   }
+  },
+  {
+   "name": "ciklus 5 + nyugalom",
+   "rss_mb": 993.7,
+   "hwm_mb": 993.7,
+   "rss_anon_mb": 940.7,
+   "rss_file_mb": 53.1,
+   "last_full_gc_after_used_mb": 192.7,
+   "last_full_gc_after_total_mb": 385
+  },
+  {
+   "name": "végső nyugalom",
+   "rss_mb": 726.5,
+   "hwm_mb": 994.2,
+   "rss_anon_mb": 673.4,
+   "rss_file_mb": 53.1,
+   "last_full_gc_after_used_mb": 131.6,
+   "last_full_gc_after_total_mb": 144.3
+  },
+  {
+   "name": "pillanatkép 2 (teljes GC)",
+   "rss_mb": 726.8,
+   "hwm_mb": 994.2,
+   "rss_anon_mb": 673.7,
+   "rss_file_mb": 53.1,
+   "last_full_gc_after_used_mb": 131.6,
+   "last_full_gc_after_total_mb": 137.3
+  }
+ ],
+ "analysis": {
+  "snapshot_1": {
+   "live_heap_mb": 132.69,
+   "native_mb": 0.65,
+   "array_buffers_mb": 0.56,
+   "external_strings_mb": 9.13
+  },
+  "snapshot_2": {
+   "live_heap_mb": 132.4,
+   "native_mb": 0.65,
+   "array_buffers_mb": 0.56,
+   "external_strings_mb": 9.13
+  },
+  "live_heap_growth_mb": -0.29,
+  "live_heap_growth_bytes_per_request": -61,
+  "min_full_gc_heap_after_mb_per_cycle": [
+   136.3,
+   141.6,
+   144.3,
+   145.1,
+   141.2
+  ],
+  "full_gc_heap_slope_mb_per_cycle": 1.33,
+  "rss_after_quiet_mb_per_cycle": [
+   948.2,
+   972.3,
+   992.8,
+   993.8,
+   993.7
+  ],
+  "rss_slope_mb_per_cycle_from_cycle2": 6.52,
+  "gc": {
+   "scavenges": 3657,
+   "full_gcs": 35
+  },
+  "top_growth_by_constructor": [
+   {
+    "key": "code",
+    "d_count": -37916,
+    "d_kb": 996,
+    "count": 229456
+   },
+   {
+    "key": "hidden",
+    "d_count": -6549,
+    "d_kb": 110,
+    "count": 106158
+   },
+   {
+    "key": "array",
+    "d_count": 79,
+    "d_kb": 94,
+    "count": 98248
+   },
+   {
+    "key": "object:Client",
+    "d_count": 9,
+    "d_kb": 3,
+    "count": 37
+   },
+   {
+    "key": "closure:",
+    "d_count": 27,
+    "d_kb": 1,
+    "count": 19427
+   },
+   {
+    "key": "closure:Intercept",
+    "d_count": 9,
+    "d_kb": 1,
+    "count": 37
+   },
+   {
+    "key": "synthetic",
+    "d_count": 0,
+    "d_kb": 0,
+    "count": 40
+   },
+   {
+    "key": "symbol",
+    "d_count": 0,
+    "d_kb": 0,
+    "count": 945
+   },
+   {
+    "key": "object:HTTPParser",
+    "d_count": 1,
+    "d_kb": 0,
+    "count": 13
+   },
+   {
+    "key": "closure:callbackTrampoline",
+    "d_count": 0,
+    "d_kb": 0,
+    "count": 1
+   },
+   {
+    "key": "closure:promiseInitHook",
+    "d_count": 0,
+    "d_kb": 0,
+    "count": 1
+   },
+   {
+    "key": "closure:promiseBeforeHook",
+    "d_count": 0,
+    "d_kb": 0,
+    "count": 1
+   },
+   {
+    "key": "closure:promiseAfterHook",
+    "d_count": 0,
+    "d_kb": 0,
+    "count": 1
+   },
+   {
+    "key": "object:Float64Array",
+    "d_count": 0,
+    "d_kb": 0,
+    "count": 20
+   },
+   {
+    "key": "object:global",
+    "d_count": 0,
+    "d_kb": 0,
+    "count": 210
+   }
+  ],
+  "top_shrink_by_constructor": [
+   {
+    "key": "concatenated string",
+    "d_count": -220,
+    "d_kb": -7,
+    "count": 42944
+   },
+   {
+    "key": "object:Object",
+    "d_count": -151,
+    "d_kb": -9,
+    "count": 221244
+   },
+   {
+    "key": "object:WeakRef",
+    "d_count": -788,
+    "d_kb": -25,
+    "count": 270
+   },
+   {
+    "key": "object shape",
+    "d_count": -1937,
+    "d_kb": -310,
+    "count": 174817
+   },
+   {
+    "key": "string",
+    "d_count": -1993,
+    "d_kb": -1142,
+    "count": 94277
+   }
+  ]
+ },
+ "classification": {
+  "cache_build_up": 245.89999999999998,
+  "v8_heap_growth": "átmeneti: a ciklusok alatti teljes GC-k utáni heap 1.33 MB/ciklus meredekségű, de a nyugalmi teljes GC után visszaesik (élő heap -0.29 MB) – terhelés alatti, még el nem takarított/előléptetett objektumok",
+  "rss_non_heap_mb_after_final_quiet": 536.4,
+  "external_memory_growth": "nem",
+  "suspected_leak": false,
+  "verdict": "NINCS folyamatosan növekvő foglalás a mért tartományban (a növekedés bemelegítési/cache-jellegű)"
+ },
+ "finished": "2026-12-29T14:11:25.784Z",
+ "commit": "4e3fb0d34d72b5b38fa0adb4ce515b5c30636610",
+ "evidence_category": "LINUX-LOCAL (nem production-mérés, nem Windows)"
+}
