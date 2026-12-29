@@ -15,8 +15,7 @@
 
 - A kötelező F8–F23 funkcionális munkacsomagok implementálva vannak, és LINUX-LOCAL bizonyítékkal rendelkeznek (RTM).
 - Fejlesztésből eredő nyitott blokkoló nincs.
-- A „TECHNICAL GO WITH EXTERNAL BLOCKERS” állapothoz szükséges:
-  - a teljes Linux CI zöld a végleges commiton;
-  - a tulajdonos döntése a B-12-ről.
+- **Linux CI zöld a c984d5e commiton:** teljes integrált regresszió friss Docker-stacken, 45 lépés PASS, 0 FAIL. A referenciaadat-E2E SKIP (B-02). Windows CI: zöld.
+- A „TECHNICAL GO WITH EXTERNAL BLOCKERS” állapothoz már csak a tulajdonos döntése szükséges a B-12-ről.
 - Az UAT-kapu (RC_FREEZE, `reference_data_processed`) a valódi v0.6 csomag nélkül zárva marad.
 - A TECHNICAL GO sem jelentene production-telepítési engedélyt.
