@@ -61,6 +61,7 @@ export default async function AdminVkHomePage() {
           <Link className="underline" href="/admin/vedett-karrier/munkaltatok">Munkáltatók kezelése</Link>
           <Link className="underline" href="/admin/vedett-karrier/munkakorok">Munkakörök minőségellenőrzése</Link>
           <Link className="underline" href="/admin/vedett-karrier/lehetosegek">Lehetőségek moderálása</Link>
+          <Link className="underline" href="/vedett-karrier/szakertoi-validacio">Szakértői validáció (csak olvasás)</Link>
         </p>
       </section>
 

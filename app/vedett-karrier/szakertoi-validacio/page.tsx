@@ -96,6 +96,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       </section>
 
       {canDecide && <ImportUpload batchId={batch.id} />}
+
+      {/* F16: nincs zsákutca. Sima <a> (nem next/link): a munkafelületen a #418 javítás része (W2) */}
+      <nav aria-label="Továbblépés" className="flex flex-wrap gap-4 border-t border-gray-200 pt-4 text-sm">
+        <a className="underline text-teal-800" href="/vedett-karrier">Védett Karrier főoldal</a>
+        {!acc.isExpert && <a className="underline text-teal-800" href="/admin/vedett-karrier">Vissza az admin áttekintéshez</a>}
+      </nav>
     </div>
     </Suspense>
   )
