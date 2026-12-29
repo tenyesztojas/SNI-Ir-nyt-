@@ -47,3 +47,6 @@ platform-results/
 
 # Védett Karrier F8–F14: privát tulajdonosi/üzleti munkaterület (nem kerül a nyilvános repóba)
 .vk-private/
+
+# E2E hibakereső képernyőképek (forgatókönyv-teszt)
+/fail-*.png
