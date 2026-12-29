@@ -456,6 +456,12 @@ try {
   }
 } catch { Stop-Run "worktree: $($_.Exception.Message)" }
 
+# befagyasztott RC: a worktree releváns fájljai bájtra egyeznek az RC_FREEZE.json SHA256-jegyzékével
+if (Test-Path -LiteralPath (Join-Path $Wt 'docs\vedett-karrier\release\RC_FREEZE.json')) {
+  $log = Join-Path $Logs 'rc-freeze-check.log'
+  $rc = Invoke-Native 'node' @('scripts/vk-release/rc-freeze.mjs', '--check') $Wt 120 $log 'RC_FREEZE'
+  Add-Result 'RC_FREEZE integritás (fájl-SHA256)' $(if ($rc -eq 0) { 'PASS' } else { 'FAIL' }) "$(Last-Match $log 'RC_FREEZE') · master-logs\rc-freeze-check.log"
+}
 try {
 if ($Uat) {
   # UAT-KAPU (szigorú): csak befagyasztott RC-n és csak akkor, ha UGYANERRE a commitra a teljes automatizált futás

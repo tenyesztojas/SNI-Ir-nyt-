@@ -583,8 +583,14 @@ try {
     const legal = (await db.query(`select count(*)::int n from vk_legal_events where user_id is null and subject_ref in (select subject_ref from vk_legal_events where false)`)).rows[0].n; void legal
     return (pre.length > 5 && hits.length === 0) || `előtte: ${pre.join(', ')} | utána: ${hits.join(', ')}`
   })
-  await check('L munkáltató fióktörlése: munkáltató, telephely, munkakör, lehetőség, környezeti érték törlődik; a státusznapló leválik', async () => {
+  await check('L munkáltató fióktörlése: munkáltató, telephely, munkakör, lehetőség, környezeti érték, profilkérelem és -napló törlődik; a státusznapló leválik', async () => {
+    // W2 F12: függő szervezeti profilkérelem + napló a törlés előtt – a fióktörlés ezeket is viszi (ON DELETE CASCADE)
+    const pr = await delEmp.c.rpc('vk_employer_update_profile', { p_organization_name: `F21 Törlendő Kft ${RUN}`, p_contact_email: delEmp.email, p_website_url: null })
+    const before = (await db.query(`select (select count(*) from vk_employer_profile_requests where employer_id=$1)::int r, (select count(*) from vk_employer_profile_events where employer_id=$1)::int e`, [ids.ED.employer])).rows[0]
+    if (pr.error || before.r < 1 || before.e < 1) return `profilkérelem-fixture nem jött létre: ${pr.error?.message ?? ''} kérelem=${before.r} napló=${before.e}`
     must(await admin.auth.admin.deleteUser(delEmp.id), 'munkáltató törlése'); delete users.delemp
+    const after = (await db.query(`select (select count(*) from vk_employer_profile_requests where employer_id=$1)::int r, (select count(*) from vk_employer_profile_events where employer_id=$1)::int e`, [ids.ED.employer])).rows[0]
+    if (after.r || after.e) return `profilkérelem/napló maradt: kérelem=${after.r} napló=${after.e}`
     const hits = await scanFor(delEmp.id)
     const rest = (await db.query(`select (select count(*) from vk_employers where id=$1)+(select count(*) from vk_job_roles where vk_employer_id=$1)+(select count(*) from vk_opportunities where vk_employer_id=$1)+(select count(*) from vk_employer_workplaces where vk_employer_id=$1)+(select count(*) from job_role_env_values where job_role_id=$2)+(select count(*) from vk_employer_status_events where employer_id=$1) n`, [ids.ED.employer, ids.ED.role])).rows[0].n
     return (hits.length === 0 && Number(rest) === 0) || `maradt: ${hits.join(', ')} / kapcsolt sorok: ${rest}`
