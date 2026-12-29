@@ -42,6 +42,7 @@ const STEPS = [
   { id: 'f21-security-hardening', path: 'supabase/migrations/20261229000500_vedett_karrier_f21_security_hardening.sql', kind: 'F21 biztonsági megerősítés (fióktörlés, profil-tulajdon, additív)', depends_on: ['f9-validation-workspace', 'f13-f20-admin-pilot'] },
   { id: 'f12-employer-profile-edit', path: 'supabase/migrations/20261230000000_vedett_karrier_employer_profile_edit.sql', kind: 'F12 jóváhagyott munkáltató szervezeti profiljának szerkesztése (ellenőrzési kérelem, napló, additív)', depends_on: ['f1-atomic', 'f5-legal-consent'] },
   { id: 'f9-validation-search-bulk', path: 'supabase/migrations/20261230000001_vedett_karrier_validation_search_bulk.sql', kind: 'F9 DB-oldali szűrés/lapozás + tömeges TOVABBI_INFO (additív)', depends_on: ['f9-validation-workspace', 'f21-security-hardening'] },
+  { id: 'f21-truncate-hardening', path: 'supabase/migrations/20261230000200_vedett_karrier_truncate_hardening.sql', kind: 'F21 TRUNCATE-jog visszavonása a Karrier tábláin (anon/authenticated), csak jogelvétel, additív', depends_on: ['f9-validation-search-bulk', 'f12-employer-profile-edit'] },
   { id: 'test-feature-flags', path: 'supabase/test-env/karrier/95_local_feature_flags.sql', kind: 'csak helyi teszt: funkciókapcsolók nyitása (productionben tilos)', depends_on: ['f5-legal-consent'] },
 ]
 

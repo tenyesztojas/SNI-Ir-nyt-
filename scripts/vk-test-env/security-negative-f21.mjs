@@ -95,6 +95,7 @@ const REGISTRY = {
   vk_pilot_programs: 'pilot', vk_pilot_participants: 'pilot', vk_pilot_invitations: 'pilot', vk_pilot_feedback: 'pilot',
   // F16–F24 (integráció): célzott esetek a C és N szakaszban
   vk_development_steps: 'personal', vk_saved_opportunities: 'personal', vk_admin_audit_events: 'admin', vk_admin_moderation_holds: 'admin',
+  vk_employer_profile_requests: 'employer', vk_employer_profile_events: 'employer',
   employers: 'legacy',
 }
 const KNOWN_NON_PREFIX = Object.keys(REGISTRY).filter((t) => !/^(vk_|vkmm_)/.test(t))
@@ -148,6 +149,14 @@ try {
        where n.nspname='public' and p.prosecdef and p.proname ~ '^vk' and has_function_privilege('anon', p.oid, 'execute')`)).rows
     const bad = rows.filter((r) => r.res !== 'trigger' && !REVIEWED_ANON_DEFINER[r.proname]).map((r) => r.proname)
     return bad.length === 0 || `átnézetlen: ${bad.join(', ')}`
+  })
+  await check(`A7 nincs TRUNCATE-jog anon/authenticated számára a Karrier-táblákon (${TABLES.length} tábla, 20261230000200)`, async () => {
+    const bad = []
+    for (const t of TABLES) {
+      const r = (await db.query(`select has_table_privilege('anon',$1::regclass,'truncate') a, has_table_privilege('authenticated',$1::regclass,'truncate') b`, [`public.${t}`])).rows[0]
+      if (r.a || r.b) bad.push(t)
+    }
+    return bad.length === 0 || `TRUNCATE-jog: ${bad.join(', ')}`
   })
   await check('A6 PostgREST: rendszerfüggvény (set_config) nem hívható RPC-ként a GUC-kapuk megkerülésére', async () => {
     const r = await anon.rpc('set_config', { setting_name: 'vk.employer_status_rpc', new_value: 'on', is_local: true })
@@ -246,6 +255,40 @@ try {
         const r = await u.c.from(t).insert(row).select('*'); return deniedOrNone(r)
       })
     }
+  }
+  // ═════════ O – W2 F12 szervezeti profil kérelmek és napló (célzott) ═════════
+  {
+    const req = await empA.c.rpc('vk_employer_update_profile', { p_organization_name: `F21 Átnevezett Kft ${RUN}`, p_contact_email: empA.email, p_website_url: null })
+    await check('O fixture: a jóváhagyott munkáltató névváltoztatási kérelmet nyit (RPC)', async () => !req.error || req.error.message)
+    await check('O vk_employer_profile_requests: a tulajdonos látja a saját függő kérelmét', async () => {
+      const r = await empA.c.from('vk_employer_profile_requests').select('id,status').eq('status', 'pending'); return (!r.error && r.data.length >= 1) || (r.error?.message ?? 'nincs sor')
+    })
+    for (const t of ['vk_employer_profile_requests', 'vk_employer_profile_events']) {
+      for (const [label, u] of [['másik munkáltató', empB], ['munkakereső', seekerA], ['szakértő', expert]]) {
+        await check(`O ${t}: ${label} nem lát sort (PostgREST)`, async () => none(await u.c.from(t).select('*').limit(5)))
+      }
+      await check(`O ${t}: anon nem lát sort (PostgREST: jog nélkül elutasítva vagy üres)`, async () => deniedOrNone(await anon.from(t).select('*').limit(5)))
+      for (const [label, u] of [['tulajdonos', empA], ['másik munkáltató', empB]]) {
+        await check(`O ${t}: ${label} nem szúrhat be közvetlenül (PostgREST)`, async () => {
+          const row = t === 'vk_employer_profile_requests' ? { employer_id: ids.EA.employer, status: 'approved' } : { employer_id: ids.EA.employer, actor_kind: 'admin', event: 'approved' }
+          return deniedOrNone(await u.c.from(t).insert(row).select('*'))
+        })
+      }
+    }
+    await check('O vk_employer_profile_requests: a tulajdonos nem hagyhatja jóvá a saját kérelmét közvetlen UPDATE-tel', async () => {
+      const r = await empA.c.from('vk_employer_profile_requests').update({ status: 'approved' }).eq('status', 'pending').select('id'); return deniedOrNone(r)
+    })
+    await check('O admin-döntés: a munkáltató nem hívhatja az admin felülvizsgálati RPC-t', async () => {
+      const id = (await db.query(`select id from vk_employer_profile_requests where employer_id=$1 and status='pending' limit 1`, [ids.EA.employer])).rows[0]?.id
+      const r = await empA.c.rpc('vk_admin_review_employer_profile_request', { p_request_id: id, p_approve: true, p_reason: null })
+      const still = (await db.query(`select status from vk_employer_profile_requests where id=$1`, [id])).rows[0]?.status
+      return (!!r.error && still === 'pending') || `hiba=${r.error?.message ?? 'nincs'} állapot=${still}`
+    })
+    await check('O vk_employer_profile_events: append-only – a DB-tulajdonos UPDATE-je is elutasítva', async () => {
+      await db.query('begin')
+      try { await db.query(`update vk_employer_profile_events set reason = 'f21-hamis' where employer_id = $1`, [ids.EA.employer]); return 'UPDATE átment' }
+      catch { return true } finally { await db.query('rollback') }
+    })
   }
   await check('N vk_admin_audit_events: append-only – még a DB-tulajdonos UPDATE-je is elutasítva', async () => {
     await db.query('begin')

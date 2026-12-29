@@ -276,6 +276,17 @@
     },
     {
       "order": 26,
+      "id": "f21-truncate-hardening",
+      "path": "supabase/migrations/20261230000200_vedett_karrier_truncate_hardening.sql",
+      "kind": "F21 TRUNCATE-jog visszavonása a Karrier tábláin (anon/authenticated), csak jogelvétel, additív",
+      "depends_on": [
+        "f9-validation-search-bulk",
+        "f12-employer-profile-edit"
+      ],
+      "sha256": "1fa7761ea5f015b60cac1e6bf5a47af36920b0ff844031aa66c73a4fb80f0d61"
+    },
+    {
+      "order": 27,
       "id": "test-feature-flags",
       "path": "supabase/test-env/karrier/95_local_feature_flags.sql",
       "kind": "csak helyi teszt: funkciókapcsolók nyitása (productionben tilos)",
