@@ -27,7 +27,8 @@ step() {  # step <név> <parancs...>  – a kimenet a naplóba, a konzolra csak 
   local t0=$SECONDS
   if "$@" > "$log" 2>&1; then STATUS+=("PASS"); else STATUS+=("FAIL"); FAILED=1; fi
   SECS+=($((SECONDS - t0))); NAMES+=("$name"); printf '%-44s %s  (%s mp)\n' "$name" "${STATUS[-1]}" "${SECS[-1]}"
-  [ "${STATUS[-1]}" = FAIL ] && tail -15 "$log" | grep -viE "password|secret|eyJ" | sed 's/^/    /'
+  # FAIL esetén a CI-naplóban is látható legyen MELYIK ellenőrzés bukott (az artefaktum nem mindig érhető el): előbb a FAIL-sorok, aztán a napló vége
+  [ "${STATUS[-1]}" = FAIL ] && { grep -E "^ *(FAIL|✗)|: FAIL" "$log" | head -20 | cut -c1-400; tail -15 "$log"; } | grep -viE "password|secret|eyJ" | sed 's/^/    /'
   return 0
 }
 need_pass() { [ "${STATUS[-1]}" = PASS ] || { echo "Megszakítva: a(z) '${NAMES[-1]}' lépés hibája után a függő lépések nem futnak."; report; exit 1; }; }
