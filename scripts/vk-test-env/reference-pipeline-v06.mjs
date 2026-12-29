@@ -4,7 +4,14 @@
  *
  *   node scripts/vk-test-env/reference-pipeline-v06.mjs --base=<v0.5.json> --onet-dir=<O*NET 31.0 txt mappa>
  *        --crosswalk=<családok→SOC json | from-base> --version=0.6.0 --date=YYYY-MM-DD --out=<mappa>
- *        [--onet-version=31.0] [--expect-manifest=<forrás-sha256 lista>]
+ *        [--onet-version=31.0] [--expect-manifest=<forrás-sha256 lista>] [--onet-zip=<db_31_0_text.zip>] [--onet-provenance=<json>]
+ *   node scripts/vk-test-env/reference-pipeline-v06.mjs --resolve-sources [--base=… | --base-zip=…] [--onet-dir=…] [--onet-zip=…]
+ *        [--crosswalk=…] [--expect-manifest=…] [--report=<json>]   → csak forrásfeloldás (0 READY · 3 BLOCKED · 1 FAIL)
+ *
+ * Minden futás a végső forrásfeloldással kezd (reference-sources.mjs: hash, forráskövetés, licencjelölés, séma);
+ * hiányzó forrásnál pontos, tulajdonosnak érthető BLOCKED okkal áll meg (kilépési kód 3), csomag nem készül.
+ * Megfeleltetés: fő O*NET-SOC/ISCO-08 jelölt + rangsor nélküli alternatív jelöltek indoklással és bizonytalansággal
+ * (reference-mapping.mjs; a csomag job_family_occupation_mapping szakasza). Értéket csak a fő O*NET-SOC jelölt ad.
  *
  * Bemenet: a v0.5 csomag (nincs a repóban), az O*NET 31.0 „Work Context.txt” és „Abilities.txt” (tab-elválasztott),
  * a családok→foglalkozáskódok megfeleltetése. Módszertan: docs/vedett-karrier/reference/v06-methodology.json.
@@ -20,8 +27,10 @@ import { createHash } from 'node:crypto'
 import { join, basename } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { repoRootFrom } from './lib/paths.mjs'
+import { normalizeCrosswalk, mappingSection, validateMappingSection, reviewSourceValue, mappingIndex, licenseIndex, licenseAllowsRaw, MappingError } from './reference-mapping.mjs'
+import { resolveSources, resolveSummary } from './reference-sources.mjs'
 
-export const PIPELINE_VERSION = '0.6.0-pipeline.1'
+export const PIPELINE_VERSION = '0.6.0-pipeline.2'
 export const sha256 = b => createHash('sha256').update(b).digest('hex')
 export class PipelineError extends Error { constructor(code, msg) { super(`${code}: ${msg}`); this.code = code } }
 
@@ -109,7 +118,7 @@ const isReviewed = p => ['internally_reviewed', 'expert_validated', 'rejected'].
 const valueOf = e => e.typical_ordinal ?? e.typical_category ?? e.typical_boolean ?? e.typical_frequency ?? null
 
 /** Fő transzformáció. Tiszta függvény: ugyanarra a bemenetre bájtazonos kimenet. */
-export function buildV06({ base, methodology, mapping, subDims, tables, crosswalk, version, date, onetVersion, sourceFiles = [] }) {
+export function buildV06({ base, methodology, mapping, subDims, tables, crosswalk, crosswalkBasis = 'crosswalk_file', crosswalkSources = [], synthetic = false, version, date, onetVersion, sourceFiles = [] }) {
   if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) throw new PipelineError('ARG', '--version=X.Y.Z kötelező')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) throw new PipelineError('ARG', '--date=YYYY-MM-DD kötelező (determinizmus: nincs rendszeridő)')
   const expected = methodology.sources.onet.expected_version
@@ -127,16 +136,23 @@ export function buildV06({ base, methodology, mapping, subDims, tables, crosswal
     if (vt === 'ordinal' && (sd.get(k).ordinal_min !== 1 || sd.get(k).ordinal_max !== 5)) throw new PipelineError('SCALE', `${k}: a cél nem 1..5`)
   }
   const classify = code => methodology.sub_dimensions[code]?.cat ?? ({ 1: 1, 2: 3, 3: 3, 4: 4 })[mapping.sub_dimensions[code].cat]
+  // megfeleltetés: sémakapu (hibás → MappingError), licencszűrés; értéket KIZÁRÓLAG a fő O*NET-SOC jelölt(ek) adnak
+  let cwn
+  try { cwn = normalizeCrosswalk(crosswalk, { basis: crosswalkBasis, sources: [...(base.dataset?.sources ?? []), ...crosswalkSources] }) }
+  catch (e) { if (e instanceof MappingError) throw new PipelineError('CROSSWALK_SCHEMA', e.message.replace(/^CROSSWALK_SCHEMA: /, '')); throw e }
   const changes = [], conflicts = []
   const families = (base.job_family_env_profile ?? []).map(f => {
-    const socs = crosswalk[f.job_family_slug] ?? []
+    const cwf = cwn.families[f.job_family_slug]
+    const socs = cwf?.primary.onet_soc ?? []
     const byCode = new Map((f.entries ?? []).map(e => [e.sub_dimension_code, e]))
     for (const [code, spec] of Object.entries(methodology.sub_dimensions)) {
       if (!spec.transformation) continue
       const old = byCode.get(code)
       if (old && isReviewed(old.provenance)) { changes.push({ family: f.job_family_slug, code, action: 'kept_reviewed' }); continue }
       const neu = socs.length ? deriveEntry(code, spec, methodology.transformations[spec.transformation], tables, socs)
-        : { sub_dimension_code: code, status: 'unknown', provenance: { kind: 'unknown', source_id: null, validation_status: 'unvalidated', notes: 'no_crosswalk: a családhoz nincs foglalkozáskód-megfeleltetés' } }
+        : { sub_dimension_code: code, status: 'unknown', provenance: { kind: 'unknown', source_id: null, validation_status: 'unvalidated', notes: cwf
+          ? 'no_onet_primary: a családnak nincs O*NET-SOC fő jelöltje (csak ISCO-08) – O*NET-értékből nem vezethető le'
+          : 'no_crosswalk: a családhoz nincs foglalkozáskód-megfeleltetés' } }
       if (old && old.status === 'value') {
         if (neu.status === 'value' && valueOf(neu) !== valueOf(old)) conflicts.push({ family: f.job_family_slug, code, v05: valueOf(old), v06: valueOf(neu) })
         changes.push({ family: f.job_family_slug, code, action: 'kept_v05_value' }); continue   // létező értéket nem ír felül
@@ -149,15 +165,38 @@ export function buildV06({ base, methodology, mapping, subDims, tables, crosswal
     return { job_family_slug: f.job_family_slug, notes_hu: f.notes_hu ?? null, entries }
   }).sort((a, b) => a.job_family_slug.localeCompare(b.job_family_slug))
 
+  // licencszűrés: korlátozott (pl. KSH) vagy ismeretlen licencű forrás nyers értéke nem kerül a kimenetbe
+  const lic = licenseIndex(base.dataset?.sources ?? [])
+  let stripped = 0
+  const scrub = p => {
+    if (!p?.source_id || licenseAllowsRaw(lic.get(p.source_id) ?? (p.source_id === 'onet' ? 'open' : 'unknown')) || p.source_value === undefined) return p
+    stripped++; const { source_value, ...rest } = p
+    return { ...rest, notes: `${p.notes ? p.notes + ' · ' : ''}licenc: a nyers forrásérték nem kerül a csomagba (${lic.get(p.source_id) ?? 'unknown'})` }
+  }
+  for (const f of families) f.entries = f.entries.map(e => ({ ...e, provenance: scrub(e.provenance) }))
   const src = methodology.sources.onet
   const baseSources = (base.dataset?.sources ?? []).filter(s => s.source_id !== 'onet')
   const data = {
-    dataset: { id: base.dataset?.id ?? 'vk-jobfamily-ref', version, created_at: date, methodology_ref: methodology.methodology_ref,
+    dataset: { id: base.dataset?.id ?? 'vk-jobfamily-ref', version, created_at: date,
+      methodology_ref: synthetic ? `${methodology.methodology_ref} · SZINTETIKUS – nem valódi referenciaadat, csak teszt` : methodology.methodology_ref,
       sources: [...baseSources, { source_id: 'onet', name: src.name, version: `O*NET ${onetVersion}`, license: src.license, url: src.url, attribution: src.attribution }]
         .sort((a, b) => a.source_id.localeCompare(b.source_id)) },
-    job_family_skills: [...(base.job_family_skills ?? [])].sort((a, b) => `${a.job_family_slug}|${a.skill_code}`.localeCompare(`${b.job_family_slug}|${b.skill_code}`)),
+    job_family_skills: [...(base.job_family_skills ?? [])].map(r => ({ ...r, provenance: scrub(r.provenance) }))
+      .sort((a, b) => `${a.job_family_slug}|${a.skill_code}`.localeCompare(`${b.job_family_slug}|${b.skill_code}`)),
     job_family_env_profile: families,
+    job_family_occupation_mapping: mappingSection([...families.map(f => f.job_family_slug), ...(base.job_family_skills ?? []).map(r => r.job_family_slug)], cwn.families),
   }
+  const mapSec = data.job_family_occupation_mapping
+  const mappingReport = { families: mapSec.length, by_basis: {}, alternatives_assessed: mapSec.filter(m => m.alternatives_status === 'assessed').length,
+    alternatives_not_assessed: mapSec.filter(m => m.alternatives_status === 'not_assessed').length, alternatives_total: mapSec.reduce((n, m) => n + m.alternatives.length, 0),
+    primary_uncertainty: {}, alternative_uncertainty: {}, crosswalk_families_not_in_base: Object.keys(cwn.families).filter(k => !mapSec.some(m => m.job_family_slug === k)).sort() }
+  for (const m of mapSec) {
+    mappingReport.by_basis[m.basis] = (mappingReport.by_basis[m.basis] ?? 0) + 1
+    mappingReport.primary_uncertainty[m.primary_uncertainty] = (mappingReport.primary_uncertainty[m.primary_uncertainty] ?? 0) + 1
+    for (const a of m.alternatives) mappingReport.alternative_uncertainty[a.uncertainty] = (mappingReport.alternative_uncertainty[a.uncertainty] ?? 0) + 1
+  }
+  const licenseReport = { sources: [...lic.entries()].map(([source_id, cls]) => ({ source_id, class: cls })).sort((a, b) => a.source_id.localeCompare(b.source_id)),
+    stripped_source_values: stripped, dropped_mapping_alternatives: cwn.filtered.restricted_alternatives, dropped_mapping_primary_fields: cwn.filtered.restricted_primary_fields }
   // jelentések
   const cats = {}; for (const s of subDims) { const c = classify(s.code); (cats[c] ??= []).push(s.code) }
   const tally = { value: 0, unknown: 0, by_kind: {}, by_uncertainty: {}, by_validation: {} }
@@ -168,9 +207,11 @@ export function buildV06({ base, methodology, mapping, subDims, tables, crosswal
     const v = e.provenance?.validation_status ?? 'n/a'; tally.by_validation[v] = (tally.by_validation[v] ?? 0) + 1
   }
   const reasons = {}; for (const f of families) for (const e of f.entries) if (e.status === 'unknown') { const r = (e.provenance?.notes ?? 'v0.5: ismeretlen').split(':')[0]; reasons[r] = (reasons[r] ?? 0) + 1 }
-  const report = { pipeline_version: PIPELINE_VERSION, dataset_version: version, onet_version: onetVersion, categories: Object.fromEntries(Object.entries(cats).map(([k, v]) => [k, v.sort()])),
+  const report = { pipeline_version: PIPELINE_VERSION, dataset_version: version, synthetic: !!synthetic, onet_version: onetVersion, categories: Object.fromEntries(Object.entries(cats).map(([k, v]) => [k, v.sort()])),
     totals: tally, unknown_reasons: reasons, changes: changes.sort((a, b) => `${a.family}|${a.code}`.localeCompare(`${b.family}|${b.code}`)),
-    conflicts, families_without_crosswalk: families.filter(f => !(crosswalk[f.job_family_slug] ?? []).length).map(f => f.job_family_slug),
+    conflicts, families_without_crosswalk: families.filter(f => !cwn.families[f.job_family_slug]).map(f => f.job_family_slug),
+    families_without_onet_primary: families.filter(f => cwn.families[f.job_family_slug] && !cwn.families[f.job_family_slug].primary.onet_soc.length).map(f => f.job_family_slug),
+    occupation_mapping: mappingReport, license_filter: licenseReport,
     source_files: [...sourceFiles].sort((a, b) => a.name.localeCompare(b.name)) }
   return { data, report }
 }
@@ -180,7 +221,7 @@ export const DECISIONS = ['JOVAHAGY', 'MODOSIT', 'ELUTASIT', 'NEM_MEGHATAROZHATO
 const csvCell = v => { const s = v === undefined || v === null ? '' : typeof v === 'object' ? canonical(v) : String(v); return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
 export const rowId = (t, fam, el) => sha256(`${t}|${fam}|${el}`).slice(0, 12)
 export function validationRows(data, subDims, classify) {
-  const sd = new Map(subDims.map(s => [s.code, s]))
+  const sd = new Map(subDims.map(s => [s.code, s])), mi = mappingIndex(data)
   const head = ['sor_id', 'tipus', 'munkakorcsalad', 'fodimenzio', 'aldimenzio', 'aldimenzio_nev', 'ertek', 'ertek_cimke', 'adat_statusz', 'eredet', 'bizonytalansag',
     'forras_id', 'forras_elem', 'forras_ertek', 'transzformacio', 'v06_kategoria', 'megjegyzes', 'dontes', 'javasolt_ertek', 'indoklas', 'validalo', 'datum', 'sor_ellenorzo']
   const rows = []
@@ -189,12 +230,12 @@ export function validationRows(data, subDims, classify) {
     const label = s?.ordinal_labels?.find(l => l.v === v)?.label ?? s?.frequency_labels?.[v] ?? s?.categorical_labels?.[v] ?? ''
     const fixed = [rowId('kornyezet', f.job_family_slug, e.sub_dimension_code), 'kornyezet', f.job_family_slug, s?.dimension_code ?? '', e.sub_dimension_code, s?.name_user_hu ?? '',
       v ?? '', label, e.status, e.provenance?.kind ?? '', e.provenance?.uncertainty ?? '', e.provenance?.source_id ?? '', e.provenance?.source_element ?? '',
-      e.provenance?.source_value ?? '', e.provenance?.transformation ?? '', classify(e.sub_dimension_code), e.provenance?.notes ?? '']
+      reviewSourceValue(e.provenance?.source_value, mi.get(f.job_family_slug)) ?? '', e.provenance?.transformation ?? '', classify(e.sub_dimension_code), e.provenance?.notes ?? '']
     rows.push([...fixed, '', '', '', '', '', sha256(fixed.map(csvCell).join(';')).slice(0, 16)])
   }
   for (const r of data.job_family_skills) {
     const fixed = [rowId('kepesseg', r.job_family_slug, r.skill_code), 'kepesseg', r.job_family_slug, '', r.skill_code, '', r.relevance, '', 'value',
-      r.provenance?.kind ?? '', r.provenance?.uncertainty ?? '', r.provenance?.source_id ?? '', r.provenance?.source_element ?? '', r.provenance?.source_value ?? '',
+      r.provenance?.kind ?? '', r.provenance?.uncertainty ?? '', r.provenance?.source_id ?? '', r.provenance?.source_element ?? '', reviewSourceValue(r.provenance?.source_value, mi.get(r.job_family_slug)) ?? '',
       r.provenance?.transformation ?? '', '', r.provenance?.notes ?? '']
     rows.push([...fixed, '', '', '', '', '', sha256(fixed.map(csvCell).join(';')).slice(0, 16)])
   }
@@ -209,7 +250,7 @@ function renderMd(report, data) {
   const ch = {}; for (const c of report.changes) ch[c.action] = (ch[c.action] ?? 0) + 1
   return `# Referenciaadat ${report.dataset_version} – adatminőségi, lefedettségi és bizonytalansági jelentés
 
-Pipeline: ${report.pipeline_version} · O*NET ${report.onet_version} · ÁLLAPOT: **NEM VALIDÁLT** – minden új érték \`validation_status = unvalidated\`.
+${report.synthetic ? '> **SZINTETIKUS CSOMAG – NEM VALÓDI REFERENCIAADAT.** O*NET-formátumú tesztbemenetből készült; nem importálható productionbe, és nem helyettesíti a valódi v0.6 csomagot.\n\n' : ''}Pipeline: ${report.pipeline_version} · O*NET ${report.onet_version} · ÁLLAPOT: **NEM VALIDÁLT** – minden új érték \`validation_status = unvalidated\`.
 
 ## Lefedettség
 | | db | arány |
@@ -234,6 +275,18 @@ ${Object.entries(ch).sort().map(([k, v]) => `- ${k}: ${v}`).join('\n') || '- nin
 ${report.conflicts.map(c => `  - ${c.family} / ${c.code}: v0.5=${c.v05} ↔ forrásból=${c.v06}`).join('\n')}
 - megfeleltetés nélküli családok: ${report.families_without_crosswalk.join(', ') || 'nincs'}
 
+## Munkakörcsalád → foglalkozás megfeleltetés (fő jelölt + rangsor nélküli alternatívák)
+- családok: ${report.occupation_mapping.families} · alap szerint: ${Object.entries(report.occupation_mapping.by_basis).sort().map(([k, v]) => `${k}: ${v}`).join(' · ') || '–'}
+- alternatívák értékelve: ${report.occupation_mapping.alternatives_assessed} család · nem értékelt: ${report.occupation_mapping.alternatives_not_assessed} család · alternatív jelölt összesen: ${report.occupation_mapping.alternatives_total}
+- fő jelölt bizonytalansága: ${Object.entries(report.occupation_mapping.primary_uncertainty).sort().map(([k, v]) => `${k}: ${v}`).join(' · ') || '–'} · alternatívák bizonytalansága: ${Object.entries(report.occupation_mapping.alternative_uncertainty).sort().map(([k, v]) => `${k}: ${v}`).join(' · ') || '–'}
+- O*NET-SOC fő jelölt nélküli (csak ISCO-08) családok: ${report.families_without_onet_primary.join(', ') || 'nincs'}
+Az alternatívák nem rangsoroltak (rendszer+kód szerinti sorrend), értéket nem adnak és nem választanak; szakértői döntést igényelnek.
+
+## Licencszűrés
+- forrásosztályok: ${report.license_filter.sources.map(s => `${s.source_id}: ${s.class}`).join(' · ') || '–'}
+- kihagyott nyers forrásérték (korlátozott / ismeretlen licenc): ${report.license_filter.stripped_source_values}
+- kihagyott megfeleltetés-elem (KSH / korlátozott): alternatíva ${report.license_filter.dropped_mapping_alternatives}, fő jelölt mező ${report.license_filter.dropped_mapping_primary_fields}
+
 ## Forrásfájlok
 ${report.source_files.map(f => `- ${f.name}: \`${f.sha256}\``).join('\n')}
 
@@ -256,24 +309,33 @@ async function main() {
   const root = repoRootFrom(import.meta.url, 2)   // fileURLToPath – Windows-on nem `C:\C:\…`
   const methodology = JSON.parse(readFileSync(join(root, 'docs/vedett-karrier/reference/v06-methodology.json'), 'utf8'))
   const mapping = JSON.parse(readFileSync(join(root, 'docs/vedett-karrier/reference/v06-source-mapping.json'), 'utf8'))
+  const { validateSchema } = await import('./import-reference-data.mjs')
+  // 0. végső forrásfeloldás – hiányzó / nem igazolható forrásnál BLOCKED (3), sérültnél FAIL (1); hamis PASS nincs
+  const resolveOnly = process.argv.includes('--resolve-sources')
+  const res = await resolveSources({ base: arg('base'), baseZip: arg('base-zip'), onetDir: arg('onet-dir'), onetZip: arg('onet-zip'), onetProvenance: arg('onet-provenance'),
+    crosswalk: arg('crosswalk') ?? (resolveOnly ? 'from-base' : undefined), expectManifest: arg('expect-manifest'), methodology, validateSchema,
+    synthetic: process.argv.includes('--synthetic') })
+  for (const c of res.checks) console.log(`  ${c.status.padEnd(7)} ${c.id.padEnd(16)} ${c.detail_hu}`)
+  console.log(resolveSummary(res))
+  if (arg('report')) writeFileSync(arg('report'), pretty({ status: res.status, synthetic: res.synthetic, onet_expected_version: res.onet_expected_version, checks: res.checks, licenses: res.licenses }))
+  if (resolveOnly || res.status !== 'READY') { process.exitCode = res.exit; return }
+
   const { VKMM_SUB_DIMENSIONS } = await import(pathToFileURL(join(root, 'lib/vedett-karrier/seed/vkmm-seed.ts')).href)
-  const base = JSON.parse(readFileSync(need('base'), 'utf8'))
+  const base = JSON.parse(readFileSync(need('base'), 'utf8').replace(/^\uFEFF/, ''))
   const dir = need('onet-dir'), out = need('out')
   const files = methodology.sources.onet.files, sourceFiles = [], tables = {}
   for (const [k, f] of Object.entries(files)) {
     const p = join(dir, f); if (!existsSync(p)) throw new PipelineError('SOURCE_MISSING', `${p} – töltsd le az O*NET ${methodology.sources.onet.expected_version} szöveges adatbázist`)
     const buf = readFileSync(p); sourceFiles.push({ name: f, sha256: sha256(buf) }); tables[k] = parseOnetTable(buf.toString('utf8'), f)
   }
-  if (arg('expect-manifest')) {
-    const exp = Object.fromEntries(readFileSync(arg('expect-manifest'), 'utf8').split(/\r?\n/).filter(Boolean).map(l => { const [h, ...n] = l.trim().split(/\s+/); return [n.join(' ').replace(/^\*/, ''), h.toLowerCase()] }))
-    for (const f of sourceFiles) if (exp[f.name] && exp[f.name] !== f.sha256) throw new PipelineError('SOURCE_HASH', `${f.name}: sha256 eltér a várt manifesttől`)
-  }
-  const cw = need('crosswalk') === 'from-base' ? crosswalkFromBase(base) : JSON.parse(readFileSync(arg('crosswalk'), 'utf8')).families
+  const fromBase = need('crosswalk') === 'from-base'
+  const cwRaw = fromBase ? null : JSON.parse(readFileSync(arg('crosswalk'), 'utf8').replace(/^\uFEFF/, ''))
   const version = need('version')
-  const { data, report } = buildV06({ base, methodology, mapping, subDims: VKMM_SUB_DIMENSIONS, tables, crosswalk: cw, version, date: need('date'), onetVersion: arg('onet-version') ?? '31.0', sourceFiles })
-  // sémahelyesség: a meglévő import-séma (docs/vedett-karrier/f3/reference-import.schema.json) – hibás csomag nem íródik ki
-  const { validateSchema } = await import('./import-reference-data.mjs')
-  const schemaErrors = validateSchema(data)
+  const { data, report } = buildV06({ base, methodology, mapping, subDims: VKMM_SUB_DIMENSIONS, tables, crosswalk: fromBase ? crosswalkFromBase(base) : cwRaw.families,
+    crosswalkBasis: fromBase ? 'v05_source_occupation_codes' : 'crosswalk_file', crosswalkSources: cwRaw?.sources ?? [], synthetic: res.synthetic,
+    version, date: need('date'), onetVersion: arg('onet-version') ?? '31.0', sourceFiles })
+  // sémakapu: a meglévő import-séma (docs/vedett-karrier/f3/reference-import.schema.json) + a megfeleltetés tartalmi szabályai
+  const schemaErrors = [...validateSchema(data), ...validateMappingSection(data)]
   if (schemaErrors.length) throw new PipelineError('SCHEMA', `a csomag nem felel meg az import-sémának (${schemaErrors.length} hiba): ${schemaErrors.slice(0, 5).join('; ')}`)
   const classify = c => report.categories && Object.entries(report.categories).find(([, v]) => v.includes(c))?.[0]
   mkdirSync(out, { recursive: true })
@@ -281,12 +343,13 @@ async function main() {
   w[`vk-reference-data-v${version}.json`] = pretty(data)
   w['szakertoi-validacio-v06.csv'] = toCsv(validationRows(data, VKMM_SUB_DIMENSIONS, classify))
   w['forrasjegyzek.json'] = pretty({ sources: data.dataset.sources, files: report.source_files })
+  w['forrasfeloldas.json'] = pretty({ status: res.status, synthetic: res.synthetic, onet_expected_version: res.onet_expected_version, checks: res.checks, licenses: res.licenses })
   w['transzformacios-jegyzek.json'] = pretty({ methodology_ref: methodology.methodology_ref, transformations: methodology.transformations, aggregation_rules: methodology.aggregation_rules, sub_dimensions: methodology.sub_dimensions })
   w['pipeline-jelentes.json'] = pretty(report)
   w['ADATMINOSEG_LEFEDETTSEG.md'] = renderMd(report, data)
   w['IMPORT_VISSZAALLITAS.md'] = IMPORT_MD(version)
   for (const [n, c] of Object.entries(w)) writeFileSync(join(out, n), c)
   writeFileSync(join(out, 'SHA256SUMS'), Object.keys(w).sort().map(n => `${sha256(w[n])}  ${n}`).join('\n') + '\n')
-  console.log(`v${version}: ${report.totals.value} érték / ${report.totals.unknown} ismeretlen · ütközés: ${report.conflicts.length} · csomag-sha256: ${sha256(w[`vk-reference-data-v${version}.json`])}`)
+  console.log(`v${version}: ${report.totals.value} érték / ${report.totals.unknown} ismeretlen · ütközés: ${report.conflicts.length} · alternatív jelölt: ${report.occupation_mapping.alternatives_total} · csomag-sha256: ${sha256(w[`vk-reference-data-v${version}.json`])}`)
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(e => { console.error(`STOP ${e.message}`); process.exit(e.code === 'ARG' ? 2 : 1) })
