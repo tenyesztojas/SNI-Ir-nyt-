@@ -182,6 +182,8 @@ step "F9 munkafelület E2E" node scripts/vk-test-env/validation-workspace-e2e-f9
 step "F17/F18 E2E" node scripts/vk-test-env/discovery-browser-e2e.mjs
 step "F13/F20 admin E2E" node scripts/vk-test-env/admin-pilot-browser-e2e.mjs
 step "F11/F16/F19 fejléc + preferencialap E2E" node scripts/vk-test-env/c1-header-pref-e2e.mjs
+step "F16 útvonal-leltár (zsákutca, hiba-/betöltési állapot)" node scripts/vk-test-env/f16-route-inventory.mjs
+step "F16 teljes felhasználói folyamat E2E (desktop+mobil 320/375, axe)" node scripts/vk-test-env/f16-flow-e2e.mjs
 step "F12 12 munkáltatói forgatókönyv E2E" node scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs
 step "CSP-smoke" node scripts/vk-test-env/csp-local-smoke.mjs
 step "UAT-fiókok (szintetikus)" $RG scripts/vk-test-env/uat-setup.mjs --package=$SYN

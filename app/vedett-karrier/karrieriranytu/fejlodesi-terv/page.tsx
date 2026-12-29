@@ -15,6 +15,7 @@ import { PLAN_STATUSES, PLAN_STATUS_LABEL_HU, PLAN_MAX_STEPS, PLAN_TITLE_MAX, PL
 import { addPlanStep, updatePlanStep, setPlanStepStatus, movePlanStep, deletePlanStep, clearPlan } from '@/lib/vedett-karrier/discovery/actions'
 import { VKMM_SUB_DIMENSIONS } from '@/lib/vedett-karrier/seed/vkmm-seed'
 import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
+import { KarrierFlowNav, KarrierNextStep } from '@/components/vedett-karrier/KarrierFlowNav'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Fejlődési terv' }
@@ -58,6 +59,7 @@ export default async function FejlodesiTervPage(props: Props) {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
+      <KarrierFlowNav current="karrieriranytu" sub="Fejlődési tervem" />
       <p className="text-sm"><Link href="/vedett-karrier/karrieriranytu" className="font-medium text-teal-800 underline">← Vissza a Karrieriránytűhöz</Link></p>
       <header className="space-y-2">
         <h1 className="text-2xl font-bold text-gray-900">Fejlődési tervem</h1>
@@ -169,6 +171,10 @@ export default async function FejlodesiTervPage(props: Props) {
           </form>
         </section>
       )}
+
+      <KarrierNextStep from="karrieriranytu"
+        primary={{ href: prefillFamily ? `/vedett-karrier/lehetosegek?csalad=${encodeURIComponent(prefillFamily)}` : '/vedett-karrier/lehetosegek', label: 'Tovább: Lehetőségek' }}
+        extra={[{ href: '/vedett-karrier/karrieriranytu', label: 'Vissza a Karrieriránytűhöz' }, { href: '/vedett-karrier/kepessegek', label: 'Képességtérkép' }]} />
     </div>
   )
 }

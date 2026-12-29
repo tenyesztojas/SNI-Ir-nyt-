@@ -4,7 +4,8 @@
  * A hibaüzenet nem jelenít meg technikai részletet; mindig van továbblépés (újrapróbálás, kezdőoldal).
  */
 import Link from 'next/link'
-import { useEffect, useRef } from 'react'
+import { useRouter } from 'next/navigation'
+import { startTransition, useEffect, useRef } from 'react'
 import { AlertTriangle, Loader2, RotateCcw } from 'lucide-react'
 
 export function KarrierLoading({ label = 'Betöltés…' }: { label?: string }) {
@@ -23,9 +24,12 @@ export function KarrierLoading({ label = 'Betöltés…' }: { label?: string }) 
   )
 }
 
-export function KarrierError({ reset, what = 'az oldal' }: { reset: () => void; what?: string }) {
+export function KarrierError({ reset, what = 'az oldal', note }: { reset: () => void; what?: string; note?: string }) {
   const ref = useRef<HTMLHeadingElement>(null)
+  const router = useRouter()
   useEffect(() => { ref.current?.focus() }, [])
+  // A szerverkomponens hibájánál a reset() önmagában csak a kliensoldali részfát rajzolja újra: előbb friss szerveradat kell.
+  const retry = () => startTransition(() => { router.refresh(); reset() })
   return (
     <div className="mx-auto max-w-xl px-4 py-12">
       <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5">
@@ -33,16 +37,20 @@ export function KarrierError({ reset, what = 'az oldal' }: { reset: () => void; 
           <AlertTriangle size={20} aria-hidden="true" focusable="false" /> Nem sikerült betölteni {what}.
         </h1>
         <p className="mt-2 text-sm text-red-900">
-          Ez átmeneti hiba lehet. A korábban elmentett adataid megmaradtak. Próbáld újra, vagy térj vissza később.
+          {note ?? 'Ez átmeneti hiba lehet. A korábban elmentett adataid megmaradtak. Próbáld újra, vagy térj vissza később.'}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={reset}
+          <button type="button" onClick={retry}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900">
             <RotateCcw size={16} aria-hidden="true" focusable="false" /> Újrapróbálom
           </button>
           <Link href="/vedett-karrier"
             className="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-gray-800 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900">
             Védett Karrier kezdőoldal
+          </Link>
+          <Link href="/vedett-karrier/lehetosegek"
+            className="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-gray-800 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900">
+            Munkalehetőségek
           </Link>
         </div>
       </div>

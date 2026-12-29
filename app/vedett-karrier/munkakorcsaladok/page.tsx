@@ -6,6 +6,11 @@
 
 import { getAllJobFamilies } from '@/lib/vedett-karrier/families/data'
 import Link from 'next/link'
+import { Suspense } from 'react'
+import { KarrierFlowNav, KarrierNextStep, KarrierWhy } from '@/components/vedett-karrier/KarrierFlowNav'
+import { KarrierLoading } from '@/components/vedett-karrier/KarrierStatus'
+
+export const metadata = { title: 'Munkakörtípusok' }
 
 export const dynamic = 'force-dynamic'
 
@@ -41,18 +46,38 @@ const PATTERN_GROUPS: { label: string; prefixes: string[] }[] = [
   },
 ]
 
-export default async function MunkakorcsaladokPage() {
-  const families = await getAllJobFamilies()
-  const familyBySlug = new Map(families.map(f => [f.slug, f]))
-
+export default function MunkakorcsaladokPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
+      <KarrierFlowNav current="munkakorcsaladok" />
       <h1 className="text-2xl font-bold text-gray-900 mb-2">Munkakörtípusok</h1>
-      <p className="text-sm text-gray-500 mb-8">
+      <p className="text-sm text-gray-600 mb-2">
         Itt 25 munkakörtípust találsz.
         A munkákat az alapján csoportosítottuk, hogy mit kell csinálni munka közben.
         Ugyanaz a munkakörtípus többféle munkahelyen is előfordulhat.
       </p>
+      <div className="mb-8"><KarrierWhy step="munkakorcsaladok" /></div>
+      <Suspense fallback={<KarrierLoading label="Munkakörtípusok betöltése…" />}>
+        <FamilyGroups />
+      </Suspense>
+
+      <p className="mt-8 text-xs text-gray-600">
+        Ez az oldal ötleteket ad. Nem dönti el, hogy milyen munkát tudsz vagy nem tudsz elvégezni.
+      </p>
+      <KarrierNextStep from="munkakorcsaladok" extra={{ href: '/vedett-karrier/karrieriranytu', label: 'Karrieriránytű: mit érdemes megnézni?' }} />
+    </div>
+  )
+}
+
+async function FamilyGroups() {
+  const families = await getAllJobFamilies()
+  const familyBySlug = new Map(families.map(f => [f.slug, f]))
+  if (families.length === 0) {
+    return <p className="text-sm text-gray-700">A munkakörtípusokat most nem sikerült betölteni, vagy még nincsenek feltöltve. Nézz vissza később, addig a <Link href="/vedett-karrier/lehetosegek" className="font-medium text-teal-800 underline">munkalehetőségeket</Link> böngészheted.</p>
+  }
+
+  return (
+    <>
 
       {PATTERN_GROUPS.map(group => {
         const groupFamilies = group.prefixes
@@ -84,10 +109,6 @@ export default async function MunkakorcsaladokPage() {
           </section>
         )
       })}
-
-      <p className="mt-8 text-xs text-gray-500">
-        Ez az oldal ötleteket ad. Nem dönti el, hogy milyen munkát tudsz vagy nem tudsz elvégezni.
-      </p>
-    </div>
+    </>
   )
 }

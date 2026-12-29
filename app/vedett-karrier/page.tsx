@@ -56,9 +56,9 @@ const FLOW_STEPS = [
   },
   {
     num: '5',
-    title: 'Kompatibilitási Térkép',
+    title: 'Lehetőségek és Kompatibilitási Térkép',
     subtitle: 'Mennyire illenek hozzám ennek a munkának a körülményei?',
-    desc: 'Ha megnézel egy konkrét munkakört, a rendszer összehasonlítja a munka körülményeit azzal, amit a Munkaprofilodban megadtál.',
+    desc: 'Konkrét munkákat menthetsz el és hasonlíthatsz össze. Ha megnézel egy konkrét munkakört, a rendszer összehasonlítja a munka körülményeit azzal, amit a Munkaprofilodban megadtál.',
     href: '/vedett-karrier/lehetosegek',
   },
   {
@@ -119,6 +119,43 @@ export default function VedettKarrierLanding() {
       </div>
 
       <div className="mt-4"><KarrierPrivacyNote shareable /></div>
+
+      {/* ── ONBOARDING: első lépések ─────────────────────────── */}
+      <section aria-labelledby="vk-onboarding" className="mt-10 rounded-2xl border border-teal-200 bg-white px-5 py-6 sm:px-6">
+        <h2 id="vk-onboarding" className="text-lg font-bold text-sni-brand-navy">Hogyan kezdj hozzá?</h2>
+        <p className="mt-1 text-sm text-gray-700">
+          Az első három lépés együtt kb. 15–20 perc. Bármikor abbahagyhatod: a válaszaid mentődnek, és később folytathatod.
+          A lépéseket bármilyen sorrendben megnyithatod, egyik sem kötelező.
+        </p>
+        <ol className="mt-4 space-y-3 text-sm text-gray-800">
+          <li className="flex gap-3">
+            <span aria-hidden="true" className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white">1</span>
+            <span>
+              <Link href="/vedett-karrier/hozzajarulas?next=/vedett-karrier/munkaprofil" className="font-semibold text-teal-800 underline">Bejelentkezés és hozzájárulás</Link>
+              {' '}– elolvasod a feltételeket, és eldöntöd, bekapcsolod-e a személyre szabást. Bármikor visszavonhatod.
+            </span>
+          </li>
+          <li className="flex gap-3">
+            <span aria-hidden="true" className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white">2</span>
+            <span>
+              <Link href="/vedett-karrier/munkaprofil" className="font-semibold text-teal-800 underline">Munkaprofil</Link>
+              {' '}és <Link href="/vedett-karrier/kepessegek" className="font-semibold text-teal-800 underline">Képességtérkép</Link>
+              {' '}– milyen munkakörülmények jók neked, és mit tudsz megcsinálni. Nem vizsga.
+            </span>
+          </li>
+          <li className="flex gap-3">
+            <span aria-hidden="true" className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white">3</span>
+            <span>
+              <Link href="/vedett-karrier/karrieriranytu" className="font-semibold text-teal-800 underline">Karrieriránytű</Link>
+              {' '}és <Link href="/vedett-karrier/lehetosegek" className="font-semibold text-teal-800 underline">munkalehetőségek</Link>
+              {' '}– ötletek, mentés, összehasonlítás. Ha szeretnéd, a végén egy rövid összefoglalót készíthetsz a munkakörülményeidről.
+            </span>
+          </li>
+        </ol>
+        <p className="mt-4 text-xs text-gray-600">
+          Munkákat bejelentkezés nélkül is böngészhetsz. A személyes lépésekhez bejelentkezés és hozzájárulás kell.
+        </p>
+      </section>
 
       {/* ── HOW IT WORKS ─────────────────────────────────────── */}
       <section className="mt-14">

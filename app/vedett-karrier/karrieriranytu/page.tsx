@@ -13,6 +13,7 @@
  */
 
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/vedett-karrier/discovery/session'
 import { loadCompassData } from '@/lib/vedett-karrier/discovery/data'
@@ -23,6 +24,8 @@ import CompassFamilyCard from '@/components/vedett-karrier/discovery/CompassFami
 import ProvenanceBadge, { ProvenanceLegend } from '@/components/vedett-karrier/discovery/ProvenanceBadge'
 import InsufficientDataBanner from '@/components/vedett-karrier/discovery/InsufficientDataBanner'
 import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
+import { KarrierFlowNav, KarrierNextStep, KarrierPrivacyNote } from '@/components/vedett-karrier/KarrierFlowNav'
+import { KarrierLoading } from '@/components/vedett-karrier/KarrierStatus'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Karrieriránytű' }
@@ -43,7 +46,28 @@ export default async function KarrieriranytuPage(props: Props) {
 
   const sp = (await props.searchParams) ?? {}
   const view: ViewKey = VIEWS.some(v => v.key === sp.nezet) ? (sp.nezet as ViewKey) : 'osszes'
-  const data = await loadCompassData(user.id)
+
+  // F16: a kapu (bejelentkezés, hozzájárulás) a Suspense ELŐTT dönt, így az átirányítás valódi HTTP-átirányítás marad;
+  // a számításigényes rész betöltési állapottal streamel (loading.tsx itt a gyermekoldalak átirányítási státuszát rontaná).
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+      <KarrierFlowNav current="karrieriranytu" />
+      <Suspense fallback={<KarrierLoading label="Karrieriránytű betöltése…" />}>
+        <CompassBody userId={user.id} view={view} hiba={sp.hiba} />
+      </Suspense>
+      <KarrierPrivacyNote />
+      <KarrierNextStep from="karrieriranytu" extra={[
+        { href: '/vedett-karrier/lehetosegek', label: 'Munkalehetőségek böngészése' },
+        { href: '/vedett-karrier/karrieriranytu/mentett-lehetosegek', label: 'Mentett lehetőségeim' },
+        { href: '/vedett-karrier/karrieriranytu/fejlodesi-terv', label: 'Fejlődési tervem' },
+      ]} />
+    </div>
+  )
+}
+
+async function CompassBody({ userId, view, hiba }: { userId: string; view: ViewKey; hiba?: string }) {
+  const sp = { hiba }
+  const data = await loadCompassData(userId)
   const output = runCareerDiscovery(data.input)
   const ctx = { families: data.input.families, skills: data.skills, userSkills: data.input.userSkills, savedRows: data.savedRows, subDimensions: VKMM_SUB_DIMENSIONS, familySkillSets: data.input.familySkillSets }
   const shown = output.results.filter(r => view === 'osszes' || (view === 'erdeklodes' ? r.reason_codes.includes('interest_match') : r.reason_codes.includes('has_skills')))
@@ -53,7 +77,7 @@ export default async function KarrieriranytuPage(props: Props) {
   const famName = new Map(data.input.families.map(f => [f.slug, f.name_hu]))
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+    <>
       <header className="space-y-2">
         <h1 className="text-2xl font-bold text-gray-900">Karrieriránytű</h1>
         <p className="text-sm text-gray-700">
@@ -126,6 +150,6 @@ export default async function KarrieriranytuPage(props: Props) {
           )}
         </section>
       )}
-    </div>
+    </>
   )
 }

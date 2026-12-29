@@ -24,6 +24,7 @@ import { loadOpportunitiesByIds, loadOpportunityViewer } from '@/lib/vedett-karr
 import { describeEnvValue, freshnessOf, formatDateHu, missingInfoOf, clarifyingQuestionsOf, DATA_SOURCE_LABEL_HU, EMPLOYMENT_LABEL_HU, STALE_AFTER_DAYS } from '@/lib/vedett-karrier/discovery/opportunity-search'
 import { VKMM_DIMENSIONS, VKMM_SUB_DIMENSIONS } from '@/lib/vedett-karrier/seed/vkmm-seed'
 import SaveOpportunityForm from '@/components/vedett-karrier/discovery/SaveOpportunityForm'
+import { KarrierFlowNav, KarrierNextStep } from '@/components/vedett-karrier/KarrierFlowNav'
 
 interface Props {
   params: Promise<{ id: string }>
@@ -122,6 +123,7 @@ export default async function OpportunityDetailPage(props: Props) {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-10">
+      <KarrierFlowNav current="lehetosegek" sub="Részletek" />
       {/* Vissza */}
       <Link
         href="/vedett-karrier/lehetosegek"
@@ -170,7 +172,7 @@ export default async function OpportunityDetailPage(props: Props) {
 
       <div className="mt-4">
         <SaveOpportunityForm opportunityId={opp.id} title={opp.title_override_hu ?? role?.title_hu ?? 'Munkalehetőség'} saved={viewer.savedIds.has(opp.id)} canSave={viewer.canSave} loggedIn={viewer.loggedIn} returnTo={selfPath} />
-        {sp.ok === 'mentve' && <p role="status" className="mt-2 text-sm text-teal-900">Elmentettük. Csak te látod, a munkáltató nem.</p>}
+        {sp.ok === 'mentve' && <p role="status" className="mt-2 text-sm text-teal-900">Elmentettük. Csak te látod, a munkáltató nem. <Link href="/vedett-karrier/karrieriranytu/mentett-lehetosegek" className="font-medium underline">Mentett lehetőségeim</Link></p>}
         {sp.ok === 'eltavolitva' && <p role="status" className="mt-2 text-sm text-teal-900">Eltávolítottuk a mentett lehetőségek közül.</p>}
         {sp.hiba && <p role="alert" className="mt-2 text-sm text-amber-900">{sp.hiba.slice(0, 200)}</p>}
       </div>
@@ -297,6 +299,14 @@ export default async function OpportunityDetailPage(props: Props) {
           </Link>
         </div>
       )}
+
+      <KarrierNextStep from="lehetosegek"
+        primary={user && role ? { href: `/vedett-karrier/kompatibilitas/${opp.job_role_id}`, label: 'Tovább: Kompatibilitási Térkép' } : undefined}
+        extra={[
+          ...(viewer.canSave ? [{ href: '/vedett-karrier/karrieriranytu/mentett-lehetosegek', label: 'Mentett lehetőségeim' }] : []),
+          { href: '/vedett-karrier/preferencialap', label: 'Munkakörülményeim összefoglaló' },
+          { href: '/vedett-karrier/lehetosegek', label: 'Összes lehetőség' },
+        ]} />
     </div>
   )
 }

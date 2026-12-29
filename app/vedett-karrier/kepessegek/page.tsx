@@ -6,6 +6,8 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
+import { Suspense } from 'react'
+import { KarrierLoading } from '@/components/vedett-karrier/KarrierStatus'
 import { getAllSkills } from '@/lib/vedett-karrier/skills/data'
 import { loadUserSkills } from '@/lib/vedett-karrier/skills/data'
 import SkillMapClient from '@/components/vedett-karrier/kepessegek/SkillMapClient'
@@ -21,11 +23,7 @@ export default async function KepessegekPage() {
   if (!user) redirect('/belepes?next=/vedett-karrier/kepessegek')
   await requireKarrierPersonalization(user.id, '/vedett-karrier/kepessegek')   // F5: hozzájárulás nélkül nincs személyre szabott adat
 
-  const [allSkills, userSkills] = await Promise.all([
-    getAllSkills(),
-    loadUserSkills(user.id),
-  ])
-
+  // F16: kapu a Suspense előtt (valódi átirányítás), a képességlista betöltése alatt oldalon belüli betöltési állapot
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
       <KarrierFlowNav current="kepessegek" />
@@ -36,8 +34,18 @@ export default async function KepessegekPage() {
       </p>
       <div className="mb-4"><KarrierWhy step="kepessegek" /></div>
       <KarrierPrivacyNote />
-      <SkillMapClient allSkills={allSkills} initialUserSkills={userSkills} />
+      <Suspense fallback={<KarrierLoading label="Képességtérkép betöltése…" />}>
+        <SkillMapBody userId={user.id} />
+      </Suspense>
       <KarrierNextStep from="kepessegek" />
     </div>
   )
+}
+
+async function SkillMapBody({ userId }: { userId: string }) {
+  const [allSkills, userSkills] = await Promise.all([
+    getAllSkills(),
+    loadUserSkills(userId),
+  ])
+  return <SkillMapClient allSkills={allSkills} initialUserSkills={userSkills} />
 }

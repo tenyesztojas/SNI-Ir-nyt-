@@ -13,6 +13,7 @@ import { VKMM_SUB_DIMENSIONS } from '@/lib/vedett-karrier/seed/vkmm-seed'
 import ProvenanceBadge from '@/components/vedett-karrier/discovery/ProvenanceBadge'
 import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
 import type { Provenance } from '@/lib/vedett-karrier/discovery/compass'
+import { KarrierFlowNav, KarrierNextStep } from '@/components/vedett-karrier/KarrierFlowNav'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Munkatípusok összehasonlítása' }
@@ -55,6 +56,7 @@ export default async function OsszehasonlitasPage(props: Props) {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
+      <KarrierFlowNav current="karrieriranytu" sub="Munkatípusok összehasonlítása" />
       <p className="text-sm"><Link href="/vedett-karrier/karrieriranytu" className="font-medium text-teal-800 underline">← Vissza a Karrieriránytűhöz</Link></p>
       <header className="space-y-2">
         <h1 className="text-2xl font-bold text-gray-900">Munkatípusok egymás mellett</h1>
@@ -113,6 +115,14 @@ export default async function OsszehasonlitasPage(props: Props) {
           </section>
         ))}
       </div>
+
+      <KarrierNextStep from="karrieriranytu"
+        primary={{ href: `/vedett-karrier/lehetosegek?csalad=${encodeURIComponent(views[0].slug)}`, label: `Munkalehetőségek: ${views[0].name}` }}
+        extra={[
+          ...views.slice(1).map(v => ({ href: `/vedett-karrier/lehetosegek?csalad=${encodeURIComponent(v.slug)}`, label: `Munkalehetőségek: ${v.name}` })),
+          { href: `/vedett-karrier/karrieriranytu/fejlodesi-terv?csalad=${encodeURIComponent(views[0].slug)}`, label: 'Fejlődési terv készítése' },
+          { href: '/vedett-karrier/karrieriranytu', label: 'Vissza a Karrieriránytűhöz' },
+        ]} />
     </div>
   )
 }
