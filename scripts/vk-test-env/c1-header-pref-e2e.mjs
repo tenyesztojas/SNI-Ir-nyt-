@@ -14,10 +14,8 @@
  * Szintetikus fiókok (@e2e.invalid), a végén törlődnek. Kilépés: 0 PASS, 1 FAIL, 2 megtagadva.
  */
 import { createRequire } from 'node:module'
-import { writeFileSync, mkdtempSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { writeFileSync } from 'node:fs'
+import { pdfText, pdftotextAvailable } from './pdf-text.mjs'
 import { assertKarrierTestTarget, need } from './_guard.mjs'
 import { preferenceColumns } from '../e2e/_vkmm-preference-fixture.mjs'
 const require = createRequire(import.meta.url)
@@ -53,7 +51,7 @@ async function axe(page, include) {
   return page.evaluate(async ([tags, inc]) => (await window.axe.run(inc ? { include: [inc] } : document, { runOnly: tags })).violations.map(x => ({ id: x.id, impact: x.impact, n: x.nodes.length, where: x.nodes.slice(0, 2).map(nd => nd.html.slice(0, 120)) })), [AXE_TAGS, include])
 }
 const serious = v => v.filter(x => x.impact === 'serious' || x.impact === 'critical')
-const pdftotext = buf => { const d = mkdtempSync(join(tmpdir(), 'vkc1-')); writeFileSync(join(d, 'a.pdf'), buf); execFileSync('pdftotext', ['-enc', 'UTF-8', join(d, 'a.pdf'), join(d, 'a.txt')]); return execFileSync('cat', [join(d, 'a.txt')]).toString('utf8') }
+const pdftotext = pdfText   // pdftotext (Linux) vagy a keresztellenőrzött saját kinyerő (natív Windows)
 const VIEWPORTS = [['320', { width: 320, height: 700 }, {}], ['375', { width: 375, height: 800 }, {}], ['640×dpr2 (200%)', { width: 640, height: 450 }, { deviceScaleFactor: 2 }],
   ['768', { width: 768, height: 1000 }, {}], ['1024', { width: 1024, height: 800 }, {}], ['1440', { width: 1440, height: 900 }, {}]]
 const overflowOf = (page, sel) => page.evaluate(s => Math.max(0, ...[...document.querySelectorAll(s)].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect().right - document.documentElement.clientWidth)), sel)
@@ -344,6 +342,7 @@ try {
   for (const id of uids) await admin.auth.admin.deleteUser(id).catch(() => {})
   await db.end()
 }
+console.log(`INFO: PDF-szövegkinyerés: ${pdftotextAvailable() ? 'pdftotext' : 'saját ToUnicode-kinyerő (pdftotext nincs a gépen)'}`)
 console.log(`\n${results.length - fail}/${results.length} PASS`)
 if (out) writeFileSync(out, JSON.stringify({ tag, app, at: new Date().toISOString(), results }, null, 2))
 process.exit(fail ? 1 : 0)

@@ -3,11 +3,12 @@
 // ha a gépen van pdftotext, azzal is keresztellenőrizve), PDF-metaadat és -biztonsági fejlécek.
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { inflateSync } from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 import { writeFileSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+// @ts-expect-error – .mjs segédmodul típusdeklaráció nélkül
+import { extractPdfText as extractPdfTextShared } from '../../scripts/vk-test-env/pdf-text.mjs'
 import { VKMM_SUB_DIMENSIONS } from '../../lib/vedett-karrier/seed/vkmm-seed.ts'
 import {
   PREFERENCE_TOPICS, TOPIC_CODES, SHEET_HEADINGS, SHEET_LIMITS, assembleSheet, buildTopicPreviews, detectSensitiveTerms,
@@ -38,43 +39,8 @@ function row(code: string, over: Partial<SavedDimensionRow> = {}): SavedDimensio
 }
 const unknown = (code: string, reason: 'dont_know' | 'depends' | 'prefer_not') => row(code, { is_unknown: true, unknown_reason: reason })
 
-// ── PDF-szövegkinyerés: objektumok → ToUnicode CMap → tartalomfolyam Tf/Tj ──
-function extractPdfText(pdf: Buffer): { pages: string[]; info: string; raw: string } {
-  const s = pdf.toString('latin1')
-  const objs = new Map<number, { dict: string; stream?: Buffer }>()
-  for (const m of s.matchAll(/(\d+) 0 obj\n([\s\S]*?)\nendobj/g)) {
-    const body = m[2], si = body.indexOf('\nstream\n')
-    if (si < 0) objs.set(+m[1], { dict: body })
-    else {
-      const data = Buffer.from(body.slice(si + 8, body.lastIndexOf('\nendstream')), 'latin1')
-      objs.set(+m[1], { dict: body.slice(0, si), stream: /FlateDecode/.test(body.slice(0, si)) ? inflateSync(data) : data })
-    }
-  }
-  const cmapOf = (fontObj: number) => {
-    const tu = +objs.get(fontObj)!.dict.match(/\/ToUnicode (\d+) 0 R/)![1]
-    const map = new Map<string, string>()
-    for (const m of objs.get(tu)!.stream!.toString('latin1').matchAll(/<([0-9A-F]{4})> <([0-9A-F]+)>/g)) {
-      const units = m[2].match(/.{4}/g)!.map(h => parseInt(h, 16)); map.set(m[1], String.fromCharCode(...units))
-    }
-    return map
-  }
-  const pages: string[] = []
-  for (const [, o] of objs) {
-    if (!/\/Type \/Page\b/.test(o.dict)) continue
-    const fonts = new Map<string, Map<string, string>>()
-    for (const m of o.dict.matchAll(/\/(F\d+) (\d+) 0 R/g)) fonts.set(m[1], cmapOf(+m[2]))
-    const content = objs.get(+o.dict.match(/\/Contents (\d+) 0 R/)![1])!.stream!.toString('latin1')
-    let cur: Map<string, string> | undefined, text = ''
-    for (const line of content.split('\n')) {
-      const tf = line.match(/^\/(F\d+) [\d.]+ Tf$/); if (tf) { cur = fonts.get(tf[1]); continue }
-      const tj = line.match(/^<([0-9A-F]*)> Tj$/); if (tj) { for (const g of tj[1].match(/.{4}/g) ?? []) text += cur!.get(g) ?? '\uFFFD'; continue }
-      if (line === 'ET') text += '\n'
-    }
-    pages.push(text)
-  }
-  const infoRef = +s.match(/\/Info (\d+) 0 R/)![1]
-  return { pages, info: objs.get(infoRef)!.dict, raw: s }
-}
+// ── PDF-szövegkinyerés: a közös, platformfüggetlen modul (a c1 E2E natív Windows alatt is ezt használja) ──
+const extractPdfText = (pdf: Buffer) => extractPdfTextShared(pdf) as { pages: string[]; info: string; raw: string }
 const pdftotext = (() => { try { execFileSync('pdftotext', ['-v'], { stdio: 'ignore' }); return true } catch { return false } })()
 function popplerText(pdf: Buffer): string {
   const dir = mkdtempSync(join(tmpdir(), 'vk-f19-')); const f = join(dir, 'a.pdf'); writeFileSync(f, pdf)

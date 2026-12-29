@@ -244,13 +244,14 @@ try {
     $nmHere = Join-Path $Root 'node_modules'
     if ((Test-Path -LiteralPath $nmHere) -and ((Get-Item -LiteralPath $nmHere -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'a node_modules junction/link – az npm i megosztott függőségkönyvtárba írna; STOP (saját npm ci szükséges)' }
     if ((Run-Cmd "$n-npm" "npm i --no-save --no-package-lock --no-audit --no-fund pg@8 playwright@$PwVersion" 600) -ne 0) { throw 'npm i (pg, playwright) – lásd a -npm naplót' }
-    Remove-Item Env:E2E_BROWSER_CHANNEL, Env:PLAYWRIGHT_BROWSERS_PATH -ErrorAction SilentlyContinue
+    Remove-Item Env:E2E_BROWSER_CHANNEL, Env:PLAYWRIGHT_BROWSERS_PATH, Env:VK_CHROMIUM_PATH -ErrorAction SilentlyContinue
     $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
     if ($edge) {
       $env:E2E_BROWSER_CHANNEL = 'msedge'
+      $env:VK_CHROMIUM_PATH = $edge   # az újabb tesztcsomagok executablePath-szal indítanak – ugyanaz a rendszer-Edge
       if ((Run-Cmd "$n-edge" 'node scripts/vk-test-env/browser-check.mjs' 150) -eq 0) { Write-Host "    $(Last-Line (Join-Path $Logs "e2e-$n-edge.log"))"; return $true }
       Write-Host '    a rendszer-Edge nem indítható – tartalék: Playwright Chromium' -ForegroundColor Yellow
-      Remove-Item Env:E2E_BROWSER_CHANNEL -ErrorAction SilentlyContinue
+      Remove-Item Env:E2E_BROWSER_CHANNEL, Env:VK_CHROMIUM_PATH -ErrorAction SilentlyContinue
     }
     $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $Base 'ms-playwright'   # projekt-helyi, gitignore-olt; megszakadt telepítés nem szennyezi a profilt
     if ((Run-Cmd "$n-install" 'npx --no-install playwright install chromium' 1200) -ne 0) { throw 'playwright install chromium – lásd a -install naplót (időtúllépés: 1200 mp)' }
@@ -350,12 +351,46 @@ try {
     Run-Step 'F9-F12 bongeszo E2E (valodi CSS, axe, lablec)' "node --import ./scripts/vk-test-env/render/register.mjs scripts/vk-test-env/karrier-browser-e2e-local.mjs --package=.vk-test-env/f8-synthetic/out/vk-reference-data-v0.6.0.json --out=`"$(Join-Path $Base 'karrier-browser-e2e.json')`"" 1500
   }
   Step 'F9 szakertoi felulet axe (lablec is)' -Independent -DependsOn 'F9-F12 bongeszo E2E (valodi CSS, axe, lablec)' { Run-Step 'F9 szakertoi felulet axe (lablec is)' 'node scripts/vk-test-env/validation-a11y-local.mjs' 600 }
+  # ── F8–F21 integrált csomagok – ugyanazok a lépések, mint a Linux CI-ben (run-local-docker.sh), sorosan, saját tagelt fiókokkal ──
+  $Syn = '.vk-test-env/f8-synthetic/out/vk-reference-data-v0.6.0.json'
+  $RG = 'node --import ./scripts/vk-test-env/render/register.mjs'
+  $F8 = 'F8 szintetikus v0.6 csomag (valodi pipeline)'
+  $Int = @(
+    @('F8 lefedettseg v0.5->v0.6 (szintetikus, SZINTETIKUS jelolessel)', "node scripts/vk-test-env/reference-coverage-audit.mjs --compare --v05=.vk-test-env/f8-synthetic/input/base.json --v06=$Syn --out=.vk-test-env/f8-synthetic/audit-v05-v06", $F8),
+    @('F8 alternativ jeloltek: import -> validacios koteg (DB/RLS)', 'node scripts/vk-test-env/reference-alternatives-db-test.mjs', $F8),
+    @('F9 validacio DB/RLS', "node scripts/vk-test-env/validation-db-test.mjs --package=$Syn", $F8),
+    @('F9 munkafelulet DB/RLS', 'node scripts/vk-test-env/validation-workspace-db-test-f9.mjs', ''),
+    @('W2 F12 profil + F9 DB-oldali szures/tomeges DB/RLS', 'node scripts/vk-test-env/w2-f12-f9-db-test.mjs', ''),
+    @('F17/F18 DB/RLS', 'node scripts/vk-test-env/discovery-db-test.mjs', ''),
+    @('F13/F20 admin DB/RLS', 'node scripts/vk-test-env/admin-pilot-db-test.mjs', ''),
+    @('F19 preferencialap v2 DB/RLS', 'node scripts/vk-test-env/preferencialap-v2-db-test.mjs', ''),
+    @('F21 negativ biztonsagi csomag (nyitott kapu)', 'node scripts/vk-test-env/security-negative-f21.mjs', ''),
+    @('F9 munkafelulet E2E', 'node scripts/vk-test-env/validation-workspace-e2e-f9.mjs', ''),
+    @('W2 F12 profilszerkesztes + F9 tomeges E2E', 'node scripts/vk-test-env/w2-f12-f9-browser-e2e.mjs', ''),
+    @('F17/F18 E2E', 'node scripts/vk-test-env/discovery-browser-e2e.mjs', ''),
+    @('F13/F20 admin E2E', 'node scripts/vk-test-env/admin-pilot-browser-e2e.mjs', ''),
+    @('F11/F16/F19 fejlec + preferencialap E2E (PDF is)', 'node scripts/vk-test-env/c1-header-pref-e2e.mjs', ''),
+    @('F16 utvonal-leltar (zsakutca, hiba-/betoltesi allapot)', 'node scripts/vk-test-env/f16-route-inventory.mjs', ''),
+    @('F16 teljes felhasznaloi folyamat E2E (desktop + mobil 320/375, axe)', 'node scripts/vk-test-env/f16-flow-e2e.mjs', ''),
+    @('F12 12 munkaltatoi forgatokonyv E2E', 'node scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs', ''),
+    @('megorzesi cleanup (dry-run, helyi)', 'node scripts/vk-test-env/retention-cleanup.mjs', '')
+  )
+  $env:VK_HTTP_GATE = 'open'
+  foreach ($t in $Int) {
+    $nm = $t[0]; $cl = $t[1]; $dep = $t[2]
+    if ($dep) { Step $nm -Independent -DependsOn $dep { Run-Step $nm $cl 1800 } } else { Step $nm -Independent { Run-Step $nm $cl 1800 } }
+  }
+  if (-not $Uat) {
+    # automatizált UAT-füstpróba a teljes futás részeként (a tulajdonosi UAT csak ezután, a -Uat módban indul)
+    Step 'UAT-fiokok (szintetikus) – automatikus' -Independent -DependsOn $F8 { Run-Step 'UAT-fiokok (szintetikus) – automatikus' "$RG scripts/vk-test-env/uat-setup.mjs --package=$Syn" 600 }
+    Step 'UAT-fustproba – automatikus' -Independent -DependsOn 'UAT-fiokok (szintetikus) – automatikus' { Run-Step 'UAT-fustproba – automatikus' 'node scripts/vk-test-env/uat-smoke.mjs' 600 }
+  }
   Step 'CSP-smoke (sajat next start)' -Independent { Run-Step 'CSP-smoke (sajat next start)' 'node scripts/vk-test-env/csp-local-smoke.mjs' 600 }
 } catch {
   $Failed = $true; Write-Host "MEGSZAKÍTVA: $($_.Exception.Message)" -ForegroundColor Red
 } finally {
   if ($Dev -and -not $Dev.HasExited) { & taskkill.exe /PID $Dev.Id /T /F 2>$null | Out-Null }   # csak a saját folyamatfa
-  foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'VK_E2E_RUN_ID', 'VK_E2E_COMMIT', 'VK_E2E_SCOPE', 'E2E_TIMEOUT_SCALE', 'NEXT_PUBLIC_SITE_URL', 'RATE_LIMIT_ENV', 'VK_APP_URL')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+  foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'VK_E2E_RUN_ID', 'VK_E2E_COMMIT', 'VK_E2E_SCOPE', 'E2E_TIMEOUT_SCALE', 'VK_HTTP_GATE', 'VK_CHROMIUM_PATH', 'NEXT_PUBLIC_SITE_URL', 'RATE_LIMIT_ENV', 'VK_APP_URL')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
   if ($StackUp -and -not $Keep -and -not $Failed) { Remove-Item -Force -ErrorAction SilentlyContinue $StatePath }   # leállított stackre nem lehet folytatni
   if ($StackUp -and $Failed -and -not $Keep) {
     # hiba után a saját stack fut tovább, hogy az újraindítás a kész lépéseket folytathassa (más projekt erőforrását nem érinti)
