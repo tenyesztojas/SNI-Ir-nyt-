@@ -5,6 +5,19 @@
 - Állapot: `docs/vedett-karrier/release/MASTER_DEVELOPMENT_STATE.json`, `REQUIREMENTS_TRACEABILITY_MATRIX.md`, `BLOCKERS.md`, `DECISIONS.md`, `RC_JELENTESEK.md`.
 - A teljes projekt újraauditálása NEM szükséges.
 
+**Állapot 2026-12-29 (integrált ág)**
+- A W1 (F16), a W2 (F12 profil, F9 #418/szűrés/tömeges) és a W3 (F8 alternatívák, forrásfeloldás, lefedettség) integrálva.
+- F23 igazolva (0a57e17 az új sémán).
+- Fejlesztési blokkoló nincs.
+- A teljes integrált regresszió egy lépésben: `bash scripts/vk-test-env/run-local-docker.sh --fresh` (ugyanaz fut a Linux CI-ben).
+- Futás közben a futtatót NE módosítsd (a bash soronként olvassa). Hosszú futáshoz használj másolatot, és benne fix `cd <repó>` sort.
+- Újabb axe: `VK_AXE_PATH=<axe-core 4.14>/axe.min.js`; böngésző: `VK_CHROMIUM_PATH`.
+
+**Következő lépések**
+1. A teljes Linux CI zöld a végleges commiton.
+2. A tulajdonos döntése a B-12-ről (/belepes).
+3. F24: RC-befagyasztás és egyetlen integrált futtatócsomag + UAT-indító. A valódi v0.6 a tulajdonos gépén készül (`-FetchOnet`); az UAT-kapu csak utána nyílik.
+
 **Helyi Linux-stack** (felhőkonténer, csak saját erőforrás):
 - saját `dockerd`;
 - `npx supabase@3.6.0 start --workdir <sbstack>` (project_id `vk-karrier-parity`, portok 55321/55322);
