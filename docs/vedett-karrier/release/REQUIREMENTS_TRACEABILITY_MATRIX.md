@@ -33,5 +33,5 @@ jelent (az integrált ágon, friss helyi stacken, sorosan futtatva). CI-WINDOWS:
 | F22 | üzemeltetési automatizáció (11 dry-run parancs, production-cél elutasítva) | scripts/vk-ops · unit 10/10 | VERIFIED |
 | F23 | visszafelé-kompatibilitás: régi production kód + új séma | 0a57e17 build: RLS 39/39, munkáltatói E2E 17/17 ×2 | VERIFIED |
 | F23 | üres DB-n telepítés + frissítési próba összevont jelentéssel | friss stack a teljes manifestből (26 lépés); 0a57e17 build az ÚJ (20261229*, 20261230*) sémán: RLS 30/30, munkáltatói E2E 17/17 ×2 | VERIFIED (LINUX-LOCAL) |
-| F24 | RC-csomag, státuszok | ez a csomag | IN_PROGRESS |
+| F24 | végleges technikai lezárás: CI-hibák, mátrix, RC-befagyasztás, egyetlen Windows-futtató | F24_LEZARAS.md · RC_FREEZE.json · CI-LINUX 194036b 45/0/2 SKIP · CI-WINDOWS 194036b zöld | VERIFIED (technikai; natív Windows: B-01, valódi v0.6: B-02) |
 | UAT | egyetlen UAT-indító szigorú kapuval (azonos commiton teljes PASS, FROZEN_RC), füstpróba | runner -Uat + Test-UatGate (önteszt 52/52, CI-WINDOWS) · uat-smoke 21/21 | TESTED (Windows-Docker: nem futott) |

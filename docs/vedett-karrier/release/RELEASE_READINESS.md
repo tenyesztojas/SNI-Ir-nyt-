@@ -1,21 +1,21 @@
-# Release readiness – Védett Karrier (2026-12-29, integrált ág)
+# Release readiness – Védett Karrier (2026-12-29, F24 lezárás, befagyasztott RC)
 
 | Státusz | Állapot | Bizonyíték |
 |---|---|---|
-| TECHNICAL_READY | **NEM, csak külső blokkolók maradtak** | Mind a hat 2. hullámos munkafolyamat integrálva. LINUX-LOCAL friss stacken: 44/45 lépés PASS; az egyetlen hibát (429) javítottam, és célzottan igazoltam (Karrier E2E 30/30 ×2, admin E2E 84/84 ×3). Karrier unit 770+, tsc 0, lint 0. F23: a 0a57e17 production kód az új sémán RLS 30/30, munkáltatói E2E 17/17 ×2. Windows CI zöld. |
-| LOCAL_WINDOWS_VERIFIED | NEM | A Windows CI a unitot, a tsc-t, a lintet, a buildet és a PS 5.1 öntesztet igazolja. A helyi Windows-Docker E2E és az UAT még nem futott (B-01). |
-| HOSTED_VERIFIED | NEM | B-03 |
-| REFERENCE_DATA | BLOCKED | A valódi v0.6 csomag a tulajdonos gépén készül (B-02). A szintetikus csomag nem helyettesíti. |
-| OWNER_DECISION_PENDING | IGEN | B-11 (napló-megőrzés, DPIA), B-13 (TRUNCATE-jog, javaslat). A B-12 lezárva. |
-| PROFESSIONAL_VALIDATION_PENDING | IGEN | 0 szakértőileg validált referenciaérték |
-| LEGAL_APPROVAL_PENDING | IGEN | B/C szakasz, DPIA |
-| PRODUCTION_APPROVAL_PENDING | IGEN | Production main 0a57e17 változatlan, a funkciókapuk zárva |
+| TECHNICAL_READY (helyi/CI) | **IGEN – csak külső blokkolók maradtak** | CI-LINUX 194036b: teljes integrált regresszió friss Docker-stacken 45 PASS, 0 FAIL, 2 SKIP (privát referenciacsomag – B-02); unit 800/800; F21 389/0. CI-WINDOWS 194036b: zöld (unit, tsc, lint, build, PS 5.1 öntesztek). LINUX-LOCAL friss futás: 45 PASS / 0 FAIL / 2 SKIP. |
+| LOCAL_WINDOWS_VERIFIED | NEM | B-01 – a végső tulajdonosi futás adja (egy indítóblokk). A Windows-futtató most a Linux integrált blokk minden csomagját futtatja. |
+| HOSTED_VERIFIED | NEM | B-03 (0 Ft feltétel) |
+| REFERENCE_DATA | BLOCKED (B-02) | A valódi v0.6 a tulajdonos gépén készül (v0.5 + O*NET 31.0); az UAT-kapu ezt az adott futásból ellenőrzi. Szintetikus csomag nem helyettesíti. |
+| PROFESSIONAL_VALIDATION_PENDING | IGEN | 0 szakértőileg validált érték; szintetikus szakértői fiókok (D3) |
+| LEGAL_APPROVAL_PENDING | IGEN | B/C, DPIA, B-11 (napló-megőrzés) |
+| OPEN_OBSERVATION | B-14 | egyszeri c1 React #418 (CI 8f2b316), helyben nem reprodukálható; a teszt nem lazult |
+| PRODUCTION_APPROVAL_PENDING | IGEN | production main 0a57e17, production DB, Vercel, Auth változatlan; funkciókapuk zárva |
 
-## Technikai döntés: **TECHNICAL NO-GO – a fejlesztési munka kész, csak külső blokkolók maradtak**
+## Döntés
 
-- A kötelező F8–F23 funkcionális munkacsomagok implementálva vannak, és LINUX-LOCAL bizonyítékkal rendelkeznek (RTM).
-- Fejlesztésből eredő nyitott blokkoló nincs.
-- **Linux CI zöld a c984d5e commiton:** teljes integrált regresszió friss Docker-stacken, 45 lépés PASS, 0 FAIL. A referenciaadat-E2E SKIP (B-02). Windows CI: zöld.
-- A B-12 lezárva: axe 4.14 szerint 24/24 oldal, a /belepes is.
-- Az UAT-kapu (RC_FREEZE, `reference_data_processed`) a valódi v0.6 csomag nélkül zárva marad.
-- A TECHNICAL GO sem jelentene production-telepítési engedélyt.
+- **A szakasz (technikai):** a fejlesztés lezárva, RC befagyasztva (`RC_FREEZE.json`). A GO feltétele a natív Windows-futás
+  teljes PASS-a valódi v0.6 referenciaadattal, majd az UAT – ez a tulajdonos következő, egyetlen lépése.
+- **B és C szakasz:** NO-GO (jogi, szakmai, pilot-kapuk).
+- A technikai GO sem production-telepítési engedély.
+
+Részletek: `docs/vedett-karrier/f16-f24/F24_LEZARAS.md`, `BLOCKERS.md`.

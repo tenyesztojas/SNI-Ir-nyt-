@@ -1,0 +1,335 @@
+{
+ "status": "FROZEN_RC",
+ "scope": "Védett Karrier F8–F24 – technikai Release Candidate (helyi/CI bizonyítékokkal; production telepítési engedélyt NEM jelent)",
+ "frozen_commit_rule": "a befagyasztott commit az, amely ezt a fájlt bevezeti; minden későbbi változás új RC-t igényel",
+ "parent_commit": "194036b800e220ea369a396c919776292769a6a2",
+ "production_base_commit": "0a57e17a65cead2ac80b9f82a557ed6786d29d18",
+ "branch": "claude/wizardly-ritchie-cqikhn",
+ "generated_at": "2026-12-29T15:34:36.817Z",
+ "migration_manifest": {
+  "order": [
+   {
+    "id": "base",
+    "path": "supabase/test-env/karrier/00_base_shared_profiles.sql",
+    "sha256": "dbb40ca5f71395ba48428012083fc0628d107738c3617b0fc5fed9fb8ebef1ec"
+   },
+   {
+    "id": "legacy-stub",
+    "path": "supabase/test-env/karrier/01_legacy_employers_minimal.sql",
+    "sha256": "202232079285aa248ddac8e1da6f506c216ef94c81466cdef53623c078ab87f6"
+   },
+   {
+    "id": "vk-foundation",
+    "path": "supabase/migrations/20260903_vedett_karrier_foundation.sql",
+    "sha256": "6496787e9eb3f52d5745ab224f012e83bf26a8be75ca7734874ed054512f30ae"
+   },
+   {
+    "id": "vk-sprint3",
+    "path": "supabase/migrations/20260903_vedett_karrier_sprint3.sql",
+    "sha256": "a0875ee857282eeb221300e994f1dfa89dc596b81e06c78adc969ec440fc781c"
+   },
+   {
+    "id": "vk-sprint4",
+    "path": "supabase/migrations/20260903_vedett_karrier_sprint4.sql",
+    "sha256": "8e38b477ceffdc8f8c990a0cd1afef8a64da1b91622d47461e87cca387cff893"
+   },
+   {
+    "id": "vk-sprint5",
+    "path": "supabase/migrations/20260903_vedett_karrier_sprint5.sql",
+    "sha256": "0caf809e28cbfa3ec77ec4814162b55a8dc6cf25694ad31c154e01405b1bee9d"
+   },
+   {
+    "id": "vk-sprint6",
+    "path": "supabase/migrations/20260903_vedett_karrier_sprint6.sql",
+    "sha256": "5f9499fa310a1c1370c4f127b6b03713f039dc447a16ab4fab4a16c7ae9ed2b5"
+   },
+   {
+    "id": "hotfix-employer-guard",
+    "path": "supabase/migrations/20261211000000_vedettmunka_employers_status_guard.sql",
+    "sha256": "ca345e7842e3d17ebfd6fbdfaa966c424f3e8b7fcef9e2c807fe8221fcbf337e"
+   },
+   {
+    "id": "hotfix-env-note",
+    "path": "supabase/migrations/20261211000050_vedett_karrier_env_note_column_privacy.sql",
+    "sha256": "4ef44a97663266195a6389342122ddd19989807d2e8c0fde2ddbc87397778534"
+   },
+   {
+    "id": "hotfix-legacy-write",
+    "path": "supabase/migrations/20261211000060_vedett_karrier_legacy_owner_write_requires_approval.sql",
+    "sha256": "0596d200508f093840f0fe870ad675895c0559b64bc57679651de6a5fa559e50"
+   },
+   {
+    "id": "fixture-legacy",
+    "path": "supabase/test-env/karrier/90_synthetic_legacy_fixture.sql",
+    "sha256": "d5f9c07687d2b24ec82fcbb3cc481d492fca23b6dfd8144f6c73abbcdc94abe0"
+   },
+   {
+    "id": "f1-atomic",
+    "path": "supabase/deploy/vedett_karrier_f1_atomic.sql",
+    "sha256": "6722f82d45778f7db52378d4521ae568cc76dfbdcbb3fb84cc0cfd58fcf5139f"
+   },
+   {
+    "id": "f2-legacy-lockdown",
+    "path": "supabase/migrations/20261213000000_vedettmunka_legacy_access_lockdown.sql",
+    "sha256": "840176fc9184ad0f9caaf4a54ff9e491af81fcb0acdf2196dc888c2ae55aa134"
+   },
+   {
+    "id": "f4-reference-provenance",
+    "path": "supabase/migrations/20261214000000_vedett_karrier_reference_provenance.sql",
+    "sha256": "8f17514af686f2ba7f49d49a456b4d8e327b890a00241f84be6ffceba802dd97"
+   },
+   {
+    "id": "f5-legal-consent",
+    "path": "supabase/migrations/20261215000000_vedett_karrier_legal_consent.sql",
+    "sha256": "d9cedecfd119bf4905c4c92d3c7c174d4b12caa1288fefa78e73894240d2d604"
+   },
+   {
+    "id": "f9-expert-validation",
+    "path": "supabase/migrations/20261223000000_vedett_karrier_expert_validation.sql",
+    "sha256": "357f51b2a744d33274bc3e0e7e29f63435dd69f3b8968a75e171d2542ddf363f"
+   },
+   {
+    "id": "f11-uncertain-answers",
+    "path": "supabase/migrations/20261223000100_vedett_karrier_uncertain_answers.sql",
+    "sha256": "afa6c70991dc5497ab8f4296f1d683bee3c1923d13dc65e56a1e6c8978a30fcf"
+   },
+   {
+    "id": "f13-pilot",
+    "path": "supabase/migrations/20261223000200_vedett_karrier_pilot.sql",
+    "sha256": "7f1edaaec65d46f28c5b0e98ad57746cc1876ee6028215ea5a7a3d0afe7fb474"
+   },
+   {
+    "id": "f9-validation-workspace",
+    "path": "supabase/migrations/20261229000000_vedett_karrier_validation_workspace.sql",
+    "sha256": "9bba6348da08066f2a95b9848b866f9a8f7ab52b5f06560f750cc79dce21a135"
+   },
+   {
+    "id": "f19-preferencialap-v2",
+    "path": "supabase/migrations/20261229000200_vedett_karrier_preferencialap_v2.sql",
+    "sha256": "cf8b38cae288594e4321f4acc3b8c2a9d0cd29e2f895011fdaa06605ad55d389"
+   },
+   {
+    "id": "f17-f18-discovery",
+    "path": "supabase/migrations/20261229000300_vedett_karrier_discovery_plan_saved.sql",
+    "sha256": "b32d0a798d332a6cdf5a6376213248ca3ac5299df419bf4a07a0baed20d4a924"
+   },
+   {
+    "id": "f13-f20-admin-pilot",
+    "path": "supabase/migrations/20261229000400_vedett_karrier_admin_pilot.sql",
+    "sha256": "6d64e1f6dd76b71da0f22fa8052a205dc6e2552c1c19ea7db826d42df03a6a95"
+   },
+   {
+    "id": "f21-security-hardening",
+    "path": "supabase/migrations/20261229000500_vedett_karrier_f21_security_hardening.sql",
+    "sha256": "e611d9870695cae3660f217355114c2fb439987114ed91ff033fbd037534d3be"
+   },
+   {
+    "id": "f12-employer-profile-edit",
+    "path": "supabase/migrations/20261230000000_vedett_karrier_employer_profile_edit.sql",
+    "sha256": "38976f18927a42e6538989e6e08bfe43b1d69be9116f4f57d2d4cb1e0ed6551e"
+   },
+   {
+    "id": "f9-validation-search-bulk",
+    "path": "supabase/migrations/20261230000001_vedett_karrier_validation_search_bulk.sql",
+    "sha256": "bd9917b8000ebc6ce9e07f66bdda31cd7af92f4cf4d8f1853b62710b8a1634b2"
+   },
+   {
+    "id": "f21-truncate-hardening",
+    "path": "supabase/migrations/20261230000200_vedett_karrier_truncate_hardening.sql",
+    "sha256": "1fa7761ea5f015b60cac1e6bf5a47af36920b0ff844031aa66c73a4fb80f0d61"
+   },
+   {
+    "id": "test-feature-flags",
+    "path": "supabase/test-env/karrier/95_local_feature_flags.sql",
+    "sha256": "703f60c15885a2c9ab31e0cbe77c2810d0179ddb5f1bb12a2dc9da6ff3872e91"
+   }
+  ],
+  "excluded": [
+   {
+    "path": "supabase/migrations/20260829_vedettmunka.sql",
+    "reason": "régi VédettMunka teljes séma üzleti mezőkkel – helyette a minimális technikai stub"
+   },
+   {
+    "path": "supabase/migrations/20260830_vedettmunka_legal.sql",
+    "reason": "régi VédettMunka jogi/hozzájárulási táblák – nem szükséges"
+   },
+   {
+    "path": "supabase/migrations/20260901_vm_attributes.sql",
+    "reason": "régi VédettMunka attribútum-taxonómia – clean-room: tiltott"
+   },
+   {
+    "path": "supabase/migrations/20260902_vm_pictogram_system.sql",
+    "reason": "régi VédettMunka piktogramrendszer – nem szükséges"
+   },
+   {
+    "path": "supabase/deferred_migrations/20260922_vedett_karrier_easy_language_job_families.sql",
+    "reason": "halasztott, tulajdonosi átnézésre vár – NEM alkalmazható"
+   },
+   {
+    "path": "(minden más supabase/migrations fájl)",
+    "reason": "más modulok (Védett Család, Védett Útvonal stb.) – a Karrier tesztprojektbe nem kerülnek"
+   }
+  ]
+ },
+ "evidence": {
+  "code_commit": "194036b – a befagyasztó commit csak dokumentációt és az RC_FREEZE.json-t adja hozzá; a files_sha256 alá eső fájlok bájtra azonosak",
+  "ci_linux": {
+   "run_id": 52548309151,
+   "commit": "194036b",
+   "result": "success",
+   "summary": "teljes integrált regresszió friss Docker-stacken: 45 PASS, 0 FAIL, 2 SKIP (privát referenciacsomag hiánya – B-02); unit 800/800; F21 389/0/3 WARN; 12 forgatókönyv 413/0/0/50 N/A, axe 30 oldal 0 serious"
+  },
+  "ci_windows": {
+   "run_id": 52548309113,
+   "commit": "194036b",
+   "result": "success",
+   "summary": "unit, tsc, lint, build, PS 5.1 öntesztek (worktree-biztonság, UAT-kapu)"
+  },
+  "linux_local_docker": "friss stack, 45 PASS / 0 FAIL / 2 SKIP (B-02); célzott: c1 6× 167/167 (normál, CPU- és hálózati lassítással), CSP-smoke valódi 429-cel 22/22",
+  "security": "F21 negatív: 389 PASS / 0 FAIL / 3 WARN (dokumentált DPIA-kivétel, B-11); TRUNCATE-jog: 42 Karrier-táblán nincs (A7); W2 profiltáblák célzott negatív esetei (O); fióktörlés kaszkád (L)",
+  "accessibility": "axe 4.14: 24/24 oldal 0 serious/critical (B-12); F16 folyamat desktop + mobil 320/375; 12 forgatókönyv axe 30 oldal",
+  "backward_compatibility": "0a57e17 production kód a teljes új sémán: RLS 30/30, munkáltatói E2E 17/17 asztali + 17/17 mobil (B-07); a 20261230000200 csak jogot vesz el (TRUNCATE), a régi kód nem használja",
+  "memory": "LINUX-LOCAL 5×1000 kérés: teljes GC utáni heap 136–145 MB, folyamatos növekedés nincs",
+  "native_windows_docker": "NINCS – a végső tulajdonosi futás adja (B-01)"
+ },
+ "open_critical_items": [],
+ "reference_data_processed": "a tulajdonosi futás igazolja (master-report: F8.4 + v0.6 import + v0.5/v0.6 referencia-E2E PASS) – a UAT-kapu ezt a futásból ellenőrzi",
+ "external_blockers": [
+  "B-01 natív helyi Windows-Docker futás + UAT (tulajdonosi gép)",
+  "B-02 valódi v0.6 referenciaadat (privát v0.5 + O*NET 31.0 a tulajdonos gépén)",
+  "B-03 hosztolt Supabase-bizonyíték (0 Ft feltétel)",
+  "B-05 jogi kapuk (B/C, DPIA, retention-ütemezés, pilot)",
+  "B-11 adminisztratív napló-megőrzés (DPIA-döntés)",
+  "szakmai (szakértői) validáció: 0 validált érték",
+  "B-14 megfigyelés: egyszeri c1 React #418 (nem kritikus, nem reprodukálható)"
+ ],
+ "files_sha256": {
+  "middleware.ts": "f5ae460c50518aa37a396408d9cbc1d38a0276f21cfeb66c46666ac99f65d50c",
+  "next.config.mjs": "4522552d0bd01e1ac08431442bc9c8ee1c683b5ce6a04792ac7151a9c099269f",
+  "package-lock.json": "2df4b69a6841b95052ff65b6da178ca92d09e77b423a26d81811b07112e91979",
+  "package.json": "a310789a1a5002f667a1ee3556f8021b03a8fc587d522e584c26400b297cba7d",
+  "scripts/e2e/_csp.mjs": "0aff870aea1df448d32a56b08f1cc80e58a5f3d98c810897e7d5211b0e95b3bc",
+  "scripts/e2e/_evidence.mjs": "2b3ee22e0be16c72dad0598648398341efdd2a8b9bad2fdc68b37e89886b0f75",
+  "scripts/e2e/_login.mjs": "ff5af8112c67dabd5e039e98bf9ef4867b479e4f00f94161543462f4926c9eca",
+  "scripts/e2e/_vkmm-preference-fixture.mjs": "099436fed4e294fe33930c7861c8db115bdb9e2f071ce871270985b824fdb608",
+  "scripts/e2e/vedett-karrier-a11y-scan.mjs": "2b64de7bd525b0236d9d5a7268fa7f34fb44ab23f3e5a8b3ea397b0aca76b374",
+  "scripts/e2e/vedett-karrier-discovery-e2e.mjs": "68016601ac2097eb600634e548cc2a1222185ee27530344d95400039f1b9f62f",
+  "scripts/e2e/vedett-karrier-employer-e2e.mjs": "c501fcd8b3ebf65c0a23d6419ef1231258ea796500ca108f2cb8349573a1ffb6",
+  "scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs": "ccd8e23d2f7ee9086f25aa02373e669b14a6013d8469783c6a830e77a2c5af0a",
+  "scripts/e2e/vedett-karrier-reference-e2e.mjs": "54d6a71eaf35645b5cf71ab004c07c95e2867f51287ec0762af39a5b11a919c6",
+  "scripts/vk-release/alt-evidence.mjs": "b520669ffc2d40d96e0b94ab1798a4a955740c674b20cfaef2663d5b9f28ad89",
+  "scripts/vk-release/build-karrier-single-tx.mjs": "74abe2f75bac238b06f16f3b7db26186602b24bfa70867f1e2ee30f66a8a0b9b",
+  "scripts/vk-release/dep-gate.mjs": "12f975cec4822267a976b7406e5d60750350ba48e3e9cd84461f8770b1321517",
+  "scripts/vk-release/evidence-scope.mjs": "4dec98158edcc93eb8f339d769b45a41980d11c1179b6d874a0dec93e6162f20",
+  "scripts/vk-release/find-bash.mjs": "6f55de0ccc8426d3a9c98e3587a84e67c80e291a79c59c04959050a57bb63b1a",
+  "scripts/vk-release/git-push-classify.mjs": "27bf5e99c944641ad689f6c13fbea81ec5f59574f6e9e6bd6320a53f945190ad",
+  "scripts/vk-release/preflight-lib.mjs": "0cd6b188c7e329115b1efa39d8a1bdf577de8a17ccfe4eab13a0283dbf723453",
+  "scripts/vk-release/preflight-readonly.mjs": "320d0d3d7458a2d6ee33b399a7704903e607db960f5aa4653ee2cb6c82a90f15",
+  "scripts/vk-release/prod-backup-preflight.ps1": "3462dd58332a588bbc4b97f7c51e6e12b0f7b7ba47b144b343f9c1244eed7f01",
+  "scripts/vk-release/push-ff.mjs": "d94bf24beaea5bf03229c854e9889dbd32698c6d03ab47849a623b6556cff2a1",
+  "scripts/vk-release/rc-freeze.mjs": "c9d1bb3189339065ccb209da9e2215cdc1173a1173c2d4c6aa101ca5e3d8177a",
+  "scripts/vk-release/readiness.mjs": "cdf5fa873626d640cb95eb7f4824068788e6b1161a1b234f2a60f1250a492f91",
+  "scripts/vk-release/readiness.ps1": "9b1ccaf9eea796444bf3c180011e04301e258e7d3ef20d29d412d44b9641d004",
+  "scripts/vk-release/release-check.mjs": "4d81131ace8e6c58d40ffffcba22ce83a59b1ca9a7ce6716d8fa143eaa3e9627",
+  "scripts/vk-release/release-state.mjs": "b73a1a47b53a5835f2fd2c40dab6c9eb155cff6107c98bcd6a26e6a43964c010",
+  "scripts/vk-release/release.sh": "b127883a5d9d5cbd017bea49e8c30e2a0b27881300a21911da56e502c4ada660",
+  "scripts/vk-release/resume-machine.mjs": "55faccd7e9bc8b2cbbd99f6133d0b6d04c7cbfff462281c923dfbf2e0e46fa49",
+  "scripts/vk-release/resume.mjs": "17273a0e56ede9d5eeaf868e21a928d6552cdc0de2f4ec29b8d995d05e164856",
+  "scripts/vk-release/spawn-safe.mjs": "612a7167788b4dfc789613273ad2b1aca40037a1f537550df5b6ae580075d5c1",
+  "scripts/vk-release/test-manifest-reporter.mjs": "f33ddbae9ec9d3bab40c263253f678f3275363ebf5ebfec65170bbf62fff9c71",
+  "scripts/vk-release/vk-update.ps1": "1a25fc1c7ae6775576d4f14645a56fbebc460f67c88019bbe816816badcd6421",
+  "scripts/vk-test-env/_guard.mjs": "ff40b4ccbbd6f740123268ac623601324cb53a1a862419624cc5c306514b45f9",
+  "scripts/vk-test-env/admin-pilot-browser-e2e.mjs": "f21dc64b591517eafac485f813d60fff668d6008910b5968d524a3ac97b774ca",
+  "scripts/vk-test-env/admin-pilot-db-test.mjs": "e2d6dd6a138ea0d7fc17a29e2d22cb53aaa43c5daedb7ba8e416fc40849e3442",
+  "scripts/vk-test-env/apply-db.mjs": "05ceb9f68c8e1641791cada7453b5ff6a5a2f09a068e820b949b24793fbd15ff",
+  "scripts/vk-test-env/browser-check.mjs": "b1f0e401f9cad7b77b90c8cc27c2473cf38ca85002a604d6417f2d88736fa551",
+  "scripts/vk-test-env/c1-header-pref-e2e.mjs": "28a08190dc77e14b844b677b2434fc0369b13307fb0e0aa23655ae60a42db454",
+  "scripts/vk-test-env/create-test-users.mjs": "998b5f425faa1609033321b6455d77c76f0c7c14d2e0bdc125359770b7af8278",
+  "scripts/vk-test-env/csp-local-smoke.mjs": "a5d7420e7dc6013674e75c887e7ca828c0ae6d463b126372a7cbe7ca4c70b03f",
+  "scripts/vk-test-env/discovery-browser-e2e.mjs": "33cfde4090d22e6e3181b64cfdad4be0da8646d2b967a94f098bb5685166bb74",
+  "scripts/vk-test-env/discovery-db-test.mjs": "6427c87a0be689ab0a09a239e2acb04b08ad5e2dd9fd4c7a7afdff65894d1f7c",
+  "scripts/vk-test-env/discovery-fixtures.mjs": "f472c89c8f94ce8c87e5b0f64422d213aa1295ba3b065bb6d1507725bbbdabf1",
+  "scripts/vk-test-env/discovery-request-count.mjs": "903d52c33d98f59e28430397530331fa1ddba289f40a4dbe9d70ebca9cd253d8",
+  "scripts/vk-test-env/f11-f13-db-test.mjs": "db5efc3cd7ee892124ebe1318e1e2a82a330525e078aacbfccd7aa3c79228248",
+  "scripts/vk-test-env/f16-flow-e2e.mjs": "6d7c5dc1e2e0e717c0ab7bdd2eb921184c7bfdd05809898e5d9a77b949181b63",
+  "scripts/vk-test-env/f16-route-inventory.mjs": "36d67edb967ee65ea9d6b7949b4df788d103780d90b840f7d4108b8cc8fc43b4",
+  "scripts/vk-test-env/f8-synthetic-package.mjs": "3f12a1d22320765bdf0feb5009cbc1d90a92c4cb00596cfdd1bfd4dd4d295763",
+  "scripts/vk-test-env/fetch-onet.mjs": "67659681178f62dcf8cb6ad5acc1ce4108483f3d472c7e16f3b81650a41f999e",
+  "scripts/vk-test-env/find-reference-sources.ps1": "e9851872266e70d7e27f6970d31a58650d777e36263df7f45b242807076322a7",
+  "scripts/vk-test-env/hotfix-api-test.mjs": "7b05137828a50bbcd53fe7b5cdbeda5310318eb20658e7781144ef0ac8d0504d",
+  "scripts/vk-test-env/https-proxy-local.mjs": "1dd549f53a4194d30740b098df71fe533654f2b51773bd575b0dd7aec52331d4",
+  "scripts/vk-test-env/import-reference-data.mjs": "166ce5ac61a465bd968a50ecb21386106d2812172ebf1ae0861493d0f704ee44",
+  "scripts/vk-test-env/import-reference-zip.ps1": "482ce74087a40063fc4b3303771f3c097c062cdd34608246162c3d817b901d03",
+  "scripts/vk-test-env/karrier-browser-e2e-local.mjs": "d30f8617e0c1e7861af6a082fd6244e60ef971c3ab5ebb0048f7c2b2ee9e7abf",
+  "scripts/vk-test-env/karrier-test-env.ps1": "04c797350dd46857f4ae953d0c651ac83fb643fd82fcd0aaaabe6e2dd94ac441",
+  "scripts/vk-test-env/legacy-sunset-http-test.mjs": "6aae1401e382e0c6766ca413ff90c7a148c807f75c7540e818140c1b011f0ae0",
+  "scripts/vk-test-env/lib/paths.mjs": "28f410c5bd73d6c9caf48b08520b8a4b21bcc3def8d4a72fad77334b711f06a1",
+  "scripts/vk-test-env/load-local.mjs": "a4f965172ff353ff31ca8338ebbc0eac0088da4c7c340648e5cacf6fea5b80bf",
+  "scripts/vk-test-env/manifest.mjs": "aeee7b67559a4ab03416895ddb30bd115acaabc77460af33582eb0664528ea3a",
+  "scripts/vk-test-env/memory-profile-f21.mjs": "a4b52df94f8bfe7d8f6651ca17a692f806f6cc765c8d10d878847903d736c75d",
+  "scripts/vk-test-env/pdf-text.mjs": "3392f9c4c9cdfb9832817a87aac084b3cf8ce3609dc099ded28da1be6eb9a302",
+  "scripts/vk-test-env/postgrest-rls-test.mjs": "ab15fd822e987cec0190ac53242fe4500121a61d05a215bd72ebdc88bee62ae3",
+  "scripts/vk-test-env/preference-fixture-db-test.mjs": "ef741b5494cfc62db83280fa020e5d96b7340d527fd5acf3a0e807012cb4e559",
+  "scripts/vk-test-env/preferencialap-v2-db-test.mjs": "9e231901574d8c22344f38b3156e996c04996aa71042f0935ecc5d4845be5834",
+  "scripts/vk-test-env/reference-alternatives-db-test.mjs": "27bbb0890dd9abc203e5ac519960b29d22263a0f7e117373949d8c9e58678391",
+  "scripts/vk-test-env/reference-coverage-audit.mjs": "5af3c4c085a4b307174669e4334c70ec57412693075e386b5fc0c06ede2d2aa3",
+  "scripts/vk-test-env/reference-data-check.mjs": "973fa971ec5fbb8e84bea6c60ba7f6b49c79f3c604dc91a8b17b61dbe4a2639a",
+  "scripts/vk-test-env/reference-import-test.mjs": "957aef76b002dbc02704ff242a60caf458641996bf5c2eed1b6540b49a4edda4",
+  "scripts/vk-test-env/reference-mapping.mjs": "28f889a58b0705d1e9d0596fa8ac09b8527baf0004037b5a2c4e70fa46f59042",
+  "scripts/vk-test-env/reference-package-check.mjs": "9b11994ff1b876011d4f18cb3485de6f02147465ed1ca289e658fd1ac399cd4c",
+  "scripts/vk-test-env/reference-pipeline-v06.mjs": "0e49acc50aa99faedc6eebd92de52854fe5362d310737e5e43665e0333eb3f3c",
+  "scripts/vk-test-env/reference-sources.mjs": "72e10b19d8c3437f50c8b1857f5143468afe4dfd1040b9df57b0da951f953b09",
+  "scripts/vk-test-env/reference-validation-export.mjs": "512f9a52449eb56c6c676928ad783bcbb538b7c8ab86a57d0c54bc933f2a8f39",
+  "scripts/vk-test-env/release-parity-test.mjs": "654262615b4850b89535046ab24306bdcbd86696bbc8812491a32af6a5dfddd3",
+  "scripts/vk-test-env/render/compat-summary-render-test.mjs": "c4127aae4b9351710feca51c678e8d77ac693c697efc01f230b5be83a7c84c3f",
+  "scripts/vk-test-env/render/employer-quality-render-test.mjs": "091dfbb70a342333102430f0a5f47499fd8dd80d59beca0b283a7a450ef9eaae",
+  "scripts/vk-test-env/render/register.mjs": "36afd040086633c5ccbeb3b00dbe763ef9dfc4158c9c900034487a458e5504e6",
+  "scripts/vk-test-env/render/tsx-loader.mjs": "698a1d4b18aaec4ce703636e31bb6a3c717c785a6518eeb9d34050ecd07444aa",
+  "scripts/vk-test-env/retention-cleanup.mjs": "665becb77eb24e15f0758644de6711ecb89839228ff07ae000ce9af1695873dc",
+  "scripts/vk-test-env/run-e2e-windows.ps1": "593b5e745cfd99979e98fd458100f402feb65251e7f779a5b989dce188f8a55e",
+  "scripts/vk-test-env/run-local-docker.sh": "93966309d0e5bed8c840ffed72f7301998825938cc117e07deffe023582a91d2",
+  "scripts/vk-test-env/run-parity-windows.ps1": "a5b6d7a36673a5dbd0d7059a22e8e174b6e32906aada85cd9a1e7d3d0b24c6f0",
+  "scripts/vk-test-env/security-negative-f21.mjs": "283d0566eec54afc5bc27341779de5092b3c4b0e87edc3519a1fe3a92cf24f99",
+  "scripts/vk-test-env/test/master-runner-worktree.test.ps1": "06902f6e95637ceeee6c06fd411c0f2471cc13210688ee45b3bd79197c4f6d55",
+  "scripts/vk-test-env/uat-setup.mjs": "1cf992f24414e18bfd7358a8c6c65ed1cde45e0adc77ca13342c1c7e60383498",
+  "scripts/vk-test-env/uat-smoke.mjs": "8e343eff0e53127767df851f5e6d50bb06c388eb605620befe1a155f26dfe89b",
+  "scripts/vk-test-env/validation-a11y-local.mjs": "46096f8c7dae93ed66c73a90a03726a992f90a08b12c067536090a4e18cb0df1",
+  "scripts/vk-test-env/validation-batch-import.mjs": "9f78301bda95c0160882efb72de4f5d66d261b42bce81ec2d3c55a1926802606",
+  "scripts/vk-test-env/validation-db-test.mjs": "b1b05d68b529291521bb3d3461261a5528a389215d657b4e13423fd0bd471993",
+  "scripts/vk-test-env/validation-http-smoke.mjs": "9d4048c71fd6c24eb0116695720398bc3a02ad9295a496a763566735f457d900",
+  "scripts/vk-test-env/validation-workspace-db-test-f9.mjs": "61679b44a159edc5f22bb564eef5a1d07558f133f17ed38302392d0bc69636e1",
+  "scripts/vk-test-env/validation-workspace-e2e-f9.mjs": "f1eb13dea6e9448218bb9a3b2f626e29aada5cfb8e18b39758e32f09f0a85dd6",
+  "scripts/vk-test-env/vk-master-runner.ps1": "484cb0470059a245d8dc4816cf58007d16100a61b412a9bd83701c32e1a598ef",
+  "scripts/vk-test-env/w2-f12-f9-browser-e2e.mjs": "ef804ca5f63743ef296d373d8f4b93a9e6903fdecc3b6ccbe95ffa90e2f8d7f3",
+  "scripts/vk-test-env/w2-f12-f9-db-test.mjs": "f62dff22768bf02241caf446efb6b26b53f76b93dffe488ac4baeeaeeec86fe7",
+  "supabase/migrations/20260903_vedett_karrier_foundation.sql": "6496787e9eb3f52d5745ab224f012e83bf26a8be75ca7734874ed054512f30ae",
+  "supabase/migrations/20260903_vedett_karrier_sprint3.sql": "a0875ee857282eeb221300e994f1dfa89dc596b81e06c78adc969ec440fc781c",
+  "supabase/migrations/20260903_vedett_karrier_sprint4.sql": "8e38b477ceffdc8f8c990a0cd1afef8a64da1b91622d47461e87cca387cff893",
+  "supabase/migrations/20260903_vedett_karrier_sprint5.sql": "0caf809e28cbfa3ec77ec4814162b55a8dc6cf25694ad31c154e01405b1bee9d",
+  "supabase/migrations/20260903_vedett_karrier_sprint6.sql": "5f9499fa310a1c1370c4f127b6b03713f039dc447a16ab4fab4a16c7ae9ed2b5",
+  "supabase/migrations/20261211000050_vedett_karrier_env_note_column_privacy.sql": "4ef44a97663266195a6389342122ddd19989807d2e8c0fde2ddbc87397778534",
+  "supabase/migrations/20261211000060_vedett_karrier_legacy_owner_write_requires_approval.sql": "0596d200508f093840f0fe870ad675895c0559b64bc57679651de6a5fa559e50",
+  "supabase/migrations/20261212000000_vedett_karrier_vk_employers.sql": "c84e7216fc0b7f386bebd6b4ef8147e67e7c4432d501813624a73aea248f60a9",
+  "supabase/migrations/20261212000100_vedett_karrier_env_note_privacy_vk_owner.sql": "3a850a029c91acc73d1ddc7ff8d34572f0fa0e710d09ad5da6e5d44018ef64b4",
+  "supabase/migrations/20261212000200_vedett_karrier_vk_employers_cutover.sql": "3e8ca050d717db7a018760ed989d27bb1bc3330dec02ba1cc4b91a3d79f96659",
+  "supabase/migrations/20261214000000_vedett_karrier_reference_provenance.sql": "8f17514af686f2ba7f49d49a456b4d8e327b890a00241f84be6ffceba802dd97",
+  "supabase/migrations/20261215000000_vedett_karrier_legal_consent.sql": "d9cedecfd119bf4905c4c92d3c7c174d4b12caa1288fefa78e73894240d2d604",
+  "supabase/migrations/20261223000000_vedett_karrier_expert_validation.sql": "357f51b2a744d33274bc3e0e7e29f63435dd69f3b8968a75e171d2542ddf363f",
+  "supabase/migrations/20261223000100_vedett_karrier_uncertain_answers.sql": "afa6c70991dc5497ab8f4296f1d683bee3c1923d13dc65e56a1e6c8978a30fcf",
+  "supabase/migrations/20261223000200_vedett_karrier_pilot.sql": "7f1edaaec65d46f28c5b0e98ad57746cc1876ee6028215ea5a7a3d0afe7fb474",
+  "supabase/migrations/20261229000000_vedett_karrier_validation_workspace.sql": "9bba6348da08066f2a95b9848b866f9a8f7ab52b5f06560f750cc79dce21a135",
+  "supabase/migrations/20261229000200_vedett_karrier_preferencialap_v2.sql": "cf8b38cae288594e4321f4acc3b8c2a9d0cd29e2f895011fdaa06605ad55d389",
+  "supabase/migrations/20261229000300_vedett_karrier_discovery_plan_saved.sql": "b32d0a798d332a6cdf5a6376213248ca3ac5299df419bf4a07a0baed20d4a924",
+  "supabase/migrations/20261229000400_vedett_karrier_admin_pilot.sql": "6d64e1f6dd76b71da0f22fa8052a205dc6e2552c1c19ea7db826d42df03a6a95",
+  "supabase/migrations/20261229000500_vedett_karrier_f21_security_hardening.sql": "e611d9870695cae3660f217355114c2fb439987114ed91ff033fbd037534d3be",
+  "supabase/migrations/20261230000000_vedett_karrier_employer_profile_edit.sql": "38976f18927a42e6538989e6e08bfe43b1d69be9116f4f57d2d4cb1e0ed6551e",
+  "supabase/migrations/20261230000001_vedett_karrier_validation_search_bulk.sql": "bd9917b8000ebc6ce9e07f66bdda31cd7af92f4cf4d8f1853b62710b8a1634b2",
+  "supabase/migrations/20261230000200_vedett_karrier_truncate_hardening.sql": "1fa7761ea5f015b60cac1e6bf5a47af36920b0ff844031aa66c73a4fb80f0d61",
+  "supabase/test-env/karrier/00_base_shared_profiles.sql": "dbb40ca5f71395ba48428012083fc0628d107738c3617b0fc5fed9fb8ebef1ec",
+  "supabase/test-env/karrier/01_legacy_employers_minimal.sql": "202232079285aa248ddac8e1da6f506c216ef94c81466cdef53623c078ab87f6",
+  "supabase/test-env/karrier/90_synthetic_legacy_fixture.sql": "d5f9c07687d2b24ec82fcbb3cc481d492fca23b6dfd8144f6c73abbcdc94abe0",
+  "supabase/test-env/karrier/95_local_feature_flags.sql": "703f60c15885a2c9ab31e0cbe77c2810d0179ddb5f1bb12a2dc9da6ff3872e91",
+  "supabase/test-env/karrier/MANIFEST.json": "29b7a2af1d68617876202a35ecce460f0f82db63d04f1167e3b21560f1ed597e",
+  "supabase/test-env/karrier/local/_supabase_platform_stub.sql": "847dd0752aeed0d65479755d46012dbae1740a2f1429d8468d5374d6603e05eb"
+ }
+}

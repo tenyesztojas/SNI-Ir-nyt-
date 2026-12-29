@@ -49,3 +49,9 @@
 - Nincs hamis PASS vagy validáció.
 - Védett Család és Védett Útvonal érintetlen.
 - B és C NO-GO.
+
+## Állapot 2026-12-29 – F24 lezárva, RC befagyasztva
+
+- RC_FREEZE.json (alap 194036b; a befagyasztó commit csak dokumentációt ad hozzá). CI-LINUX 194036b: 45/0/2 SKIP (B-02), CI-WINDOWS zöld.
+- Következő lépés: a tulajdonos egyetlen natív Windows-futása (vk-start-rc indítóblokk) → teljes PASS esetén automatikus UAT.
+- Nyitott: B-01, B-02, B-03, B-05, B-11, szakmai validáció; megfigyelés: B-14. B/C NO-GO. Production érintetlen.
