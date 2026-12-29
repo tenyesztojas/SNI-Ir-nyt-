@@ -101,7 +101,7 @@ export async function appliedImportWithHash(batchId: string, userId: string, sha
   return (data ?? []).length > 0
 }
 
-// ─── W2: adatbázis-oldali szűrés, lapozás és összesítések (RLS a hívó munkamenetével; lásd 20261230000100) ───────────
+// ─── W2: adatbázis-oldali szűrés, lapozás és összesítések (RLS a hívó munkamenetével; lásd 20261230000001) ───────────
 export interface SearchResult { total: number; offset: number; limit: number; items: ValidationItem[]; mine: Map<string, CurrentDecision> }
 type SearchRow = ValidationItem & { state: string; mine: CurrentDecision | null }
 

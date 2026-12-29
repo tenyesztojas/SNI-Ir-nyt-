@@ -7,6 +7,7 @@
  * szerveroldali űrlap (CSP-barát, billentyűzettel kezelhető). A szakértő felhasználói személyes profilokhoz nem fér hozzá:
  * ez az oldal kizárólag a vk_validation_* táblákat olvassa.
  */
+import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { getValidationAccess, listBatches, itemHistory, recentDecisions, batchProgress, getImport, searchItems, batchFacets, itemsByIds, myDecisionsFor } from '../../../lib/vedett-karrier/validation/data'
 import { FilterInput, groupItems, bulkPreview, type CurrentDecision, type Progress } from '../../../lib/vedett-karrier/validation/model'
@@ -67,7 +68,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const listHref = hrefWith(batch.id, filter)
   const exportHref = hrefWith(batch.id, { ...filter, p: 0, sort: undefined, group: undefined }, {}, `${BASE}/export`)
 
+  // F9 #418-javítás: tartalék nélküli Suspense-határ. A szerver a tartalmat teljesen kirendereli (a HTML-ben csak <!--$--> jelölő),
+  // a React viszont a határ tartalmát a váz után, külön (offscreen) menetben hidratálja – ekkorra az RSC-folyam (a nagy
+  // elemeket a Flight külön, később érkező sorokba szervezi ki) már feldolgozott. Határ nélkül a még fel nem dolgozott sor miatt
+  // a React felfüggeszt, majd a host-elemet a hidratálási kurzor visszaállítása nélkül újrajátssza → #418 (W2-F12-F9.md).
   return (
+    <Suspense>
     <div className="mx-auto max-w-6xl p-4 sm:p-6 space-y-6">
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold">Szakértői validáció</h1>
@@ -91,5 +97,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
       {canDecide && <ImportUpload batchId={batch.id} />}
     </div>
+    </Suspense>
   )
 }

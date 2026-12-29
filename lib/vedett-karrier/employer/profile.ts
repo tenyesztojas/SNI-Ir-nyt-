@@ -10,7 +10,7 @@
  * A státusz, az indoklás, a tulajdonos és az időbélyegek soha nem kliens által írhatók.
  */
 
-import { parseVkEmployerRegistration, type VkEmployerRegistrationInput } from './registration'
+import { parseVkEmployerRegistration, type VkEmployerRegistrationInput } from './registration.ts'
 
 export type ProfileFields = { organization_name: string; contact_email: string; website_url: string | null }
 export const PROFILE_REVIEW_FIELDS = ['organization_name', 'website_url'] as const

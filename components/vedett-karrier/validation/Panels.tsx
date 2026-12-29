@@ -2,7 +2,8 @@
  * F9 – szűrő/kereső űrlap, csoportosított és lapozott tétellista (tömeges kijelöléssel), tömeges döntés ELŐNÉZETE,
  * CSV-import feltöltése és ELŐNÉZETE. Minden állapot URL-paraméterben van (megosztható, JavaScript nélkül működik).
  */
-import Link from 'next/link'
+// F9 #418-javítás (kiegészítő): sima <a> (nem next/link) – azonos jelölő; így az oldal RSC-sorai nem várnak aszinkron kliens-chunkra
+// (a fő javítás az oldal Suspense-határa; részletek: docs/vedett-karrier/f16-f24/W2-F12-F9.md).
 import { VKMM_DIMENSIONS } from '../../../lib/vedett-karrier/seed/vkmm-seed'
 import {
   ITEM_STATES, STATE_LABEL_HU, DECISION_LABEL_HU, BULK_DECISIONS, BULK_REVIEW_MIN_RATIONALE, itemState,
@@ -28,7 +29,7 @@ export function FilterForm({ batchId, filter, families, subs, sources }: { batch
       <label className="text-sm">Csoportosítás<select name="group" defaultValue={filter.group} className={ctl}><option value="none">nincs</option><option value="family">munkakörcsalád</option><option value="subdimension">aldimenzió</option><option value="dimension">fődimenzió</option><option value="source">forrás</option></select></label>
       <div className="flex flex-wrap items-end gap-3 sm:col-span-3 lg:col-span-5">
         <button type="submit" className="min-h-11 rounded border px-4 font-medium">Szűrés</button>
-        <Link className="min-h-11 inline-flex items-center underline" href={`${BASE}?batch=${batchId}&status=all`}>Szűrők törlése</Link>
+        <a className="min-h-11 inline-flex items-center underline" href={`${BASE}?batch=${batchId}&status=all`}>Szűrők törlése</a>
       </div>
     </form>
   )
@@ -52,9 +53,9 @@ export function ItemList({ batchId, filter, groups, mine, canDecide, page }: {
             {g.items.map(i => (
               <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3">
                 {canDecide && <input type="checkbox" name="itemIds" value={i.id} aria-label={`Kijelölés: ${itemName(i)}, ${i.job_family_slug}`} className="h-5 w-5" />}
-                <Link href={hrefWith(batchId, filter, { item: i.id })} className="min-w-0 flex-1 break-words underline-offset-2 hover:underline">
+                <a href={hrefWith(batchId, filter, { item: i.id })} className="min-w-0 flex-1 break-words underline-offset-2 hover:underline">
                   <span className="font-medium">{itemName(i)}</span> <span className="text-sm text-gray-700">· {i.job_family_slug} · {valueLabel(i)}</span>
-                </Link>
+                </a>
                 <span className="text-xs">bizonytalanság: {i.uncertainty ? UNC_HU[i.uncertainty] : '–'}</span>
                 <span className="text-xs">forrás: {sourceLabel(i.source_id ?? '__nincs')}</span>
                 <span className="text-xs rounded border px-2 py-0.5" data-state={itemState(mine.get(i.id))}>{STATE_LABEL_HU[itemState(mine.get(i.id))]}</span>
@@ -64,8 +65,8 @@ export function ItemList({ batchId, filter, groups, mine, canDecide, page }: {
         </div>
       ))}
       <nav aria-label="Lapozás" className="flex flex-wrap gap-4 text-sm">
-        {page.page > 0 && <Link className="underline min-h-11 inline-flex items-center" href={hrefWith(batchId, { ...filter, p: page.page - 1 })}>← Előző oldal</Link>}
-        {page.page + 1 < page.pages && <Link className="underline min-h-11 inline-flex items-center" href={hrefWith(batchId, { ...filter, p: page.page + 1 })}>Következő oldal →</Link>}
+        {page.page > 0 && <a className="underline min-h-11 inline-flex items-center" href={hrefWith(batchId, { ...filter, p: page.page - 1 })}>← Előző oldal</a>}
+        {page.page + 1 < page.pages && <a className="underline min-h-11 inline-flex items-center" href={hrefWith(batchId, { ...filter, p: page.page + 1 })}>Következő oldal →</a>}
       </nav>
       {canDecide && (
         <fieldset className="min-w-0 rounded-xl border p-3 space-y-2"><legend className="font-medium">Tömeges döntés</legend>
@@ -119,7 +120,7 @@ export function BulkPreviewPanel({ batchId, preview, decision, mine, cancelHref 
           <button type="submit" className="min-h-11 rounded bg-blue-700 px-4 py-2 font-medium text-white">Tömeges döntés mentése</button>
         </form>
       )}
-      <p className="text-sm"><Link className="underline" href={cancelHref}>Mégse – vissza a listához</Link></p>
+      <p className="text-sm"><a className="underline" href={cancelHref}>Mégse – vissza a listához</a></p>
     </section>
   )
 }
@@ -202,7 +203,7 @@ export function ImportPreviewPanel({ batchId, imp, items, canDecide, backHref }:
           <button type="submit" className="min-h-11 rounded border px-4">Előnézet elvetése</button>
         </form>
       )}
-      <p className="text-sm"><Link className="underline" href={backHref}>Vissza a listához</Link></p>
+      <p className="text-sm"><a className="underline" href={backHref}>Vissza a listához</a></p>
     </section>
   )
 }

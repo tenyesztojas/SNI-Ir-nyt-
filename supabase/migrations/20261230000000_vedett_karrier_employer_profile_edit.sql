@@ -268,8 +268,8 @@ BEGIN
     IF v_recent >= 5 THEN
       RAISE EXCEPTION 'too_many_profile_requests' USING ERRCODE = '54000';
     END IF;
-    IF v_n.organization_name IS DISTINCT FROM v_emp.organization_name THEN v_fields := v_fields || 'organization_name'; END IF;
-    IF v_n.website_url IS DISTINCT FROM v_emp.website_url THEN v_fields := v_fields || 'website_url'; END IF;
+    IF v_n.organization_name IS DISTINCT FROM v_emp.organization_name THEN v_fields := array_append(v_fields, 'organization_name'::text); END IF;
+    IF v_n.website_url IS DISTINCT FROM v_emp.website_url THEN v_fields := array_append(v_fields, 'website_url'::text); END IF;
     INSERT INTO public.vk_employer_profile_requests
       (employer_id, requested_by, previous_organization_name, previous_website_url, proposed_organization_name, proposed_website_url)
     VALUES (v_emp.id, v_actor, v_emp.organization_name, v_emp.website_url, v_n.organization_name, v_n.website_url)

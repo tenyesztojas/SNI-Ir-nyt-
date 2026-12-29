@@ -40,6 +40,8 @@ const STEPS = [
   { id: 'f17-f18-discovery', path: 'supabase/migrations/20261229000300_vedett_karrier_discovery_plan_saved.sql', kind: 'F17/F18 fejlődési terv, mentett lehetőségek (additív)', depends_on: ['f5-legal-consent', 'f1-atomic'] },
   { id: 'f13-f20-admin-pilot', path: 'supabase/migrations/20261229000400_vedett_karrier_admin_pilot.sql', kind: 'F13 pilotadmin + F20 adminfelület (napló, moderálás, szakértők, additív)', depends_on: ['f13-pilot', 'f9-expert-validation'] },
   { id: 'f21-security-hardening', path: 'supabase/migrations/20261229000500_vedett_karrier_f21_security_hardening.sql', kind: 'F21 biztonsági megerősítés (fióktörlés, profil-tulajdon, additív)', depends_on: ['f9-validation-workspace', 'f13-f20-admin-pilot'] },
+  { id: 'f12-employer-profile-edit', path: 'supabase/migrations/20261230000000_vedett_karrier_employer_profile_edit.sql', kind: 'F12 jóváhagyott munkáltató szervezeti profiljának szerkesztése (ellenőrzési kérelem, napló, additív)', depends_on: ['f1-atomic', 'f5-legal-consent'] },
+  { id: 'f9-validation-search-bulk', path: 'supabase/migrations/20261230000001_vedett_karrier_validation_search_bulk.sql', kind: 'F9 DB-oldali szűrés/lapozás + tömeges TOVABBI_INFO (additív)', depends_on: ['f9-validation-workspace', 'f21-security-hardening'] },
   { id: 'test-feature-flags', path: 'supabase/test-env/karrier/95_local_feature_flags.sql', kind: 'csak helyi teszt: funkciókapcsolók nyitása (productionben tilos)', depends_on: ['f5-legal-consent'] },
 ]
 

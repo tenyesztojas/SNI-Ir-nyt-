@@ -173,12 +173,14 @@ export VK_APP_URL=http://localhost:3000
 step "F11–F13 DB/RLS" $RG scripts/vk-test-env/f11-f13-db-test.mjs
 step "F9 validáció DB/RLS" node scripts/vk-test-env/validation-db-test.mjs --package=$SYN
 step "F9 munkafelület DB/RLS" node scripts/vk-test-env/validation-workspace-db-test-f9.mjs
+step "W2 F12 profil + F9 DB-oldali szűrés/tömeges DB/RLS" node scripts/vk-test-env/w2-f12-f9-db-test.mjs
 step "F17/F18 DB/RLS" node scripts/vk-test-env/discovery-db-test.mjs
 step "F13/F20 admin DB/RLS" node scripts/vk-test-env/admin-pilot-db-test.mjs
 step "F19 preferencialap v2 DB/RLS" node scripts/vk-test-env/preferencialap-v2-db-test.mjs
 step "F21 negatív biztonsági csomag (nyitott kapu)" env E2E_BASE_URL=http://localhost:3000 VK_HTTP_GATE=open node scripts/vk-test-env/security-negative-f21.mjs
 step "Karrier böngészős E2E (valódi CSS)" node scripts/vk-test-env/karrier-browser-e2e-local.mjs --package=$SYN
 step "F9 munkafelület E2E" node scripts/vk-test-env/validation-workspace-e2e-f9.mjs
+step "W2 F12 profilszerkesztés + F9 tömeges további vizsgálat E2E" node scripts/vk-test-env/w2-f12-f9-browser-e2e.mjs
 step "F17/F18 E2E" node scripts/vk-test-env/discovery-browser-e2e.mjs
 step "F13/F20 admin E2E" node scripts/vk-test-env/admin-pilot-browser-e2e.mjs
 step "F11/F16/F19 fejléc + preferencialap E2E" node scripts/vk-test-env/c1-header-pref-e2e.mjs

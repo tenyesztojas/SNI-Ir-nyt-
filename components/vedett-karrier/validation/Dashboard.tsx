@@ -2,7 +2,8 @@
  * F9 – munkafelület áttekintése: saját előrehaladás állapotonként (darab + arány), csomagonként; feldolgozatlan tételek; legutóbbi döntések.
  * Az arány a SZAKÉRTŐI MUNKA előrehaladása, nem a felhasználókról szóló értékelés.
  */
-import Link from 'next/link'
+// F9 #418-javítás (kiegészítő): sima <a> (nem next/link) – azonos jelölő; így az oldal RSC-sorai nem várnak aszinkron kliens-chunkra
+// (a fő javítás az oldal Suspense-határa; részletek: docs/vedett-karrier/f16-f24/W2-F12-F9.md).
 import { ITEM_STATES, STATE_LABEL_HU, DECISION_LABEL_HU, itemState, ratio, type Progress, type ValidationItem, type Filter, type Decision } from '../../../lib/vedett-karrier/validation/model'
 import type { BatchOverviewRow, RecentDecisionRow } from '../../../lib/vedett-karrier/validation/data'
 import { itemName, valueLabel, hrefWith, fmtTime, BASE } from './labels'
@@ -24,7 +25,7 @@ export function Dashboard({ batchId, p, overview, pending, recent, userId, filte
           <tbody>
             {ITEM_STATES.map(s => (
               <tr key={s} className="border-b last:border-0" data-state={s}>
-                <th scope="row" className="py-1 pr-3 text-left font-normal"><Link className="underline" href={hrefWith(batchId, { ...filter, status: s, p: 0 })}>{STATE_LABEL_HU[s]}</Link></th>
+                <th scope="row" className="py-1 pr-3 text-left font-normal"><a className="underline" href={hrefWith(batchId, { ...filter, status: s, p: 0 })}>{STATE_LABEL_HU[s]}</a></th>
                 <td className="py-1 pr-3 text-right tabular-nums">{p[s]}</td>
                 <td className="py-1 text-right tabular-nums">{ratio(p[s], p.total)}%</td>
               </tr>
@@ -41,7 +42,7 @@ export function Dashboard({ batchId, p, overview, pending, recent, userId, filte
             <tbody>
               {overview.map(o => (
                 <tr key={o.batch.id} className="border-b last:border-0">
-                  <th scope="row" className="py-1 pr-3 text-left font-normal"><Link className="underline" href={`${BASE}?batch=${o.batch.id}`} aria-current={o.batch.id === batchId ? 'page' : undefined}>{o.batch.title_hu}</Link>{o.batch.status === 'closed' ? ' (lezárt)' : ''}</th>
+                  <th scope="row" className="py-1 pr-3 text-left font-normal"><a className="underline" href={`${BASE}?batch=${o.batch.id}`} aria-current={o.batch.id === batchId ? 'page' : undefined}>{o.batch.title_hu}</a>{o.batch.status === 'closed' ? ' (lezárt)' : ''}</th>
                   <td className="py-1 pr-3 text-right tabular-nums">{o.total}</td>
                   <td className="py-1 pr-3 text-right tabular-nums">{o.decided}</td>
                   <td className="py-1 text-right tabular-nums">{ratio(o.decided, o.total)}%</td>
@@ -57,10 +58,10 @@ export function Dashboard({ batchId, p, overview, pending, recent, userId, filte
           <h3 className="font-semibold">Feldolgozatlan tételek ({p.pending})</h3>
           {pending.length ? (
             <ul className="mt-1 space-y-1 text-sm">
-              {pending.map(i => <li key={i.id} className="break-words"><Link className="underline" href={hrefWith(batchId, filter, { item: i.id })}>{itemName(i)}</Link> · {i.job_family_slug} · {valueLabel(i)}</li>)}
+              {pending.map(i => <li key={i.id} className="break-words"><a className="underline" href={hrefWith(batchId, filter, { item: i.id })}>{itemName(i)}</a> · {i.job_family_slug} · {valueLabel(i)}</li>)}
             </ul>
           ) : <p className="mt-1 text-sm">Minden tételről döntöttél ebben a csomagban.</p>}
-          {p.pending > 0 && <p className="mt-2 text-sm"><Link className="underline font-medium" href={hrefWith(batchId, { ...filter, status: 'pending', p: 0 })}>Összes feldolgozatlan tétel</Link> · <Link className="underline font-medium" href={hrefWith(batchId, filter, { next: '1' })}>Következő ellenőrizendő tétel →</Link></p>}
+          {p.pending > 0 && <p className="mt-2 text-sm"><a className="underline font-medium" href={hrefWith(batchId, { ...filter, status: 'pending', p: 0 })}>Összes feldolgozatlan tétel</a> · <a className="underline font-medium" href={hrefWith(batchId, filter, { next: '1' })}>Következő ellenőrizendő tétel →</a></p>}
         </div>
         <div>
           <h3 className="font-semibold">Legutóbbi döntések</h3>
@@ -69,7 +70,7 @@ export function Dashboard({ batchId, p, overview, pending, recent, userId, filte
               {recent.map(r => (
                 <li key={r.id} className="break-words">
                   <time dateTime={r.created_at}>{fmtTime(r.created_at)}</time> · {r.expert_user_id === userId ? 'Saját' : 'Másik szakértő'} ·{' '}
-                  <Link className="underline" href={hrefWith(batchId, filter, { item: r.item_id })}>{itemName(r.vk_validation_items)}</Link> ({r.vk_validation_items.job_family_slug}) ·{' '}
+                  <a className="underline" href={hrefWith(batchId, filter, { item: r.item_id })}>{itemName(r.vk_validation_items)}</a> ({r.vk_validation_items.job_family_slug}) ·{' '}
                   {DECISION_LABEL_HU[r.decision as Decision] ?? r.decision} · v{r.version}{r.via_bulk ? ' (tömeges)' : ''}
                 </li>
               ))}
