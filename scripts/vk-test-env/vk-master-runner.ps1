@@ -31,7 +31,7 @@ $script:Quarantined = @(); $script:QuarantineDir = $null
 $ProdBase = '0a57e17a65cead2ac80b9f82a557ed6786d29d18'
 $Deny = @('swrhxhbjkrbjrhlcepjb', 'csyjctsgmmxubibwrapv')
 $results = New-Object System.Collections.ArrayList
-function Mask([string]$t) { if (-not $t) { return $t }; $t = $t -replace 'eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{5,}', 'eyJ***'; $t = $t -replace '(postgres(ql)?://[^:/@\s]+:)[^@\s]+@', '$1***@'; $t -replace '(sb_(secret|publishable)_)[A-Za-z0-9_\-]+', '$1***' }
+function Mask([string]$t) { if (-not $t) { return $t }; $t = $t -replace 'eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{5,}', 'eyJ***'; $t = $t -replace '(postgres(ql)?://[^:/@\s]+:)[^@\s]+@', '$1***@'; $t = $t -replace '("?E2E_[A-Z0-9_]*PASSWORD"?\s*[:=]\s*)"?[^\s",]+', '$1***'; $t -replace '(sb_(secret|publishable)_)[A-Za-z0-9_\-]+', '$1***' }
 function Add-Result($name, $status, $detail) { [void]$results.Add([pscustomobject]@{ Name = $name; Status = $status; Detail = (Mask "$detail") }); Write-Host ("[{0}] {1,-7} {2} {3}" -f (Get-Date -Format HH:mm:ss), $status, $name, (Mask "$detail")) }
 # MINDEN natív parancs ezen megy át (Process API): PS 5.1 alatt az `& exe 2>$null` + ErrorActionPreference=Stop
 # a natív stderr-t NativeCommandError-rá alakítja és megszakít (7b2a6d6 Windows-futás: `git worktree remove` nem létező worktree-n).
@@ -368,6 +368,12 @@ function Write-Report {
     foreach ($x in $script:Sources) { $lines += "| $($x.name) | $($x.status) | $(if ($x.sha256) { $x.sha256 } else { '–' }) | $("$($x.detail)" -replace '\|', '/') |" }
     $lines += ''
   }
+  # a technikai eredménytől KÜLÖN: ezeket semmilyen automatizált lépés nem teljesítheti
+  $lines += @('## Nem technikai kapuk (külön, automatikusan nem teljesíthetők)', '',
+    '- Szakmai (szakértői) validáció: **NINCS** – a futás szintetikus szakértői fiókokkal dolgozik (D3); géppel előállított adat nem minősül szakértőileg validáltnak',
+    '- Jogi jóváhagyás (DPIA, adatkezelési tájékoztató, retention-ütemezés, pilot): **NINCS** (D4) – B és C szakasz: NO-GO',
+    '- Hosztolt Supabase-bizonyíték: **NINCS** (0 Ft feltétel) – a helyi és CI-bizonyíték nem helyettesíti',
+    '- Production: érintetlen (main 0a57e17, production DB, Vercel, Auth, funkciókapuk zárva) – ez a futás nem telepítési engedély', '')
   $lines += @('## Folytatás és saját erőforrások', '',
     "- Ellenőrzőpont (azonos commiton nem ismételt lépések): $(if (@($script:Done).Count) { @($script:Done) -join '; ' } else { 'nincs' }) · újraindítás: ugyanaz a parancs; -Fresh: elölről",
     "- Saját Docker-konténerek (vk-karrier-parity): $(if ($res.Containers.Count) { $res.Containers -join ', ' } else { 'nincs' })",
@@ -381,7 +387,21 @@ function Write-Report {
     repo_node_modules = @{ before = $nmRepoBefore; after = $nmAfter }; quarantine = @($script:Quarantined) }
   [IO.File]::WriteAllText((Join-Path $script:Base 'master-report.json'), ($j | ConvertTo-Json -Depth 5), $Utf8Bom)
 }
-function Stop-Run($msg) { Add-Result 'STOP' 'FAIL' $msg; Write-Report; exit 1 }
+function Write-Diag {
+  # maszkolt diagnosztikai csomag nem PASS futás után: jelentések + naplók (kulcs, jelszó, kapcsolati jelszó maszkolva; credentials/.env soha)
+  try {
+    $dd = Join-Path $script:Base 'diag'; $stg = Join-Path $dd 'master-stage'; Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $stg
+    New-Item -ItemType Directory -Force -Path $stg | Out-Null
+    foreach ($f in 'master-report.md', 'master-report.json', 'e2e-report.md', 'sources-report.json', 'reference-resolve.json', 'uat-report.md') { $p = Join-Path $script:Base $f; if (Test-Path -LiteralPath $p) { Copy-Item -LiteralPath $p $stg } }
+    if (Test-Path -LiteralPath $Logs) { Copy-Item -Recurse -LiteralPath $Logs (Join-Path $stg 'master-logs') }
+    Get-ChildItem -Recurse -File $stg | Where-Object { $_.Name -like 'credentials*' -or $_.Name -like '.env*' -or $_.Extension -in '.zip', '.heapsnapshot' } | Remove-Item -Force
+    foreach ($f in Get-ChildItem -Recurse -File $stg) { [IO.File]::WriteAllText($f.FullName, (Mask ([IO.File]::ReadAllText($f.FullName))), $Utf8) }
+    $zip = Join-Path $dd ("vk-master-diag-" + $ExpectedHead.Substring(0, 7) + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.zip')
+    Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory($stg, $zip)
+    Remove-Item -Recurse -Force $stg; Write-Host "Diagnosztikai csomag (maszkolt): $zip" -ForegroundColor Yellow
+  } catch { Write-Host "INFO: a diagnosztikai csomag nem készült el: $($_.Exception.Message)" }
+}
+function Stop-Run($msg) { Add-Result 'STOP' 'FAIL' $msg; Write-Report; Write-Diag; exit 1 }
 
 if ($ExpectedHead -notmatch '^[0-9a-f]{40}$') { Write-Host 'HIBA: -ExpectedHead 40 jegyű SHA kell'; exit 2 }
 $Repo = (Resolve-Path $Repo).Path
@@ -595,6 +615,7 @@ if ($nmEnd -ne $nmRepoBefore) { Add-Result 'eredeti repó node_modules érintetl
 $fails = @($results | Where-Object { $_.Status -eq 'FAIL' }).Count
 $blk = @($results | Where-Object { $_.Status -in 'BLOCKED', 'BLOCKED_DEPENDENCY', 'SKIP' }).Count
 Write-Host ''
+if ($fails -or $blk) { Write-Diag }
 if ($fails) { Write-Host "ÖSSZESÍTÉS: FAIL ($fails) – jelentés: $(Join-Path $script:Base 'master-report.md')" -ForegroundColor Red; exit 1 }
 if ($blk) { Write-Host "ÖSSZESÍTÉS: NEM TELJES – nincs FAIL, de $blk lépés BLOCKED/SKIP (nem PASS) – jelentés: $(Join-Path $script:Base 'master-report.md')" -ForegroundColor Yellow; exit 3 }
 Write-Host "ÖSSZESÍTÉS: minden lépés PASS – jelentés: $(Join-Path $script:Base 'master-report.md')" -ForegroundColor Green
