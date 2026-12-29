@@ -22,7 +22,15 @@ const consoleErr = []
 for (const path of PAGES) {
   const page = await ctx.newPage()
   page.on('console', m => { if (m.type() === 'error' && /Content Security Policy|CSP/i.test(m.text())) consoleErr.push(`${path}: ${m.text().slice(0, 160)}`) })
-  const resp = await page.goto(app + path, { waitUntil: 'networkidle', timeout: 60000 })
+  let resp = await page.goto(app + path, { waitUntil: 'networkidle', timeout: 60000 })
+  // a middleware percenkénti IP-korlátja (pl. /belepes: 20/perc) egy közvetlenül előtte futó, sok bejelentkezést végző csomag után
+  // 429-et adhat – ez nem CSP-eredmény: a Retry-After szerint (legfeljebb 65 mp) várunk, és EGYSZER újratöltjük; az ellenőrzés változatlan
+  if (resp.status() === 429) {
+    const wait = Math.min(65, Math.max(1, Number((await resp.allHeaders())['retry-after']) || 60))
+    console.log(`INFO: ${path} – HTTP 429 (sebességkorlát), ${wait} mp várakozás után egyszeri újratöltés`)
+    await page.waitForTimeout(wait * 1000)
+    resp = await page.goto(app + path, { waitUntil: 'networkidle', timeout: 60000 })
+  }
   const final = new URL(page.url()).pathname
   const csp = (await resp.allHeaders())['content-security-policy'] ?? ''
   const scriptSrc = (csp.match(/script-src([^;]*)/) ?? [])[1] ?? ''

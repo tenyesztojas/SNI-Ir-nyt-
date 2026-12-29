@@ -29,7 +29,8 @@ interface Props {
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700'
 const BTN = `inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm ${FOCUS}`
-const fmt = (iso: string) => new Date(iso).toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' })
+// rögzített időzóna: a szerver (UTC) és a böngésző ugyanazt a napot írja ki – különben éjfél körül hidratációs eltérés (React #418)
+const fmt = (iso: string) => new Date(iso).toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Europe/Budapest' })
 
 export default function PreferenceDocumentViewer({ doc, highlight = false }: Props) {
   const router = useRouter()

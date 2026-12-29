@@ -63,7 +63,13 @@ async function ctxFor(user, vp = { width: 1280, height: 900 }, extra = {}) {
   const ctx = await browser.newContext({ viewport: vp, ...extra })
   if (user) await ctx.addCookies([cookieFor(user.session)])
   const page = await ctx.newPage()
-  page.on('pageerror', e => consoleErrors.push(e.message.slice(0, 200)))
+  // diagnosztika: VK_CPU_THROTTLE=N / VK_NET_LATENCY_MS=N – CPU-lassítás és hálózati késleltetés (CDP), a lassú CI-gépen jelentkező időzítési versenyek helyi előhozására
+  if (Number(env.VK_CPU_THROTTLE) > 1 || Number(env.VK_NET_LATENCY_MS) > 0) {
+    const cdp = await ctx.newCDPSession(page)
+    if (Number(env.VK_CPU_THROTTLE) > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(env.VK_CPU_THROTTLE) })
+    if (Number(env.VK_NET_LATENCY_MS) > 0) { await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: Number(env.VK_NET_LATENCY_MS), downloadThroughput: -1, uploadThroughput: -1 }) }
+  }
+  page.on('pageerror', e => consoleErrors.push(`${page.url().replace(/\/megosztas\/[^/?#]+/, '/megosztas/<token>')} :: ${e.message.slice(0, 160)}`))
   return { ctx, page }
 }
 
