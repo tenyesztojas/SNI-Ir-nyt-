@@ -282,8 +282,8 @@ export default async function KompatibilitasPage(props: Props) {
 
         {results.length > 0 && (
           <nav aria-label="Nézet" className="mb-4 flex gap-2 text-sm">
-            <Link href={`${base}?nezet=egyszeru`} aria-current={simple ? 'page' : undefined} className={`rounded-full border px-3 py-1 ${simple ? 'bg-sni-brand-teal border-sni-brand-teal' : 'bg-white border-gray-200'}`}>Egyszerű nézet</Link>
-            <Link href={base} aria-current={simple ? undefined : 'page'} className={`rounded-full border px-3 py-1 ${simple ? 'bg-white border-gray-200' : 'bg-sni-brand-teal border-sni-brand-teal'}`}>Részletes nézet</Link>
+            <Link prefetch={false} href={`${base}?nezet=egyszeru`} aria-current={simple ? 'page' : undefined} className={`rounded-full border px-3 py-1 ${simple ? 'bg-sni-brand-teal border-sni-brand-teal' : 'bg-white border-gray-200'}`}>Egyszerű nézet</Link>
+            <Link prefetch={false} href={base} aria-current={simple ? undefined : 'page'} className={`rounded-full border px-3 py-1 ${simple ? 'bg-white border-gray-200' : 'bg-sni-brand-teal border-sni-brand-teal'}`}>Részletes nézet</Link>
           </nav>
         )}
         {results.length > 0 && (
