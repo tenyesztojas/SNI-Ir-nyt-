@@ -6,7 +6,7 @@
 | LOCAL_WINDOWS_VERIFIED | NEM | A Windows CI a unitot, a tsc-t, a lintet, a buildet és a PS 5.1 öntesztet igazolja. A helyi Windows-Docker E2E és az UAT még nem futott (B-01). |
 | HOSTED_VERIFIED | NEM | B-03 |
 | REFERENCE_DATA | BLOCKED | A valódi v0.6 csomag a tulajdonos gépén készül (B-02). A szintetikus csomag nem helyettesíti. |
-| OWNER_DECISION_PENDING | IGEN | B-12 (/belepes akadálymentesség), B-11 (napló-megőrzés), B-13 (TRUNCATE-jog) |
+| OWNER_DECISION_PENDING | IGEN | B-11 (napló-megőrzés, DPIA), B-13 (TRUNCATE-jog, javaslat). A B-12 lezárva. |
 | PROFESSIONAL_VALIDATION_PENDING | IGEN | 0 szakértőileg validált referenciaérték |
 | LEGAL_APPROVAL_PENDING | IGEN | B/C szakasz, DPIA |
 | PRODUCTION_APPROVAL_PENDING | IGEN | Production main 0a57e17 változatlan, a funkciókapuk zárva |
@@ -16,6 +16,6 @@
 - A kötelező F8–F23 funkcionális munkacsomagok implementálva vannak, és LINUX-LOCAL bizonyítékkal rendelkeznek (RTM).
 - Fejlesztésből eredő nyitott blokkoló nincs.
 - **Linux CI zöld a c984d5e commiton:** teljes integrált regresszió friss Docker-stacken, 45 lépés PASS, 0 FAIL. A referenciaadat-E2E SKIP (B-02). Windows CI: zöld.
-- A „TECHNICAL GO WITH EXTERNAL BLOCKERS” állapothoz már csak a tulajdonos döntése szükséges a B-12-ről.
+- A B-12 lezárva: axe 4.14 szerint 24/24 oldal, a /belepes is.
 - Az UAT-kapu (RC_FREEZE, `reference_data_processed`) a valódi v0.6 csomag nélkül zárva marad.
 - A TECHNICAL GO sem jelentene production-telepítési engedélyt.

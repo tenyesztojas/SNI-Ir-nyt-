@@ -13,5 +13,5 @@
 | ~~B-09~~ | ~~Memória-növekedés~~ | – | **LEZÁRVA:** két 5×1000 kéréses futás, élő heap terhelés után visszaáll (~121 MB); szivárgás nincs, a növekedés egyszeri cache-felépülés. |
 | ~~B-10~~ | ~~Közös fejléc 200%~~ | – | **LEZÁRVA (D2):** csak megjelenítés; Család/Útvonal/Karrier fejléce mérve, kontraszt javítva. |
 | B-11 | Adminisztratív naplókban fióktörlés után megmarad a törölt fiók azonosítója (vk_employer_status_events.actor_user_id, vk_employers.status_changed_by, vk_admin_audit_events.target_id) | jogi / DPIA | Megőrzési döntés; a negatív csomag WARN-ként jelzi. |
-| B-12 | A közös `/belepes` oldal axe-hibái (kontraszt ×4, címke nélküli e-mail/jelszó mező) – meglévő, nem a Karrier változtatta | közös platform komponens | Tulajdonosi döntés kell (a D2 csak a fejlécet engedi); a Karrier-felhasználók is ezen jelentkeznek be. |
+| ~~B-12~~ | ~~/belepes akadálymentesség~~ | – | **LEZÁRVA (tulajdonosi döntés 2026-12-29, csak megjelenítés):** a címkék htmlFor/id-vel kötve, a szövegek kontrasztja javítva. axe 4.14: 24/24 oldal; munkáltatói E2E asztali és mobil 17/17. |
 | B-13 | `anon`/`authenticated` TRUNCATE-jog sok táblán (Supabase-alapértelmezés, PostgREST-en nem elérhető) | keményítési javaslat | Több modult érint – tulajdonosi döntés. |

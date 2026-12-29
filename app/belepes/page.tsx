@@ -88,7 +88,7 @@ export default function LoginPage(
           {iosNative === false && (
             <div className="mt-5 flex items-center gap-3">
               <div className="h-px flex-1 bg-gray-200" />
-              <span className="text-xs font-medium uppercase tracking-wide text-gray-400">vagy</span>
+              <span className="text-xs font-medium uppercase tracking-wide text-gray-600">vagy</span>
               <div className="h-px flex-1 bg-gray-200" />
             </div>
           )}
@@ -96,7 +96,7 @@ export default function LoginPage(
       ) : (
         <>
           <h1 className="text-2xl font-extrabold text-gray-900">Üdv a VédettSaroknál</h1>
-          <p className="mt-1.5 text-sm text-gray-500">
+          <p className="mt-1.5 text-sm text-gray-600">
             Lépj be e-maillel vagy regisztrálj új fiókot.
           </p>
 
@@ -108,7 +108,7 @@ export default function LoginPage(
           {iosNative === false && (
             <div className="mt-5 flex items-center gap-3">
               <div className="h-px flex-1 bg-gray-200" />
-              <span className="text-xs font-medium uppercase tracking-wide text-gray-400">vagy</span>
+              <span className="text-xs font-medium uppercase tracking-wide text-gray-600">vagy</span>
               <div className="h-px flex-1 bg-gray-200" />
             </div>
           )}
@@ -157,18 +157,18 @@ export default function LoginPage(
             ) : mode === "belepes" ? (
               <form action={signInFormAction} onSubmit={() => trackVedettRouteEvent("login_started", { authState: "anonymous" })} className="flex flex-col gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Email</label>
-                  <input type="email" name="email" className="input-field mt-1.5" required />
+                  <label htmlFor="login-email" className="block text-sm font-medium text-gray-700">Email</label>
+                  <input id="login-email" type="email" name="email" className="input-field mt-1.5" required />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Jelszó</label>
-                  <input type="password" name="password" className="input-field mt-1.5" required minLength={6} />
+                  <label htmlFor="login-password" className="block text-sm font-medium text-gray-700">Jelszó</label>
+                  <input id="login-password" type="password" name="password" className="input-field mt-1.5" required minLength={6} />
                 </div>
                 {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
                 <input type="hidden" name="next" value={safeNext} />
                 <SubmitButton label="Belépés" />
-                <p className="text-center text-xs text-gray-400">
-                  <a href="/elfelejtett-jelszo" className="text-sni-brand-teal hover:underline focus:outline-none focus:ring-2 focus:ring-sni-brand-teal rounded">
+                <p className="text-center text-xs text-gray-600">
+                  <a href="/elfelejtett-jelszo" className="font-medium text-teal-800 underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-sni-brand-teal rounded">
                     Elfelejtetted a jelszavad?
                   </a>
                 </p>
@@ -176,16 +176,16 @@ export default function LoginPage(
             ) : (
               <form action={signUpFormAction} onSubmit={() => trackVedettRouteEvent("registration_started", { authState: "anonymous" })} className="flex flex-col gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Becenév</label>
-                  <input name="displayName" className="input-field mt-1.5" placeholder="Pl. Anna" required />
+                  <label htmlFor="signup-displayname" className="block text-sm font-medium text-gray-700">Becenév</label>
+                  <input id="signup-displayname" name="displayName" className="input-field mt-1.5" placeholder="Pl. Anna" required />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Email</label>
-                  <input type="email" name="email" className="input-field mt-1.5" required />
+                  <label htmlFor="signup-email" className="block text-sm font-medium text-gray-700">Email</label>
+                  <input id="signup-email" type="email" name="email" className="input-field mt-1.5" required />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Jelszó</label>
-                  <input type="password" name="password" className="input-field mt-1.5" required minLength={6} />
+                  <label htmlFor="signup-password" className="block text-sm font-medium text-gray-700">Jelszó</label>
+                  <input id="signup-password" type="password" name="password" className="input-field mt-1.5" required minLength={6} />
                 </div>
 
                 {/* Közösségi csatlakozás opt-in (VU módban rejtve) */}
@@ -213,8 +213,8 @@ export default function LoginPage(
                   {joinCommunity && (
                     <div className="ml-7 space-y-3 border-t border-sni-brand-teal/20 pt-3">
                       <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Szerepkör</label>
-                        <select
+                        <label htmlFor="signup-role" className="block text-xs font-medium text-gray-600 mb-1">Szerepkör</label>
+                        <select id="signup-role"
                           name="communityRole"
                           value={communityRole}
                           onChange={(e) => setCommunityRole(e.target.value)}
@@ -227,15 +227,15 @@ export default function LoginPage(
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Település *</label>
-                        <input
+                        <label htmlFor="signup-city" className="block text-xs font-medium text-gray-600 mb-1">Település *</label>
+                        <input id="signup-city"
                           name="communityCity"
                           value={communityCity}
                           onChange={(e) => setCommunityCity(e.target.value)}
                           className="input-field text-sm"
                           placeholder="pl. Budapest"
                         />
-                        <p className="mt-1 text-xs text-gray-400">
+                        <p className="mt-1 text-xs text-gray-600">
                           Csak város/kerület szinten jelensz meg — pontos cím nem látható.
                         </p>
                       </div>
@@ -271,7 +271,7 @@ export default function LoginPage(
         )}
       </div>
 
-      <p className="mt-6 text-center text-xs text-gray-400">
+      <p className="mt-6 text-center text-xs text-gray-600">
         A hírlevélről bármikor leiratkozhatsz a profilodban.
       </p>
     </div>
