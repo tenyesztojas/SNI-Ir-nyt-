@@ -50,7 +50,13 @@
       "internal_aggregate": "2087 PASS, 0 FAIL, 2 SKIP (Karrieriránytű – nincs valódi referenciacsomag), 50 N/A",
       "reference_e2e": "szintetikus 20/20; valódi csomaggal SKIP",
       "ps_selftests": "worktree 58/58, felderítés 7/7 (pwsh 7, nem PS 5.1)",
-      "windows_diag_zip": "nem érkezett meg ebbe a munkamenetbe"
+      "windows_diag_zip": "nem érkezett meg ebbe a munkamenetbe",
+      "ci": {
+        "linux": "52585917756 success (45 PASS, 0 FAIL, 3 SKIP)",
+        "windows": "52585917776 success (PS 5.1 59/59 + 7/7, unit 813/813)",
+        "code_commit": "5e5e1cb",
+        "rc_freeze": "639 fájl"
+      }
     }
   },
   "workpackages": {

@@ -139,6 +139,13 @@ hiányzott a Windows E2E-futtatóból. Mindkettő javítva; a teljes manifest ut
 
 **Production 0a57e17 kompatibilitás:** a séma nem változott, a B-07 bizonyíték érvényes.
 
+## CI (kódcommit 5e5e1cb)
+- Linux CI 52585917756: success – 45 PASS, 0 FAIL, 3 SKIP (2 privát referenciacsomag, 1 O*NET-fájl nincs a CI-ben); unit 813/813;
+  F12 413/0/0; F21 389/0; belső összesítés 2070 PASS / 0 FAIL / 2 SKIP.
+- Windows CI 52585917776: success – Windows PowerShell 5.1: worktree 59/59, felderítés 7/7; unit 813/813; tsc, lint, build.
+  Ez NEM natív helyi Windows-Docker futás (B-01). A manifest-hash a Windows-checkout CRLF-sorvégei miatt eltér, a tartalom azonos.
+- RC_FREEZE: 639 fájl (alkalmazáskód, összes migráció, tesztek, futtatók, manifestek, munkafolyamatok, lockfile), alap 5e5e1cb.
+
 ## Döntés
 - **Technikai:** NO-GO, amíg a natív Windows Docker-futás az új RC-n teljes PASS-t nem ad. Kötelező kör: valódi v0.5 + O*NET 31.0
   → v0.6 építés/import/ellenőrzés, referencia-E2E, 12 forgatókönyv, belső összesítés PASS, UAT-kapu.

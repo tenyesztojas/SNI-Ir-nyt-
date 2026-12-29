@@ -1,0 +1,18 @@
+{
+  "evidence": {
+    "code_commit": "5e5e1cb – a befagyasztó commit csak dokumentációt és az RC_FREEZE.json-t adja hozzá; a files_sha256 alá eső fájlok bájtra azonosak",
+    "ci_linux": { "run_id": 52585917756, "commit": "5e5e1cb", "result": "success", "summary": "teljes integrált regresszió friss Docker-stacken: 45 PASS, 0 FAIL, 3 SKIP (2: privát referenciacsomag hiánya – B-02; 1: hivatalos O*NET 31.0 nincs a CI-ben); unit 813/813 (közös manifest); F21 389/0/3 WARN; 12 forgatókönyv 413/0/0/50 N/A, axe 30 oldal 0 serious; belső összesítés 2070 PASS / 0 FAIL / 2 SKIP" },
+    "ci_windows": { "run_id": 52585917776, "commit": "5e5e1cb", "result": "success", "summary": "Windows PowerShell 5.1.26100: worktree-biztonság 59/59, RC-indító felderítés 7/7; unit 813/813 (közös manifest); tsc, lint, next build PASS. NEM natív helyi Windows-Docker futás." },
+    "linux_local": { "commit": "5e5e1cb előtti munkafa (azonos tartalom)", "summary": "valódi O*NET 31.0 forráskompatibilitás 17/17 (hivatalos ZIP, SHA256 6883548A…), preflight 21/21 elem 0 hiba, pipeline CLI kétszer bájtazonos; friss stack: minden lépés PASS (unit a javítás után 813/813); F16 228/228; CSP 22/22; beágyazott worktree build szülő-lockfile-lal PASS" },
+    "windows_native_f8f16f7": { "master_run": "802c0159d07840e19eaebf9d75c5f5df", "e2e_run": "c30513ada57344d286a312ca750203f5", "result": "TECHNICAL NO-GO (3 FAIL, 1 BLOCKED) – F25-ben javítva; az f8f16f7 PASS-ai az új RC-re NEM öröklődnek", "diag_zip": "nem érkezett meg ebbe a munkamenetbe" }
+  },
+  "open_critical_items": [],
+  "external_blockers": [
+    "B-01 natív helyi Windows-Docker futás + UAT az F25 RC-n (tulajdonosi gép)",
+    "B-02 valódi v0.6 referenciaadat (privát v0.5 a tulajdonos gépén; O*NET 31.0 kompatibilis)",
+    "B-03 hosztolt Supabase-bizonyíték (0 Ft feltétel)",
+    "B-05 jogi kapuk (B/C, DPIA)",
+    "B-14 React #418 megfigyelés (nyitott)",
+    "B-15 F12 GoTrue-504 gyökérok megerősítése a Windows-futáson"
+  ]
+}
