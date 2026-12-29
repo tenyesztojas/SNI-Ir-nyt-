@@ -47,6 +47,42 @@
         }
       }
     },
+    "job_family_occupation_mapping": {
+      "type": "array",
+      "description": "F8 (opcionális): munkakörcsalád → foglalkozás megfeleltetés. Fő O*NET-SOC/ISCO-08 jelölt + RANGSOR NÉLKÜLI alternatív jelöltek indoklással és bizonytalansággal. Csak tájékoztató forráskövetés: értéket nem választ, az import nem írja adatbázisba; a validációs tételekben a forrásérték mellett jelenik meg.",
+      "items": {
+        "type": "object",
+        "required": ["job_family_slug", "basis", "primary", "primary_uncertainty", "primary_rationale_hu", "alternatives_status", "alternatives"],
+        "additionalProperties": false,
+        "properties": {
+          "job_family_slug": { "type": "string" },
+          "basis": { "enum": ["crosswalk_file", "v05_source_occupation_codes", "no_crosswalk"] },
+          "primary": {
+            "type": "object", "required": ["onet_soc", "isco08"], "additionalProperties": false,
+            "properties": {
+              "onet_soc": { "type": "array", "items": { "type": "string", "pattern": "^\\d{2}-\\d{4}\\.\\d{2}$" } },
+              "isco08": { "type": "array", "items": { "type": "string", "pattern": "^\\d{1,4}$" } }
+            }
+          },
+          "primary_uncertainty": { "enum": ["low", "medium", "high"] },
+          "primary_rationale_hu": { "type": "string", "pattern": "\\S" },
+          "alternatives_status": { "enum": ["assessed", "not_assessed"] },
+          "alternatives": {
+            "type": "array",
+            "description": "rangsor nélkül; kanonikus sorrend: rendszer, majd kód (a sorrend nem preferencia)",
+            "items": {
+              "type": "object", "required": ["system", "code", "rationale_hu", "uncertainty"], "additionalProperties": false,
+              "properties": {
+                "system": { "enum": ["onet_soc", "isco08"] },
+                "code": { "type": "string", "pattern": "^(\\d{2}-\\d{4}\\.\\d{2}|\\d{1,4})$" },
+                "rationale_hu": { "type": "string", "pattern": "\\S" },
+                "uncertainty": { "enum": ["low", "medium", "high"] }
+              }
+            }
+          }
+        }
+      }
+    },
     "job_family_env_profile": {
       "type": "array",
       "items": {

@@ -9,11 +9,12 @@
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { sha256, validationRows } from './reference-pipeline-v06.mjs'
+import { reviewSourceValue, mappingIndex } from './reference-mapping.mjs'
 
 export function itemsFromPackage(data, subDims, classify) {
   const [head, ...rows] = validationRows(data, subDims, classify)
   const ix = Object.fromEntries(head.map((h, i) => [h, i]))
-  const envBy = new Map(), skillBy = new Map()
+  const envBy = new Map(), skillBy = new Map(), mi = mappingIndex(data)   // F8: fő jelölt + alternatívák a forrásérték mellett
   for (const f of data.job_family_env_profile) for (const e of f.entries) envBy.set(`${f.job_family_slug}|${e.sub_dimension_code}`, e)
   for (const r of data.job_family_skills) skillBy.set(`${r.job_family_slug}|${r.skill_code}`, r)
   return rows.map(r => {
@@ -25,7 +26,7 @@ export function itemsFromPackage(data, subDims, classify) {
       sub_dimension_code: env ? r[ix.aldimenzio] : null, skill_code: env ? null : r[ix.aldimenzio],
       proposed_value: value === null || value === undefined ? null : JSON.stringify(value), data_status: env ? src.status : 'value',
       provenance_kind: p.kind ?? 'unknown', source_id: p.source_id ?? null, source_element: p.source_element ?? null,
-      source_value: p.source_value === undefined ? null : JSON.stringify(p.source_value), transformation: p.transformation ?? null,
+      source_value: (sv => sv === undefined ? null : JSON.stringify(sv))(reviewSourceValue(p.source_value, mi.get(r[ix.munkakorcsalad]))), transformation: p.transformation ?? null,
       uncertainty: p.uncertainty ?? null, method_category: env && r[ix.v06_kategoria] ? Number(r[ix.v06_kategoria]) : null,
       notes: p.notes ?? null, row_checksum: r[ix.sor_ellenorzo] }
   })

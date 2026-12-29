@@ -168,6 +168,8 @@ step "preferencia-fixture (valódi trigger)" node scripts/vk-test-env/preference
 # F8–F21 integrált csomagok (DB/RLS, negatív, böngészős E2E desktop+mobil+axe) – szintetikus adat, saját tagelt fiókok, sorosan
 step "F8 szintetikus v0.6 csomag" node scripts/vk-test-env/f8-synthetic-package.mjs
 SYN=.vk-test-env/f8-synthetic/out/vk-reference-data-v0.6.0.json
+step "F8 lefedettség v0.5→v0.6 (szintetikus bemenet, SZINTETIKUS jelöléssel)" node scripts/vk-test-env/reference-coverage-audit.mjs --compare --v05=.vk-test-env/f8-synthetic/input/base.json --v06=$SYN --out=.vk-test-env/f8-synthetic/audit-v05-v06
+step "F8 alternatív jelöltek: import → validációs köteg → tételek (DB/RLS, tranzakcióban izolált)" node scripts/vk-test-env/reference-alternatives-db-test.mjs
 RG="node --import ./scripts/vk-test-env/render/register.mjs"
 export VK_APP_URL=http://localhost:3000 E2E_BASE_URL=http://localhost:3000
 step "F11–F13 DB/RLS" $RG scripts/vk-test-env/f11-f13-db-test.mjs

@@ -18,6 +18,7 @@ import { pathToFileURL } from 'node:url'   // Windows-biztos főmodul-ellenőrz�
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { assertKarrierTestTarget, need, main, GuardError } from './_guard.mjs'
+import { validateMappingSection } from './reference-mapping.mjs'
 
 const SCHEMA = JSON.parse(readFileSync(new URL('../../docs/vedett-karrier/f3/reference-import.schema.json', import.meta.url), 'utf8'))
 
@@ -90,6 +91,8 @@ export function validateContent(data, ref) {
       if (sub.value_type === 'frequency' && !(sub.frequency_options ?? []).includes(v)) errors.push(`${q}: ismeretlen gyakoriság: ${v}`)
     })
   })
+  for (const [i, m] of (data.job_family_occupation_mapping ?? []).entries())
+    if (!ref.families.has(m.job_family_slug)) errors.push(`$.job_family_occupation_mapping[${i}]: ismeretlen munkakörcsalád: ${m.job_family_slug}`)
   return errors
 }
 
@@ -111,6 +114,9 @@ export async function runImport({ file, apply, client, failAfterSkills = false }
   try { data = JSON.parse(raw) } catch (e) { return { ok: false, errors: [`Érvénytelen JSON: ${e.message}`] } }
   const schemaErrors = validateSchema(data)
   if (schemaErrors.length) return { ok: false, errors: schemaErrors }
+  // F8 megfeleltetés-szakasz (opcionális): tartalmi sémakapu; adatbázisba nem íródik (csak forráskövetés / validációs tétel)
+  const mappingErrors = validateMappingSection(data)
+  if (mappingErrors.length) return { ok: false, errors: mappingErrors }
   const ref = await loadReference(client)
   const errors = validateContent(data, ref)
   if (errors.length) return { ok: false, errors }

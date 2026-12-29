@@ -495,19 +495,35 @@ if ($Uat) {
     $date = (Get-Date).ToString('yyyy-MM-dd'); $hashes = @(); $rc = 0
     foreach ($k in 1, 2) {   # kétszeri futtatás: bájtazonos kimenet = reprodukálható
       $o = Join-Path $script:Base "reference\v06-out$k"; $log = Join-Path $Logs "v06-$k.log"
-      $rc = Invoke-Native 'node' @('scripts/vk-test-env/reference-pipeline-v06.mjs', "--base=$baseJson", "--onet-dir=$od", "--crosswalk=$cw", '--version=0.6.0', "--date=$date", "--out=$o") $Wt 900 $log "v0.6 pipeline ($k)"
+      # a pipeline a végső forrásfeloldással kezd (hash, O*NET-provenance, licenc, séma): 3 = BLOCKED pontos okkal, 1 = FAIL
+      $rc = Invoke-Native 'node' @('scripts/vk-test-env/reference-pipeline-v06.mjs', "--base=$baseJson", "--onet-dir=$od", "--onet-zip=$($on.path)", "--crosswalk=$cw", '--version=0.6.0', "--date=$date", "--out=$o") $Wt 900 $log "v0.6 pipeline ($k)"
       if ($rc -ne 0) { break }
       $hashes += (Get-FileHash (Join-Path $o 'vk-reference-data-v0.6.0.json') -Algorithm SHA256).Hash
     }
-    if ($rc -ne 0) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'FAIL' "$(Last-Match $log '(STOP|SCHEMA|hiba)') · master-logs\$(Split-Path -Leaf $log)" }
+    if ($rc -eq 3) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'BLOCKED' "$(Last-Match $log 'F8 forrásfeloldás') · master-logs\$(Split-Path -Leaf $log)" }
+    elseif ($rc -ne 0) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'FAIL' "$(Last-Match $log '(F8 forrásfeloldás: FAIL|STOP|SCHEMA|hiba)') · master-logs\$(Split-Path -Leaf $log)" }
     elseif ($hashes[0] -ne $hashes[1]) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'FAIL' "nem reprodukálható: $($hashes[0].Substring(0,12)) ≠ $($hashes[1].Substring(0,12))" }
     else {
       $script:V06 = Join-Path $script:Base 'reference\v06-out1\vk-reference-data-v0.6.0.json'
       # a böngészős/DB-lépések a worktree-ben is lássák (gitignore-olt másolat)
       $wtRef = Join-Path $Wt '.vk-test-env\reference\v06-out1'; New-Item -ItemType Directory -Force -Path $wtRef | Out-Null; Copy-Item -Force (Join-Path $script:Base 'reference\v06-out1\*') $wtRef
       Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'PASS' "vk-reference-data-v0.6.0.json · SHA256 $($hashes[0]) · kétszer futtatva bájtazonos · séma PASS · családok→SOC: $(if ($cw -eq 'from-base') { 'v0.5 forráskövetéséből' } else { 'crosswalk-v06.json' }) · $(Last-Match (Join-Path $Logs 'v06-1.log') 'csomag-sha256') · NEM VALIDÁLT (szakértői validáció szükséges)"
+      # lefedettségi jelentés v0.5 → v0.6 (determinisztikus, offline; kimenet: reference\audit-v05-v06)
+      $log = Join-Path $Logs 'coverage-v05-v06.log'
+      $rc = Invoke-Native 'node' @('scripts/vk-test-env/reference-coverage-audit.mjs', '--compare', "--v05=$baseJson", "--v06=$($script:V06)", "--out=$(Join-Path $script:Base 'reference\audit-v05-v06')") $Wt 600 $log 'lefedettség v0.5→v0.6'
+      Add-Result 'F8 lefedettségi jelentés v0.5 → v0.6' $(switch ($rc) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "$(Last-Match $log 'LEFEDETTSÉG|BLOCKED') · master-logs\coverage-v05-v06.log"
     }
-  } else { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'BLOCKED' 'hiányzó vagy hibás bemenet: v0.5 (ZIP vagy feldolgozott JSON) és/vagy O*NET 31.0 (db_31_0_text.zip; -FetchOnet a hivatalos forrásból) – lásd sources-report.json; mesterséges érték nem készül' }
+  } else {
+    # pontos, tulajdonosnak érthető ok a Node-oldali forrásfeloldásból (hiányzó forrás → BLOCKED, sérült → FAIL; hamis PASS nincs)
+    $v05 = @($script:Sources | Where-Object { $_.id -eq 'v05' -and $_.path })[0]; $on = @($script:Sources | Where-Object { $_.id -eq 'onet' -and $_.path })[0]
+    $ra = @('scripts/vk-test-env/reference-pipeline-v06.mjs', '--resolve-sources', "--report=$(Join-Path $script:Base 'reference-resolve.json')")
+    if ($v05) { $ra += $(if ($v05.path -like '*.zip') { "--base-zip=$($v05.path)" } else { "--base=$($v05.path)" }) }
+    if ($on) { $ra += "--onet-zip=$($on.path)" }
+    $log = Join-Path $Logs 'resolve-sources.log'
+    $rc = Invoke-Native 'node' $ra $Wt 300 $log 'forrásfeloldás'
+    $why = Last-Match $log 'F8 forrásfeloldás'; if ($rc -eq 0) { $why = "a forráskereső nem jelölte használhatónak a bemenetet (lásd sources-report.json) · $why" } elseif (-not $why) { $why = 'hiányzó vagy hibás bemenet: v0.5 és/vagy O*NET 31.0 – lásd sources-report.json' }
+    Add-Result 'F8.4 v0.6 csomag valódi forrásokból' $(if ($rc -eq 1) { 'FAIL' } else { 'BLOCKED' }) "$why · mesterséges érték nem készül · master-logs\resolve-sources.log"
+  }
 
   # unit + TypeScript
   Checkpointed 'Karrier unit-regresszió' {
