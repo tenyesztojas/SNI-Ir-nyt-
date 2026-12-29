@@ -31,6 +31,7 @@ import {
 } from '../../../../lib/vedett-karrier/compatibility/data'
 import type { CompatibilityResult } from '../../../../lib/vedett-karrier/types'
 import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
+import { KarrierFlowNav, KarrierNextStep } from '@/components/vedett-karrier/KarrierFlowNav'
 import ExplainedSummary from '../../../../components/vedett-karrier/compatibility/ExplainedSummary'
 
 interface Props {
@@ -146,8 +147,10 @@ export default async function KompatibilitasPage(props: Props) {
   if (!profileData) {
     return (
       <div className="min-h-screen bg-gray-50">
-        <div className="max-w-2xl mx-auto px-4 py-16 text-center">
-          <p className="text-xs text-gray-500 uppercase tracking-wide mb-2">Védett Karrier</p>
+        <div className="max-w-2xl mx-auto px-4 py-8">
+          <KarrierFlowNav current="lehetosegek" sub="Kompatibilitási Térkép" />
+          <div className="py-8 text-center">
+          <p className="text-xs text-gray-600 uppercase tracking-wide mb-2">Védett Karrier</p>
           <h1 className="text-xl font-bold text-gray-900 mb-4">Kompatibilitási Térkép</h1>
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 mb-6">
             <p className="text-sm text-amber-800 mb-4">
@@ -160,6 +163,9 @@ export default async function KompatibilitasPage(props: Props) {
               Munkaprofil kitöltése →
             </Link>
           </div>
+          </div>
+          <KarrierNextStep from="lehetosegek" primary={{ href: '/vedett-karrier/munkaprofil', label: 'Tovább: Munkaprofil' }}
+            extra={{ href: '/vedett-karrier/lehetosegek', label: 'Vissza a munkalehetőségekhez' }} />
         </div>
       </div>
     )
@@ -229,6 +235,7 @@ export default async function KompatibilitasPage(props: Props) {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-3xl mx-auto px-4 py-8">
+        <KarrierFlowNav current="lehetosegek" sub="Kompatibilitási Térkép" />
 
         {/* Header */}
         <div className="mb-6">
@@ -450,6 +457,12 @@ export default async function KompatibilitasPage(props: Props) {
             A munka körülményeinek megtekintése →
           </Link>
         </div>
+
+        <KarrierNextStep from="lehetosegek" extra={[
+          { href: '/vedett-karrier/karrieriranytu/mentett-lehetosegek', label: 'Mentett lehetőségeim' },
+          { href: '/vedett-karrier/munkaprofil', label: 'Munkaprofil módosítása' },
+          { href: '/vedett-karrier/lehetosegek', label: 'Vissza a munkalehetőségekhez' },
+        ]} />
 
       </div>
     </div>

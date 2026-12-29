@@ -12,6 +12,7 @@ import { freshnessOf, formatDateHu, missingInfoOf } from '@/lib/vedett-karrier/d
 import { updateSavedNote, unsaveOpportunity } from '@/lib/vedett-karrier/discovery/actions'
 import { VKMM_SUB_DIMENSIONS } from '@/lib/vedett-karrier/seed/vkmm-seed'
 import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
+import { KarrierFlowNav, KarrierNextStep } from '@/components/vedett-karrier/KarrierFlowNav'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Mentett lehetőségeim' }
@@ -31,6 +32,7 @@ export default async function MentettPage(props: Props) {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
+      <KarrierFlowNav current="lehetosegek" sub="Mentett lehetőségeim" />
       <p className="text-sm"><Link href="/vedett-karrier/lehetosegek" className="font-medium text-teal-800 underline">← Munkalehetőségek</Link></p>
       <header className="space-y-2">
         <h1 className="text-2xl font-bold text-gray-900">Mentett lehetőségeim</h1>
@@ -85,6 +87,8 @@ export default async function MentettPage(props: Props) {
           </ul>
         </>
       )}
+
+      <KarrierNextStep from="lehetosegek" extra={[{ href: '/vedett-karrier/lehetosegek', label: 'Munkalehetőségek böngészése' }, { href: '/vedett-karrier/karrieriranytu', label: 'Karrieriránytű' }]} />
     </div>
   )
 }

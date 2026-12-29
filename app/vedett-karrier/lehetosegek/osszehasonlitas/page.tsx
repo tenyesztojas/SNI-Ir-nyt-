@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { loadOpportunitiesByIds } from '@/lib/vedett-karrier/discovery/opportunity-data'
 import { parseCompareIds, comparisonRows, freshnessOf, formatDateHu, missingInfoOf, EMPLOYMENT_LABEL_HU } from '@/lib/vedett-karrier/discovery/opportunity-search'
 import { VKMM_SUB_DIMENSIONS } from '@/lib/vedett-karrier/seed/vkmm-seed'
+import { KarrierFlowNav, KarrierNextStep } from '@/components/vedett-karrier/KarrierFlowNav'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Munkalehetőségek összehasonlítása – Védett Karrier' }
@@ -25,9 +26,12 @@ export default async function OppComparePage(props: Props) {
   if (items.length < 2) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-10 space-y-4">
+        <KarrierFlowNav current="lehetosegek" sub="Összehasonlítás" />
         <h1 className="text-2xl font-semibold text-gray-900">Munkalehetőségek összehasonlítása</h1>
         <p role="alert" className="text-sm text-gray-800">Az összehasonlításhoz legalább 2 (legfeljebb 3) elérhető lehetőséget jelölj ki a listában.</p>
         <Link href="/vedett-karrier/lehetosegek" className="text-sm font-medium text-teal-800 underline">← Vissza a munkalehetőségekhez</Link>
+        <KarrierNextStep from="lehetosegek" primary={{ href: '/vedett-karrier/lehetosegek', label: 'Lehetőségek kijelölése' }}
+          extra={{ href: '/vedett-karrier/karrieriranytu/mentett-lehetosegek', label: 'Mentett lehetőségeim' }} />
       </div>
     )
   }
@@ -43,6 +47,7 @@ export default async function OppComparePage(props: Props) {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-10 space-y-6">
+      <KarrierFlowNav current="lehetosegek" sub="Összehasonlítás" />
       <p className="text-sm"><Link href="/vedett-karrier/lehetosegek" className="font-medium text-teal-800 underline">← Vissza a munkalehetőségekhez</Link></p>
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold text-gray-900">Munkalehetőségek egymás mellett</h1>
@@ -82,6 +87,11 @@ export default async function OppComparePage(props: Props) {
           </section>
         ))}
       </div>
+
+      <KarrierNextStep from="lehetosegek" extra={[
+        { href: '/vedett-karrier/karrieriranytu/mentett-lehetosegek', label: 'Mentett lehetőségeim' },
+        { href: '/vedett-karrier/lehetosegek', label: 'Vissza a munkalehetőségekhez' },
+      ]} />
     </div>
   )
 }

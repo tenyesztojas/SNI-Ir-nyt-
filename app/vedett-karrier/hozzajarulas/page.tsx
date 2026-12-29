@@ -19,7 +19,8 @@ export default async function HozzajarulasPage(props: { searchParams: Promise<{ 
   const { data: { user } } = await supabase.auth.getUser()
   const next = sanitizeReturnTo(searchParams.next ?? '')
   if (!user) redirect(`/belepes?next=${encodeURIComponent(`/vedett-karrier/hozzajarulas?next=${next}`)}`)
-  const s = await getKarrierConsentStatus(user.id)
+  // F16: nincs loading.tsx (a bejelentkezési 307-et 200-as meta-refresh-re rontotta) és Suspense sem: a nyilatkozat-űrlap
+  // ugyanerre az oldalra irányít vissza, ami Suspense-határon belül nem mindig véglegesül (lásd lehetosegek/page.tsx)
   return (
     <div className="max-w-2xl mx-auto px-4 py-10 space-y-5">
       <h1 className="text-2xl font-bold text-gray-900">Védett Karrier – mielőtt elkezded</h1>
@@ -33,19 +34,28 @@ export default async function HozzajarulasPage(props: { searchParams: Promise<{ 
         A dokumentumok tervezetek (VK-ASZF-1.0, VK-PRIV-1.0); hatálybalépésük az éles jóváhagyáskor történik.
       </p>
       {searchParams.visszavonva && <p role="status" className="text-sm text-teal-700">A hozzájárulást visszavontad, az adataidat töröltük.</p>}
-      {!s.open ? (
-        <p className="text-sm text-gray-700">{KARRIER_PERSONAL_CLOSED_MESSAGE}</p>
-      ) : !s.access ? (
-        <TermsForm next={next} />
-      ) : !s.personalization ? (
-        <PersonalizationForm next={next} />
-      ) : (
-        <>
-          <p className="text-sm text-gray-700">A személyre szabás be van kapcsolva. <Link className="underline" href={next}>Tovább</Link></p>
-          <WithdrawForm />
-        </>
-      )}
-      <p className="text-sm"><Link href="/vedett-karrier/lehetosegek" className="underline">Nyilvános munkalehetőségek böngészése</Link></p>
+      <ConsentState userId={user.id} next={next} />
+      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        <li><Link href="/vedett-karrier/lehetosegek" className="underline">Nyilvános munkalehetőségek böngészése</Link></li>
+        <li><Link href="/vedett-karrier/munkakorcsaladok" className="underline">Munkakörtípusok</Link></li>
+        <li><Link href="/vedett-karrier" className="underline">Vissza a Védett Karrier kezdőoldalára</Link></li>
+      </ul>
     </div>
+  )
+}
+
+async function ConsentState({ userId, next }: { userId: string; next: string }) {
+  const s = await getKarrierConsentStatus(userId)
+  return !s.open ? (
+    <p className="text-sm text-gray-700">{KARRIER_PERSONAL_CLOSED_MESSAGE}</p>
+  ) : !s.access ? (
+    <TermsForm next={next} />
+  ) : !s.personalization ? (
+    <PersonalizationForm next={next} />
+  ) : (
+    <>
+      <p className="text-sm text-gray-700">A személyre szabás be van kapcsolva. <Link className="underline" href={next}>Tovább</Link></p>
+      <WithdrawForm />
+    </>
   )
 }

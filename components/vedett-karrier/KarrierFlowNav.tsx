@@ -23,12 +23,16 @@ export const KARRIER_STEPS: { key: KarrierStepKey; label: string; href: string; 
     why: 'Ha szeretnéd, egy rövid összefoglalót oszthatsz meg arról, mi segít a munkában.' },
 ]
 
-export function KarrierFlowNav({ current }: { current: KarrierStepKey }) {
+/**
+ * `sub`: az aktuális lépésen belüli aloldal neve (pl. „Mentett lehetőségeim”) – a „Hol tartok?” sorban jelenik meg,
+ * a lépésjelzőben a szülőlépés kapja az aria-current="step" jelölést (egy oldalon pontosan egy).
+ */
+export function KarrierFlowNav({ current, sub }: { current: KarrierStepKey; sub?: string }) {
   const idx = KARRIER_STEPS.findIndex(s => s.key === current)
   return (
     <nav aria-label="Védett Karrier lépései" className="mb-6">
       <p className="mb-2 text-xs font-semibold text-gray-600">
-        Hol tartok? {idx + 1}. lépés a {KARRIER_STEPS.length}-ból. A lépéseket bármilyen sorrendben megnyithatod.
+        Hol tartok? {idx + 1}. lépés a {KARRIER_STEPS.length}-ból{sub ? <>: {KARRIER_STEPS[idx].label} › <span className="text-gray-800">{sub}</span></> : null}. A lépéseket bármilyen sorrendben megnyithatod.
       </p>
       <ol className="flex flex-wrap gap-1.5">
         {KARRIER_STEPS.map((s, i) => {
@@ -60,10 +64,17 @@ export function KarrierWhy({ step }: { step: KarrierStepKey }) {
   return <p className="text-sm text-gray-600"><span className="font-semibold text-gray-800">Miért hasznos?</span> {s.why}</p>
 }
 
-/** „Mi a következő lépés?” kártya – zsákutca helyett mindig van továbblépés. */
-export function KarrierNextStep({ from, extra }: { from: KarrierStepKey; extra?: { href: string; label: string } }) {
+type StepLink = { href: string; label: string }
+
+/**
+ * „Mi a következő lépés?” kártya – zsákutca helyett mindig van továbblépés.
+ * Alapból a sorrend szerinti következő lépés; `primary` felülírja (pl. aloldalakon), `extra` egy vagy több további link.
+ */
+export function KarrierNextStep({ from, extra, primary }: { from: KarrierStepKey; extra?: StepLink | StepLink[]; primary?: StepLink }) {
   const idx = KARRIER_STEPS.findIndex(s => s.key === from)
-  const next = KARRIER_STEPS[idx + 1]
+  const following = KARRIER_STEPS[idx + 1]
+  const next: StepLink | undefined = primary ?? (following ? { href: following.href, label: `Tovább: ${following.label}` } : undefined)
+  const extras = (Array.isArray(extra) ? extra : extra ? [extra] : []).filter(e => e.href !== next?.href)
   return (
     <section aria-labelledby="vk-next-step" className="mt-10 rounded-xl border border-teal-200 bg-teal-50 p-4">
       <h2 id="vk-next-step" className="text-sm font-semibold text-teal-900">Mi a következő lépés?</h2>
@@ -71,17 +82,17 @@ export function KarrierNextStep({ from, extra }: { from: KarrierStepKey; extra?:
         {next && (
           <li>
             <Link href={next.href} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900">
-              <span>Tovább: {next.label}</span><ArrowRight size={16} aria-hidden="true" focusable="false" />
+              <span>{next.label}</span><ArrowRight size={16} aria-hidden="true" focusable="false" />
             </Link>
           </li>
         )}
-        {extra && (
-          <li>
-            <Link href={extra.href} className="inline-flex min-h-[44px] items-center rounded-full border border-teal-700 bg-white px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900">
-              {extra.label}
+        {extras.map(e => (
+          <li key={e.href}>
+            <Link href={e.href} className="inline-flex min-h-[44px] items-center rounded-full border border-teal-700 bg-white px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900">
+              {e.label}
             </Link>
           </li>
-        )}
+        ))}
         <li>
           <Link href="/vedett-karrier" className="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900">
             Vissza a Védett Karrier kezdőoldalára

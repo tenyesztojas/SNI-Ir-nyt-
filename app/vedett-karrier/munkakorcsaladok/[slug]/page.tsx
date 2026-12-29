@@ -15,6 +15,7 @@ import { computeLightSkillBridge } from '@/lib/vedett-karrier/discovery/skill-br
 import CareerInterestButton from '@/components/vedett-karrier/discovery/CareerInterestButton'
 import LightSkillBridgeSection from '@/components/vedett-karrier/discovery/LightSkillBridgeSection'
 import { loadCareerInterests } from '@/lib/vedett-karrier/interests/data'
+import { KarrierFlowNav, KarrierNextStep } from '@/components/vedett-karrier/KarrierFlowNav'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,6 +52,7 @@ export default async function FamilyDetailPage(props: Props) {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
+      <KarrierFlowNav current="munkakorcsaladok" sub={family.name_hu} />
       {/* Header */}
       <div className="mb-6">
         <p className="text-xs text-gray-500 mb-1">
@@ -131,9 +133,9 @@ export default async function FamilyDetailPage(props: Props) {
           <p className="mt-1">
             Szeretnéd megnézni, milyen készségeid vannak ehhez a munkához?{' '}
             Töltsd ki a{' '}
-            <a href="/vedett-karrier/kepessegek" className="text-teal-700 hover:underline">
+            <Link href="/vedett-karrier/kepessegek" className="text-teal-700 hover:underline">
               Képességtérképet
-            </a>.
+            </Link>.
           </p>
         </div>
       )}
@@ -141,6 +143,14 @@ export default async function FamilyDetailPage(props: Props) {
       <div className="mt-8 text-xs text-gray-500">
         Fontos: Ez az oldal ötleteket ad. Nem dönti el, hogy milyen munkát tudsz vagy nem tudsz elvégezni.
       </div>
+
+      <KarrierNextStep from="munkakorcsaladok"
+        primary={{ href: `/vedett-karrier/lehetosegek?csalad=${encodeURIComponent(family.slug)}`, label: 'Munkalehetőségek ebben a munkakörtípusban' }}
+        extra={[
+          ...(user ? [{ href: `/vedett-karrier/karrieriranytu/fejlodesi-terv?csalad=${encodeURIComponent(family.slug)}`, label: 'Fejlődési terv ehhez' }] : []),
+          { href: '/vedett-karrier/karrieriranytu', label: 'Karrieriránytű' },
+          { href: '/vedett-karrier/munkakorcsaladok', label: 'Összes munkakörtípus' },
+        ]} />
     </div>
   )
 }

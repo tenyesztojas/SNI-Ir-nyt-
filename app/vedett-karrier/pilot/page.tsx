@@ -56,6 +56,7 @@ export default async function VkPilotPage({ searchParams }: { searchParams: Prom
       ))}
       {current.length > 0 && <details className="text-sm"><summary className="cursor-pointer">Másik meghívóm van</summary><div className="mt-2"><VkPilotRedeemForm initialToken={token} /></div></details>}
       {mine.some(p => p.left_at) && <p className="text-sm text-gray-700">Korábbi, már elhagyott pilot: {mine.filter(p => p.left_at).map(p => p.title_hu).join(', ')}</p>}
+      <p className="text-sm"><Link href="/vedett-karrier" className="underline">Vissza a Védett Karrierhez</Link></p>
     </div>
   )
 }

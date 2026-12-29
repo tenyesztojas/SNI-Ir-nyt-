@@ -20,6 +20,7 @@ import {
 } from '@/lib/vedett-karrier/discovery/opportunity-search'
 import { VKMM_SUB_DIMENSIONS } from '@/lib/vedett-karrier/seed/vkmm-seed'
 import SaveOpportunityForm from '@/components/vedett-karrier/discovery/SaveOpportunityForm'
+import { KarrierFlowNav, KarrierNextStep } from '@/components/vedett-karrier/KarrierFlowNav'
 
 export const dynamic = 'force-dynamic'
 export const metadata = {
@@ -77,6 +78,22 @@ function Card({ item, missing, viewer, returnTo }: { item: OpportunityCatalogIte
 
 export default async function LehetosegekPage(props: Props) {
   const sp = (await props.searchParams) ?? {}
+  // F16: itt szándékosan nincs Suspense-es betöltési állapot és loading.tsx sem: a lista mentés-űrlapjai ugyanerre az oldalra
+  // irányítanak vissza (?ok=mentve), és Suspense-határon belül a szerverművelet-átirányítás időnként nem véglegesült
+  // (mérve: a POST 303-at adott, a kliens nem navigált); a loading.tsx pedig a [id] 404-ét rontaná 200-ra.
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-10 space-y-6">
+      <KarrierFlowNav current="lehetosegek" />
+      <OpportunityList sp={sp} />
+      <KarrierNextStep from="lehetosegek" extra={[
+        { href: '/vedett-karrier/karrieriranytu/mentett-lehetosegek', label: 'Mentett lehetőségeim' },
+        { href: '/vedett-karrier/karrieriranytu', label: 'Karrieriránytű' },
+      ]} />
+    </div>
+  )
+}
+
+async function OpportunityList({ sp }: { sp: Record<string, string | string[] | undefined> }) {
   const [catalog, viewer] = await Promise.all([loadOpportunityCatalog().catch(() => []), loadOpportunityViewer()])
   const families = new Map<string, string>()
   for (const i of catalog) if (i.role?.familySlug) families.set(i.role.familySlug, i.role.familyName ?? i.role.familySlug)
@@ -88,7 +105,7 @@ export default async function LehetosegekPage(props: Props) {
   const checkbox = 'h-4 w-4 accent-teal-700'
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-10 space-y-6">
+    <>
       <header>
         <h1 className="text-2xl font-semibold text-gray-900 mb-2">Munkalehetőségek</h1>
         <p className="text-gray-700 text-sm">Itt olyan munkákat találsz, amelyeket munkáltatók töltöttek fel a Védett Karrierbe.</p>
@@ -103,7 +120,7 @@ export default async function LehetosegekPage(props: Props) {
         </p>
       </header>
 
-      {ok === 'mentve' && <p role="status" className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900">Elmentettük a lehetőséget. Csak te látod.</p>}
+      {ok === 'mentve' && <p role="status" className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900">Elmentettük a lehetőséget. Csak te látod. <Link href="/vedett-karrier/karrieriranytu/mentett-lehetosegek" className="font-medium underline">Mentett lehetőségeim</Link></p>}
       {ok === 'eltavolitva' && <p role="status" className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900">Eltávolítottuk a mentett lehetőségek közül.</p>}
       {err && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{err.slice(0, 200)}</p>}
 
@@ -196,6 +213,6 @@ export default async function LehetosegekPage(props: Props) {
           )}
         </>
       )}
-    </div>
+    </>
   )
 }
