@@ -39,7 +39,7 @@ const findings = new Set()
 // A teljes oldalt vizsgáljuk; a KÖZÖS fejléc (nem Karrier-komponens, ebben a munkafolyamatban tilos módosítani) találatai
 // külön, megállapításként kerülnek a jelentésbe – nem rejtjük el őket, de nem a Karrier-oldal hibái.
 async function axe(page) {
-  await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+  await page.addScriptTag({ path: (process.env.VK_AXE_PATH || require.resolve('axe-core/axe.min.js')) })
   const r = await page.evaluate(async tags => {
     const all = (await window.axe.run(document, { runOnly: tags })).violations.filter(v => v.impact === 'serious' || v.impact === 'critical')
     const own = [], header = []

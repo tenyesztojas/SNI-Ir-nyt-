@@ -113,11 +113,12 @@ export default function JobRoleWizard({ role: initialRole, workplaces, allFamili
                     ? 'bg-teal-50 text-teal-700'
                     : 'bg-gray-100 text-gray-600'
                 }`}
-                aria-label={`${step}. lépés: ${WIZARD_STEP_LABELS[step]}`}
                 aria-current={step === currentStep ? 'step' : undefined}
               >
-                <span className="font-bold">{step}</span>
-                <span className="hidden sm:inline">{WIZARD_STEP_LABELS[step]}</span>
+                {/* WCAG 2.5.3 (label in name): az akadálymentes név a látható szövegből áll („1. Környezet”), nincs eltérő aria-label;
+                    mobilon a lépés neve vizuálisan rejtett, de a névben benne marad */}
+                <span className="font-bold">{step}.</span>
+                <span className="sr-only sm:not-sr-only sm:inline">{WIZARD_STEP_LABELS[step]}</span>
               </button>
             ))}
           </div>

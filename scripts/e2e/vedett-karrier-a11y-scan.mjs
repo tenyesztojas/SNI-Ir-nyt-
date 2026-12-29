@@ -16,7 +16,7 @@ const BASE = (env.E2E_BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '')
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) { console.error('MEGTAGADVA: csak helyi szerver.'); process.exit(2) }
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
-const AXE = require.resolve('axe-core/axe.min.js')
+const AXE = (process.env.VK_AXE_PATH || require.resolve('axe-core/axe.min.js'))
 const creds = JSON.parse(readFileSync('.vk-test-env/credentials.local.json', 'utf8'))
 
 const PAGES = {

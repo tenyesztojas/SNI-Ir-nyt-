@@ -21,7 +21,8 @@ const ins = (cp, code, cols) => { const k = Object.keys(cols)
   return db.query(`insert into career_profile_dimensions (career_profile_id, sub_dimension_code, ${k.join(',')}) values ($1,$2,${k.map((_, i) => `$${i + 3}`).join(',')})`, [cp, code, ...Object.values(cols)]) }
 try {
   await db.query('begin')
-  await db.query(`update career_profiles set is_active=false where user_id=$1`, [uid])
+  // a (user_id, is_active) egyedi: a tesztfiók korábbi (más csomagok által létrehozott) profiljait a tranzakción belül eltávolítjuk (ROLLBACK visszaállítja)
+  await db.query(`delete from career_profiles where user_id=$1`, [uid])
   const cp = (await db.query(`insert into career_profiles (user_id, is_active) values ($1, true) returning id`, [uid])).rows[0].id
   const bad = []
   for (const s of VKMM_SUB_DIMENSIONS) {

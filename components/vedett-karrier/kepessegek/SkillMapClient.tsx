@@ -230,7 +230,6 @@ export default function SkillMapClient({ allSkills, initialUserSkills }: Props) 
                       onClick={() => isEditing ? setEditingCode(null) : openEdit(skill.code)}
                       disabled={isPending}
                       aria-expanded={isEditing}
-                      aria-label={`${skill.name_hu}: ${existing ? 'szerkesztés' : 'hozzáadás'}`}
                       className={`inline-flex min-h-[40px] items-center gap-1 rounded-full px-3 py-1 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
                         existing
                           ? 'bg-teal-100 text-teal-900 hover:bg-teal-200'
@@ -238,7 +237,8 @@ export default function SkillMapClient({ allSkills, initialUserSkills }: Props) 
                       }`}
                     >
                       {existing ? <Pencil size={14} aria-hidden="true" focusable="false" /> : <Plus size={14} aria-hidden="true" focusable="false" />}
-                      {existing ? 'Szerkesztés' : 'Hozzáadom'}
+                      {/* WCAG 2.5.3: a név a látható szöveggel kezdődik („Hozzáadom – Adatbevitel”), a képesség neve képernyőolvasónak egészíti ki */}
+                      {existing ? 'Szerkesztés' : 'Hozzáadom'}<span className="sr-only"> – {skill.name_hu}</span>
                     </button>
                     {existing && (
                       <button
@@ -246,9 +246,8 @@ export default function SkillMapClient({ allSkills, initialUserSkills }: Props) 
                         onClick={() => handleRemove(skill.code)}
                         disabled={isPending}
                         className="inline-flex min-h-[40px] items-center gap-1 rounded-full px-2 py-1 text-sm text-gray-700 hover:bg-red-50 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-                        aria-label={`${skill.name_hu}: eltávolítás`}
                       >
-                        <X size={14} aria-hidden="true" focusable="false" /> <span className="sr-only sm:not-sr-only">Eltávolítás</span>
+                        <X size={14} aria-hidden="true" focusable="false" /> <span className="sr-only sm:not-sr-only">Eltávolítás</span><span className="sr-only"> – {skill.name_hu}</span>
                       </button>
                     )}
                   </div>

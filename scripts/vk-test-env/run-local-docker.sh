@@ -169,7 +169,7 @@ step "preferencia-fixture (valódi trigger)" node scripts/vk-test-env/preference
 step "F8 szintetikus v0.6 csomag" node scripts/vk-test-env/f8-synthetic-package.mjs
 SYN=.vk-test-env/f8-synthetic/out/vk-reference-data-v0.6.0.json
 RG="node --import ./scripts/vk-test-env/render/register.mjs"
-export VK_APP_URL=http://localhost:3000
+export VK_APP_URL=http://localhost:3000 E2E_BASE_URL=http://localhost:3000
 step "F11–F13 DB/RLS" $RG scripts/vk-test-env/f11-f13-db-test.mjs
 step "F9 validáció DB/RLS" node scripts/vk-test-env/validation-db-test.mjs --package=$SYN
 step "F9 munkafelület DB/RLS" node scripts/vk-test-env/validation-workspace-db-test-f9.mjs

@@ -38,7 +38,7 @@ try {
       // Valódi szakértői felület mérése (nem a lezárt/hozzájárulási kapuoldalé): a csomag fejléce látszik
       const body = await page.locator('main').first().innerText()
       ok(/Szakértői validáció/.test(body) && !/hozzájárulás szükséges|nem érhető el/i.test(body), `${label} (${vp.width}px): a valódi szakértői felület töltött be`, body.slice(0, 160))
-      await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+      await page.addScriptTag({ path: (process.env.VK_AXE_PATH || require.resolve('axe-core/axe.min.js')) })
       const v = await page.evaluate(async () => (await window.axe.run({ include: [["main"], ["footer"]] }, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] })).violations.map(x => ({ id: x.id, impact: x.impact, n: x.nodes.length, where: x.nodes.slice(0, 3).map(nd => nd.html.slice(0, 120) + " | " + (nd.any[0]?.message ?? "").slice(0, 120)) })))
       const serious = v.filter(x => x.impact === 'serious' || x.impact === 'critical')
       ok(serious.length === 0, `${label} (${vp.width}px): axe serious/critical nincs`, JSON.stringify(serious))

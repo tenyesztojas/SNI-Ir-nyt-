@@ -45,7 +45,7 @@ async function mkUser(label) {
 const cookieFor = s => ({ name: `sb-${new URL(api).hostname.split('.')[0]}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url'), url: app })
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 async function axe(page, opts = {}) {
-  await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+  await page.addScriptTag({ path: (process.env.VK_AXE_PATH || require.resolve('axe-core/axe.min.js')) })
   return page.evaluate(async ([o, tags]) => (await window.axe.run(o.include ? { include: o.include } : document, { runOnly: o.rules ? { type: 'rule', values: o.rules } : tags }))
     .violations.map(x => ({ id: x.id, impact: x.impact, n: x.nodes.length, where: x.nodes.slice(0, 2).map(nd => nd.html.slice(0, 100)) })), [opts, AXE_TAGS])
 }

@@ -67,7 +67,7 @@ await db.end()
 // ── Böngésző ──
 const { chromium, devices } = await import('playwright')
 // E2E_BROWSER_CHANNEL=msedge: rendszer-Edge (Windows); üres: Playwright Chromium
-const browser = await chromium.launch(env.E2E_BROWSER_CHANNEL ? { channel: env.E2E_BROWSER_CHANNEL } : {})
+const browser = await chromium.launch(env.VK_CHROMIUM_PATH ? { executablePath: env.VK_CHROMIUM_PATH } : env.E2E_BROWSER_CHANNEL ? { channel: env.E2E_BROWSER_CHANNEL } : {})
 let fail = 0, results_count = 0
 const skips = []
 const SCALE = Math.min(5, Math.max(1, Number(env.E2E_TIMEOUT_SCALE) || 1)), T = ms => Math.round(ms * SCALE)   // csak időkorlát (Windows next dev)
@@ -98,15 +98,18 @@ for (const vp of ['desktop', 'mobile']) {
     await p.waitForURL(/\/karrieriranytu/, { timeout: T(30000) })
   }
   const btn = p.getByRole('button', { name: /Csak szükséges sütik/ }); if (await btn.isVisible().catch(() => false)) await btn.click()
-  const card = name => p.locator('div.rounded-xl').filter({ has: p.getByRole('heading', { name, exact: true }) }).first()
+  // F17 (integráció): a kártya <article>; a szövegezés: „Ami illeszkedhet…” / „Amire érdemes rákérdezni…” / bizonytalan blokk
+  const card = name => p.locator('article').filter({ has: p.getByRole('heading', { name, exact: true }) }).first()
   await card(fams[0].name_hu).waitFor({ timeout: T(30000) })
+  // a bizonytalansági blokk a „Részletek” összecsukott szakaszban van: a felhasználóhoz hasonlóan kinyitjuk
+  for (const f of fams.slice(0, 3)) await card(f.name_hu).locator('summary').first().click()
   const a = await card(fams[0].name_hu).innerText(), b = await card(fams[1].name_hu).innerText(), c = await card(fams[2].name_hu).innerText()
-  ok(/Ami illeszkedik hozzád:.*Zajszint/s.test(a) && !/Ami nehézséget/.test(a), `${vp}: illeszkedő értékek`, a.slice(0, 200))
-  ok(/Ami nehézséget jelenthet:.*Zajszint/s.test(b), `${vp}: nehézséget jelentő értékek`, b.slice(0, 200))
-  ok(/Amiről még nincs elegendő információ:/.test(c) && /előzetes, még nem ellenőrzött/.test(c), `${vp}: ismeretlen és előzetes jelölés`, c.slice(0, 200))
-  ok(!/előzetes, még nem ellenőrzött/.test(a), `${vp}: validált adat nem kap előzetes jelölést`)
+  ok(/Ami illeszkedhet a válaszaidhoz:.*Zajszint/s.test(a) && !/Amire érdemes rákérdezni/.test(a), `${vp}: illeszkedő értékek`, a.slice(0, 200))
+  ok(/Amire érdemes rákérdezni:.*Zajszint/s.test(b), `${vp}: nehézséget jelentő értékek`, b.slice(0, 200))
+  ok(/munkakörülményről nincs elég információ/.test(c) && /munkakörnyezeti adatok egy része előzetes/.test(c), `${vp}: ismeretlen és előzetes jelölés`, c.slice(0, 200))
+  ok(!/munkakörnyezeti adatok egy része előzetes/.test(a), `${vp}: validált adat nem kap előzetes jelölést`)
   ok([a, b, c].every(t => /nem konkrét munkahely|konkrét munkahelyen/i.test(t) || /munkáltató adatai számítanak/.test(t)), `${vp}: általános referencia elkülönítve a munkáltatói adattól`)
-  ok(![a, b, c].some(t => /alkalmas|pontszám|%/.test(t)), `${vp}: nincs alkalmassági minősítés vagy pontszám`)
+  ok(![a, b, c].map(t => t.replace(/nem jelenti, hogy nem lennél alkalmas/g, '')).some(t => /alkalmas|pontszám|%/.test(t)), `${vp}: nincs alkalmassági minősítés vagy pontszám`)
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   ok(overflow <= 1, `${vp}: nincs vízszintes túlcsordulás (eredmények)`, `${overflow}px`)
   mkdirSync('e2e-results/discovery', { recursive: true })

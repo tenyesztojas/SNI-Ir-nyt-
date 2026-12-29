@@ -239,7 +239,7 @@ await step(7, 'Munkakörnyezeti értékek: automatikus mentés, perzisztencia, a
   // adatbázis-perzisztencia: teljes oldal-újratöltés után a szerver visszaolvasott értékei
   await emp.reload()
   for (let s = 2; s <= 6; s++) {
-    await emp.getByRole('button', { name: new RegExp(`^${s}\\. lépés`) }).click()
+    await emp.getByRole('button', { name: new RegExp(`^${s}\\.(\\s|$)`) }).click()
     for (const code of saved[s]) {
       const card = emp.locator(`[data-testid="vk-dimension-card"][data-subdimension="${code}"]`)
       await card.waitFor({ timeout: T(15000) })
@@ -249,7 +249,7 @@ await step(7, 'Munkakörnyezeti értékek: automatikus mentés, perzisztencia, a
   const pctAfter = await pct()
   expect(pctAfter > pctBefore, `az adatminőség (kitöltöttség) nem nőtt: ${pctBefore}% → ${pctAfter}%`)
   state.quality = { before: pctBefore, after: pctAfter, saved: Object.values(saved).flat().length }
-  await emp.getByRole('button', { name: /^7\. lépés/ }).click()
+  await emp.getByRole('button', { name: /^7\.(\s|$)/ }).click()
   await postDone(emp, () => emp.getByRole('button', { name: /Munkakör aktiválása/ }).click())
   await emp.goto(`${BASE}/vedett-karrier/munkaltato`)
   await emp.getByText(ROLE_TITLE).first().waitFor({ timeout: T(10000) })

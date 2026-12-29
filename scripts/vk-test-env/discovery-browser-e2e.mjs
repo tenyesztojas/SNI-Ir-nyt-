@@ -28,7 +28,7 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 const findings = new Set()
 /** Teljes oldal axe; a közös fejléc (C1 munkafolyamat, nem Karrier-komponens) hibái külön, nem elnyelve, megállapításként. */
 async function axe(page) {
-  await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+  await page.addScriptTag({ path: (process.env.VK_AXE_PATH || require.resolve('axe-core/axe.min.js')) })
   const v = await page.evaluate(async tags => (await window.axe.run(document, { runOnly: tags })).violations
     .filter(x => x.impact === 'serious' || x.impact === 'critical').map(x => ({ id: x.id, nodes: x.nodes.map(n => ({ html: n.html.slice(0, 120), target: n.target.join(' ') })) })), AXE_TAGS)
   const inHeader = await page.evaluate(sels => sels.map(s => { try { return !!document.querySelector(s)?.closest('body > div header, header') } catch { return false } }), v.flatMap(x => x.nodes.map(n => n.target)))

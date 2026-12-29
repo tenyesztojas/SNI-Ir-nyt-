@@ -63,7 +63,7 @@ async function mkUser(label) {
 const cookieFor = s => ({ name: `sb-${new URL(api).hostname.split('.')[0]}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url'), url: app })
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 async function axe(page) {
-  await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+  await page.addScriptTag({ path: (process.env.VK_AXE_PATH || require.resolve('axe-core/axe.min.js')) })
   return page.evaluate(async tags => (await window.axe.run(document, { runOnly: tags })).violations
     .filter(x => x.impact === 'serious' || x.impact === 'critical').map(x => ({ id: x.id, impact: x.impact, n: x.nodes.length, where: x.nodes.slice(0, 2).map(n => n.html.slice(0, 120)) })), AXE_TAGS)
 }
@@ -342,7 +342,7 @@ async function runScenario(viewport, w, idx, actors) {
     for (let s = 2; s <= 6; s++) {
       const inStep = sample.filter(c => STEP_OF.get(c) === s)
       if (!inStep.length) continue
-      await click(page, page.getByRole('button', { name: new RegExp(`^${s}\\. lépés`) }))
+      await click(page, page.getByRole('button', { name: new RegExp(`^${s}\\.(\\s|$)`) }))
       for (const code of inStep) {
         const sub = SUBS.find(x => x.code === code)
         const card = page.locator(`[data-testid="vk-dimension-card"][data-subdimension="${code}"]`)
@@ -352,7 +352,7 @@ async function runScenario(viewport, w, idx, actors) {
       }
     }
     if (S.noteCode) {
-      await click(page, page.getByRole('button', { name: new RegExp(`^${STEP_OF.get(S.noteCode)}\\. lépés`) }))
+      await click(page, page.getByRole('button', { name: new RegExp(`^${STEP_OF.get(S.noteCode)}\\.(\\s|$)`) }))
       const det = page.locator(`[data-testid="vk-dimension-card"][data-subdimension="${S.noteCode}"]`).getByTestId('vk-dimension-details')
       expect(await det.getByLabel(/Belső megjegyzés/).inputValue() === NOTE_INT, 'a belső megjegyzés nem olvasható vissza a tulajdonosi szerkesztőben')
       expect(await det.getByRole('checkbox').isChecked(), 'az „ellenőrzött” jelölés nem olvasható vissza')
@@ -365,7 +365,7 @@ async function runScenario(viewport, w, idx, actors) {
     const head = Number(((await page.getByText(/\d+% kitöltve/).first().textContent()) ?? '').match(/(\d+)%/)?.[1])
     expect(head === pct, `a fejléc kitöltöttsége ${head}%, várt ${pct}%`)
     await page.getByText('nem a munkahely minőségét és nem alkalmasságot').first().waitFor()
-    await click(page, page.getByRole('button', { name: /^7\. lépés/ }))
+    await click(page, page.getByRole('button', { name: /^7\.(\s|$)/ }))
     const panel = page.locator('section[aria-labelledby="vk-quality"]')
     await panel.waitFor()
     const t = await panel.innerText()
@@ -397,7 +397,7 @@ async function runScenario(viewport, w, idx, actors) {
   await step(11, activatable ? 'Aktiválás (a kapu teljesül)' : `Aktiválás tiltva (kitöltöttség ${pct}% < 80%) – helyes kapu`, async () => {
     // a visszalépés teljes betöltés: a varázsló az utoljára mentett lépésnél nyílik – az ellenőrző lépésre a lépésjelzővel megyünk
     await page.getByTestId('vk-dimension-card').or(page.getByRole('heading', { name: /^\d\. / })).first().waitFor()
-    await click(page, page.getByRole('button', { name: /^7\. lépés/ }))
+    await click(page, page.getByRole('button', { name: /^7\.(\s|$)/ }))
     await page.getByRole('heading', { name: /^7\. / }).waitFor()
     const btn = page.getByRole('button', { name: 'Munkakör aktiválása' })
     if (activatable) {

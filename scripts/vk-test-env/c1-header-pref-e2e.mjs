@@ -49,7 +49,7 @@ async function consent(u) { for (const e of ['terms_accepted', 'privacy_acknowle
 const cookieFor = s => ({ name: `sb-${new URL(api).hostname.split('.')[0]}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url'), url: app })
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 async function axe(page, include) {
-  await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+  await page.addScriptTag({ path: (process.env.VK_AXE_PATH || require.resolve('axe-core/axe.min.js')) })
   return page.evaluate(async ([tags, inc]) => (await window.axe.run(inc ? { include: [inc] } : document, { runOnly: tags })).violations.map(x => ({ id: x.id, impact: x.impact, n: x.nodes.length, where: x.nodes.slice(0, 2).map(nd => nd.html.slice(0, 120)) })), [AXE_TAGS, include])
 }
 const serious = v => v.filter(x => x.impact === 'serious' || x.impact === 'critical')
@@ -213,13 +213,15 @@ try {
     await detailed.focus(); await page.keyboard.press('Space')
     const impAfter = await page.locator('[name^="importance-"]').count()
     await page.reload({ waitUntil: 'networkidle' })
-    const persisted = await page.getByRole('radio', { name: /Részletes nézet/ }).isChecked()
+    // a nézet localStorage-ból, hidratálás után áll vissza: legfeljebb 5 mp-ig várunk rá (a követelmény változatlan)
+    const persisted = await page.getByRole('radio', { name: /Részletes nézet/ }).waitFor({ state: 'visible', timeout: 5000 }).then(() => page.waitForFunction(() => [...document.querySelectorAll('input[type=radio]')].some(r => r.checked && /Részletes nézet/.test(r.closest('label')?.textContent ?? '')), null, { timeout: 5000 })).then(() => true, () => false)
     ok(impBefore === 0 && impAfter > 0 && persisted && await simple.count() === 1, 'F11 munkaprofil: egyszerű/részletes nézet billentyűzettel választható és megmarad', `${impBefore}→${impAfter}, megmaradt=${persisted}`)
     await page.getByRole('radio', { name: 'Egyszerű nézet' }).check()
     ok(await page.getByRole('heading', { name: 'Mi a következő lépés?' }).count() === 1 && await page.getByText('Ki láthatja az adataimat?').count() >= 1, 'F16 munkaprofil: „Mi a következő lépés?” és „Ki láthatja az adataimat?”')
     await page.goto(`${app}/vedett-karrier/kepessegek`, { waitUntil: 'networkidle' })
-    const firstAdd = page.getByRole('button', { name: /: hozzáadás$/ }).first()
-    const addName = await firstAdd.getAttribute('aria-label')
+    // WCAG 2.5.3 (integráció): a név a látható „Hozzáadom” szöveggel kezdődik, utána „ – ” és a képesség neve (egyedi név)
+    const firstAdd = page.getByRole('button', { name: /^Hozzáadom – .+/ }).first()
+    const addName = (await firstAdd.textContent())?.trim()
     await firstAdd.focus(); await page.keyboard.press('Enter')
     await page.getByRole('button', { name: 'Mentés' }).first().click()
     await page.waitForTimeout(800)
