@@ -177,7 +177,7 @@ function Resumable([string]$name, [scriptblock]$body) {
 }
 function Invoke-Uat {
   # Egyetlen tulajdonosi elfogadási alkalom: a böngésző megnyílik, a kérdések csak emberi megítélést igényelnek.
-  $url = $env:E2E_BASE_URL; $acc = Join-Path $Base 'uat-accounts.local.md'; $list = Join-Path $Root 'docs\vedett-karrier\release\UAT_ELLENORZOLISTA.md'
+  $url = $env:E2E_BASE_URL; $acc = Join-Path $Base 'uat-accounts.local.md'; $list = Join-Path $Root 'docs\vedett-karrier\launch\OWNER_UAT_CHECKLIST.md'
   Write-Host ''; Write-Host '=== TULAJDONOSI ELFOGADÁSI TESZT (UAT) ===' -ForegroundColor Green
   Write-Host "Alkalmazás: $url  (helyi, szintetikus adatok)"; Write-Host "Fiókok és jelszavak: $acc"; Write-Host "Ellenőrzőlista: $list"
   try { Start-Process $url } catch { Write-Host "A böngésző nem nyílt meg automatikusan – nyisd meg: $url" }
@@ -190,7 +190,9 @@ function Invoke-Uat {
     @('5', 'Használható-e a munkáltatói felület (munkakör felvétele, automatikus mentés, aktiválás)?'),
     @('6', 'Hasznos-e a Karrieriránytű és a kompatibilitási magyarázat („Mi hiányzik még?”)?'),
     @('7', 'Megfelelő-e a preferencialap (kiválasztás, előnézet, PDF, megosztás, visszavonás)?'),
-    @('8', 'Vállalható-e a teljes termékélmény a korlátozott pilothoz (a jogi kapuktól függetlenül)?'))
+    @('8', 'Átlátható-e az admin és a moderálás (visszaküldés javításra, bejelentések), mobilon is?'),
+    @('9', 'Egyértelmű-e a hozzájárulás visszavonása és a saját adatok törlése (mi törlődik, mi marad)?'),
+    @('10', 'Vállalható-e a teljes termékélmény a nyilvános induláshoz (a jogi és szakmai kapuktól függetlenül)?'))
   $ans = @()
   Write-Host ''; Write-Host 'Az ellenőrzőlista végigjárása után válaszolj: I = igen, R = részben, N = nem; utána rövid megjegyzés (Enter: nincs).'
   foreach ($x in $q) {

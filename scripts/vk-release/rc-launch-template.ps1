@@ -113,7 +113,7 @@
         Write-Host "Automatizált futás: minden lépés PASS – $report" -ForegroundColor Green
 
         # 16. Tulajdonosi UAT – automatikusan indul (szigorú kapu: azonos commit, teljes PASS, RC_FREEZE, referenciaadat a futásból igazolva)
-        Write-Host "UAT indul (45–60 perc). Ellenőrzőlista: $(Join-Path $dir 'UAT_ELLENORZOLISTA.md')" -ForegroundColor Cyan
+        Write-Host "UAT indul (45–60 perc). Ellenőrzőlista: $(Join-Path $dir 'OWNER_UAT_CHECKLIST.md')" -ForegroundColor Cyan
         $rc = Invoke-PsInteractive $runner @('-Repo', $repo, '-ExpectedHead', $head, '-Bundle', $bundle, '-Uat')
         $uat = Join-Path $repo '.vk-test-env\uat-report.md'
         # 17. Összegzés
