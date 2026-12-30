@@ -86,8 +86,13 @@ function Run-Cmd([string]$name, [string]$cmdline, [int]$TimeoutSec = 900) {
   $script:LastOut = 0
   while (-not $p.WaitForExit(2000)) {
     & $show
+    try { [IO.File]::WriteAllText($script:Heartbeat, (@{ at = (Get-Date).ToString('s'); step = $name; elapsed = [int]$sw.Elapsed.TotalSeconds; last_out = [int]$script:LastOut } | ConvertTo-Json -Compress)) } catch {}
     if ($sw.Elapsed.TotalSeconds -ge $TimeoutSec) {
-      & taskkill.exe /PID $p.Id /T /F 2>$null | Out-Null; Mask-File $log
+      # F27: korlátos leállítás – a taskkill sem várhat korlátlanul; utána a saját fa maradékát egyenként állítjuk le
+      $tk = Start-Process -FilePath 'taskkill.exe' -ArgumentList "/PID $($p.Id) /T /F" -PassThru -WindowStyle Hidden
+      if (-not $tk.WaitForExit(30000)) { try { $tk.Kill() } catch {} ; Write-Host '    taskkill 30 mp alatt nem végzett – folyamatonkénti leállítás' -ForegroundColor Yellow }
+      try { if (-not $p.HasExited) { $p.Kill() } } catch {}
+      Mask-File $log
       Add-Content -Path $log -Encoding UTF8 -Value "IDŐTÚLLÉPÉS: $TimeoutSec mp után a futtató leállította (csak a saját folyamatfát)"
       Write-Host "    IDŐTÚLLÉPÉS ($TimeoutSec mp) – $name · utolsó kimenet $([int]$script:LastOut) mp-nél: $(Last-Line $log)" -ForegroundColor Red; return 124
     }
@@ -102,6 +107,8 @@ function Capture([string]$cmdline) {
   finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
 }
 $Times = New-Object System.Collections.ArrayList
+. (Join-Path $PSScriptRoot '_quickedit.ps1'); $script:QeOrig = Disable-VkQuickEdit
+$script:Heartbeat = Join-Path $Base 'e2e-heartbeat.json'   # F27: életjel – a master runner csendes szakaszban ebből látja, hogy a futtató él-e
 $script:GroupNo = 0; $script:IntTotal = 0; $script:IntDone = 0; $script:LastOut = 0
 $RunStart = Get-Date
 $RunId = [guid]::NewGuid().ToString('N')   # futásazonosító: a strukturált eredmények ehhez kötöttek (nem fájl-időbélyeghez)
@@ -146,7 +153,12 @@ function Port-Free([int]$port) {
   }
   $true
 }
-function Run-Step([string]$name, [string]$cmdline, [int]$TimeoutSec = 900) { (Run-Cmd (Lf $name) $cmdline $TimeoutSec) -eq 0 }
+function Run-Step([string]$name, [string]$cmdline, [int]$TimeoutSec = 900) {
+  # F27: a Node-tesztek saját kemény határidővel futnak (a csoport-időkorlát előtt 120 mp-cel): WATCHDOG-sor + atomi részeredmény,
+  # így a külső leállításra csak végső esetben van szükség
+  if ($cmdline -match '^node scripts/' -and $cmdline -notmatch '_watchdog') { $cmdline = $cmdline -replace '^node ', 'node --import ./scripts/vk-test-env/_watchdog.mjs '; $env:VK_E2E_MAX_SEC = [string]([Math]::Max(60, $TimeoutSec - 120)) }
+  (Run-Cmd (Lf $name) $cmdline $TimeoutSec) -eq 0
+}
 # ---- folytathatóság: csak azonos commit + ugyanaz a (még futó) saját DB-konténer esetén ----
 $StatePath = Join-Path $Base 'e2e-state.json'
 $Head = (& git -C $Root rev-parse HEAD 2>$null)
@@ -500,6 +512,7 @@ try {
     } catch { Write-Host "INFO: a diagnosztikai csomag nem készült el: $($_.Exception.Message)" }
   }
   Write-Host "Jelentés: $(Join-Path $Base 'e2e-report.md')"
+  Restore-VkQuickEdit $script:QeOrig
   [Console]::OutputEncoding = $PrevConsoleEnc
 }
 if ($Failed) { exit 1 } elseif ($Blocked) { exit 3 } else { exit 0 }   # 3 = nincs FAIL, de függő lépés BLOCKED (nem PASS)

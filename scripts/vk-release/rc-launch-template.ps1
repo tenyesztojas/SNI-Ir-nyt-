@@ -4,6 +4,21 @@
     $ErrorActionPreference = 'Stop'
     $prevEnc = [Console]::OutputEncoding
     [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+    # F27: QuickEdit ki a futás idejére (egy kattintás az ablakba különben megállítja a konzolírást és vele a futást)
+    function Disable-VkQuickEdit {
+      if ($env:OS -ne 'Windows_NT') { return $null }
+      try {
+        if (-not ('VkConsoleMode' -as [type])) {
+          Add-Type -Namespace '' -Name 'VkConsoleMode' -MemberDefinition ('[System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] public static extern System.IntPtr GetStdHandle(int nStdHandle); [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] public static extern bool GetConsoleMode(System.IntPtr h, out uint mode); [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] public static extern bool SetConsoleMode(System.IntPtr h, uint mode);')
+        }
+        $h = [VkConsoleMode]::GetStdHandle(-10); $m = [uint32]0
+        if (-not [VkConsoleMode]::GetConsoleMode($h, [ref]$m)) { return $null }   # nincs konzol (átirányított bemenet) – nincs teendő
+        if ([VkConsoleMode]::SetConsoleMode($h, (($m -band (-bnot [uint32]0x40)) -bor [uint32]0x80))) { return $m }
+      } catch {}
+      return $null
+    }
+    function Restore-VkQuickEdit($orig) { if ($null -ne $orig) { try { [void][VkConsoleMode]::SetConsoleMode([VkConsoleMode]::GetStdHandle(-10), [uint32]$orig) } catch {} } }
+    $qeOrig = Disable-VkQuickEdit
     try {
         $zip  = Join-Path $env:USERPROFILE 'Downloads\vk-karrier-rc-@@SH@@.zip'
         $head = '@@HEAD@@'
@@ -105,5 +120,5 @@
         if ($rc -eq 0) { Write-Host "UAT: ELFOGADVA – jegyzőkönyv: $uat · jelentés: $report (ez NEM production-telepítési engedély; szakmai és jogi jóváhagyás külön)" -ForegroundColor Green }
         elseif ($rc -eq 3) { Write-Host "UAT: NEM ELFOGADVA / ZÁRT KAPU – $uat · $report" -ForegroundColor Yellow }
         else { Write-Host "UAT: hiba (kód $rc) – $report · diagnosztika: $(Join-Path $repo '.vk-test-env\diag')" -ForegroundColor Red }
-    } finally { [Console]::OutputEncoding = $prevEnc }
+    } finally { Restore-VkQuickEdit $qeOrig; [Console]::OutputEncoding = $prevEnc }
 }

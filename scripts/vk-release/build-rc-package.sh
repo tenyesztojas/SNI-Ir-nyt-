@@ -12,7 +12,7 @@ HEAD=$(git rev-parse HEAD); SH=${HEAD:0:7}
 rm -rf "$O"; mkdir -p "$O/pkg"
 git bundle create "$O/pkg/vk-karrier-rc-$SH.bundle" "$BASE..$BR" >/dev/null 2>&1
 git bundle verify "$O/pkg/vk-karrier-rc-$SH.bundle" >/dev/null 2>&1 || echo "(bundle verify: az előfeltétel-commit ebben a klónban nem teljes – Windows-on a 0a57e17-et tartalmazó repóban ellenőrződik)"
-cp scripts/vk-test-env/vk-master-runner.ps1 scripts/vk-test-env/test/master-runner-worktree.test.ps1 "$O/pkg/"
+cp scripts/vk-test-env/vk-master-runner.ps1 scripts/vk-test-env/_quickedit.ps1 scripts/vk-test-env/test/master-runner-worktree.test.ps1 "$O/pkg/"
 for f in RELEASE_READINESS.md BLOCKERS.md UAT_ELLENORZOLISTA.md RC_FREEZE.json MASTER_DEVELOPMENT_STATE.json IMPACT_TEST_MATRIX_F25.md; do cp "docs/vedett-karrier/release/$f" "$O/pkg/"; done
 cp docs/vedett-karrier/f25/F25_LEZARAS.md "$O/pkg/"
 ( cd "$O/pkg"; sha256sum $(ls) > ../sums.tmp; mv ../sums.tmp SHA256SUMS.txt )

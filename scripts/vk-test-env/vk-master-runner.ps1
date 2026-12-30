@@ -54,6 +54,16 @@ function Norm-Path([string]$p) {   # git Windows-on C:/… alakot ad; összehaso
   try { $f = [IO.Path]::GetFullPath(($p -replace '/', [IO.Path]::DirectorySeparatorChar)) } catch { $f = $p }
   $f = $f.TrimEnd('\', '/'); if ($env:OS -eq 'Windows_NT') { $f.ToLowerInvariant() } else { $f }
 }
+$qeHelper = Join-Path $PSScriptRoot '_quickedit.ps1'
+if (Test-Path -LiteralPath $qeHelper) { . $qeHelper } else { function Disable-VkQuickEdit { $null }; function Restore-VkQuickEdit($o) { } }
+# F27: a gyermek E2E-futtató életjele (e2e-heartbeat.json) – csendes szakaszban megkülönbözteti a „fut, de nem ír” és a „megállt” állapotot
+function Heartbeat-Info([string]$cwd) {
+  try {
+    $f = Join-Path $cwd '.vk-test-env\e2e-heartbeat.json'; if (-not (Test-Path -LiteralPath $f)) { return '' }
+    $age = [int]((Get-Date) - (Get-Item -LiteralPath $f).LastWriteTime).TotalSeconds; $j = Get-Content -LiteralPath $f -Raw -Encoding UTF8 | ConvertFrom-Json
+    " · gyermek-életjel $age mp-e ($($j.step), $($j.elapsed) mp)$(if ($age -gt 120) { ' – A GYERMEK NEM FRISSÍT' })"
+  } catch { '' }
+}
 function Invoke-Native([string]$file, [string[]]$argv, [string]$cwd, [int]$timeoutSec, [string]$log, [string]$label) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = $file; $psi.WorkingDirectory = $cwd; $psi.UseShellExecute = $false
@@ -75,7 +85,7 @@ function Invoke-Native([string]$file, [string[]]$argv, [string]$cwd, [int]$timeo
           [void](Exec 'taskkill.exe' @('/PID', "$($p.Id)", '/T', '/F') 30)   # csak a saját folyamatfa
           $w.WriteLine("IDOTULLEPES ($timeoutSec mp) – utolsó kimenet $([int]$last) mp-nél"); Write-Host "    IDŐTÚLLÉPÉS ($label, $timeoutSec mp; utolsó kimenet $([int]$last) mp-nél)" -ForegroundColor Red; return 124
         }
-        if ($sw.Elapsed.TotalSeconds -ge $next) { if (($sw.Elapsed.TotalSeconds - $last) -ge 30) { Write-Host ("    … {0} fut: {1} mp · nincs új kimenet 30 mp óta · időkorlát {2} mp" -f $label, [int]$sw.Elapsed.TotalSeconds, $timeoutSec) }; $next += 30 }
+        if ($sw.Elapsed.TotalSeconds -ge $next) { if (($sw.Elapsed.TotalSeconds - $last) -ge 30) { $hb = Heartbeat-Info $cwd; Write-Host ("    … {0} fut: {1} mp · nincs új kimenet 30 mp óta · időkorlát {2} mp{3}" -f $label, [int]$sw.Elapsed.TotalSeconds, $timeoutSec, $hb) }; $next += 30 }
         Start-Sleep -Milliseconds 150
       }
     }
@@ -447,6 +457,7 @@ $Repo = (Resolve-Path $Repo).Path
 $script:Base = Join-Path $Repo '.vk-test-env'; New-Item -ItemType Directory -Force -Path $script:Base | Out-Null
 $Logs = Join-Path $script:Base 'master-logs'; New-Item -ItemType Directory -Force -Path $Logs | Out-Null
 try { $script:RunLock = Open-RunLock $script:Base } catch { Stop-Run $_.Exception.Message }
+$script:QeOrig = Disable-VkQuickEdit   # F27: kattintás a konzolablakba ne fagyassza le a futást
 $script:Ckpt = Join-Path $script:Base 'master-checkpoint.json'; $script:Done = @()
 if (-not $Fresh -and (Test-Path $script:Ckpt)) { try { $c = Get-Content $script:Ckpt -Raw -Encoding UTF8 | ConvertFrom-Json; if ($c.head -eq $ExpectedHead) { $script:Done = @($c.done) } } catch {} }
 # tiltólista: semmilyen környezeti változó nem mutathat production vagy a családi tesztprojekt felé
@@ -657,6 +668,7 @@ if ($Uat) {
   if ($rc -notin 0, 3 -and -not @($results | Where-Object { ($_.Name -like 'E2E:*' -or $_.Name -eq 'helyi stack + E2E') -and $_.Status -eq 'FAIL' }).Count) { Add-Result 'helyi stack + E2E (kilépési kód)' 'FAIL' "kód $rc · master-logs\e2e.log" }
 }   # -Uat else
 } finally {
+  Restore-VkQuickEdit $script:QeOrig
   # a jelentések a repo .vk-test-env mappájában maradnak; a worktree-t (és csak a saját junctiont) bontjuk
   # hiba esetén a worktree (benne a saját stack munkakönyvtára) a folytatáshoz megmarad
   try {

@@ -10,21 +10,23 @@
  *  munkáltató-jóváhagyás megerősítéssel. Szintetikus fiókok (@e2e.invalid); a pilot_enabled kapu az eredetire áll vissza.
  */
 import { createRequire } from 'node:module'
-import { writeFileSync } from 'node:fs'
 import { assertKarrierTestTarget, need } from './_guard.mjs'
+import { withTimeout, caseStart, onWatchdog, ResultLog } from './_watchdog.mjs'
 const require = createRequire(import.meta.url)
 if (process.env.VK_TEST_TARGET !== 'local') { console.error('MEGTAGADVA: csak helyi Docker-Supabase-en.'); process.exit(2) }
 const env = process.env, api = need(env, 'VK_TEST_SUPABASE_URL'), anonKey = need(env, 'VK_TEST_ANON_KEY'), svc = need(env, 'VK_TEST_SERVICE_ROLE_KEY'), dbUrl = need(env, 'VK_TEST_DB_URL')
 const app = (env.VK_APP_URL ?? 'http://127.0.0.1:3205').replace(/\/$/, '')
 assertKarrierTestTarget({ env, urls: [api, dbUrl] })
 if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(app)) { console.error('MEGTAGADVA: csak helyi szerver.'); process.exit(2) }
-const out = process.argv.find(a => a.startsWith('--out='))?.slice(6)
+const out = process.argv.find(a => a.startsWith('--out='))?.slice(6) ?? 'e2e-results/f13-f20-admin/results.json'
+// F27: folyamatos, atomi eredménymentés (minden eset után) – megszakadt futásnál is megmarad, meddig jutott és mi bukott először
+const log = new ResultLog(out, { suite: 'F13/F20 admin E2E', app: (process.env.VK_APP_URL ?? 'http://127.0.0.1:3205') })
 
 const { createClient } = await import('@supabase/supabase-js'); const pg = (await import('pg')).default
 const db = new pg.Client({ connectionString: dbUrl }); await db.connect()
 const admin = createClient(api, svc, { auth: { persistSession: false } })
 let fail = 0, n = 0; const results = []
-const ok = (c, name, why = '') => { n++; results.push({ name, pass: !!c }); console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${c ? '' : ' – ' + why}`); if (!c) fail++ }
+const ok = (c, name, why = '') => { n++; results.push({ name, pass: !!c }); log.add(name, c, why); console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${c ? '' : ' – ' + why}`); if (!c) fail++ }
 const tag = `vkadmbr-${Date.now().toString(36)}`, users = []
 async function mkUser(label) {
   const email = `${tag}-${label}@e2e.invalid`, password = `T${tag}!aA1`
@@ -39,8 +41,9 @@ const findings = new Set()
 // A teljes oldalt vizsgáljuk; a KÖZÖS fejléc (nem Karrier-komponens, ebben a munkafolyamatban tilos módosítani) találatai
 // külön, megállapításként kerülnek a jelentésbe – nem rejtjük el őket, de nem a Karrier-oldal hibái.
 async function axe(page) {
-  await page.addScriptTag({ path: (process.env.VK_AXE_PATH || require.resolve('axe-core/axe.min.js')) })
-  const r = await page.evaluate(async tags => {
+  // F27: korlátos várakozás – a page.evaluate-nek nincs saját időkorlátja; egy blokkolt oldal nem akaszthatja meg a futást
+  await withTimeout(page.addScriptTag({ path: (process.env.VK_AXE_PATH || require.resolve('axe-core/axe.min.js')) }), 30000, 'axe betöltése')
+  const r = await withTimeout(page.evaluate(async tags => {
     const all = (await window.axe.run(document, { runOnly: tags })).violations.filter(v => v.impact === 'serious' || v.impact === 'critical')
     const own = [], header = []
     for (const v of all) for (const nd of v.nodes) {
@@ -48,11 +51,11 @@ async function axe(page) {
       ;(inHeader ? header : own).push(`${v.id}: ${nd.html.slice(0, 90)}`)
     }
     return { own, header }
-  }, AXE_TAGS)
+  }, AXE_TAGS), 60000, 'axe-vizsgálat')
   for (const h of r.header) findings.add(`közös fejléc (nem módosítva): ${h}`)
   return r.own
 }
-const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+const overflow = page => withTimeout(page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 15000, 'túlcsordulás-mérés')
 const origFlag = (await db.query(`select enabled from vk_settings where key = 'pilot_enabled'`)).rows[0]?.enabled ?? false
 const setFlag = v => db.query(`insert into vk_settings (key, enabled) values ('pilot_enabled', $1) on conflict (key) do update set enabled = excluded.enabled`, [v])
 const statusText = (scope, re, timeout = 20000) => scope.getByRole('status').filter({ hasText: re }).first().waitFor({ timeout })
@@ -60,9 +63,15 @@ const SECRET = `TITKOS-${tag}`
 
 const { chromium } = require('playwright')
 const browser = await chromium.launch(env.VK_CHROMIUM_PATH ? { executablePath: env.VK_CHROMIUM_PATH } : {})
+let livePage = null
+const shot = async (label) => { try { const f = `e2e-results/f13-f20-admin/fail-${label.replace(/[^\w-]+/g, '_').slice(0, 80)}.png`; await withTimeout(livePage?.screenshot({ path: f, fullPage: false }), 10000, 'képernyőkép'); console.log(`  képernyőkép: ${f}`) } catch {} }
+// F27: kemény határidőnél a futás nem tűnik el nyomtalanul – képernyőkép, WATCHDOG-állapot, a pilot-kapu visszaállítása
+onWatchdog(async () => { await shot('watchdog'); log.flush('WATCHDOG'); await setFlag(origFlag).catch(() => {}) })
 async function ctxFor(user, viewport) {
   const ctx = await browser.newContext({ viewport, locale: 'hu-HU' })
+  ctx.setDefaultTimeout(30000); ctx.setDefaultNavigationTimeout(45000)   // F27: egyetlen művelet sem vár korlátlanul
   if (user) await ctx.addCookies([cookieFor(user.session)])
+  ctx.on('page', pg => { livePage = pg; pg.on('pageerror', e => console.log(`[böngésző pageerror] ${String(e.message).slice(0, 300)}`)) })
   return ctx
 }
 
@@ -96,9 +105,13 @@ try {
     // ── admin: kezdőlap és aloldalak ──
     const actx = await ctxFor(adm, viewport); const a = await actx.newPage()
     for (const path of ['', '/munkaltatok', '/munkakorok', '/lehetosegek', '/szakertok', '/referenciaadatok', '/pilotok', '/naplo']) {
-      const r = await a.goto(`${app}/admin/vedett-karrier${path}`, { waitUntil: 'networkidle' })
-      const v = await axe(a), of = await overflow(a)
-      ok(r?.status() === 200 && v.length === 0 && of <= 1, V(`admin ${path || '/'}: betölt, axe 0 súlyos, nincs vízszintes túlcsordulás`), `status ${r?.status()} axe ${v.join(' | ')} overflow ${of}`)
+      const label = V(`admin ${path || '/'}: betölt, axe 0 súlyos, nincs vízszintes túlcsordulás`); caseStart(label)
+      try {
+        const r = await a.goto(`${app}/admin/vedett-karrier${path}`, { waitUntil: 'networkidle' })
+        const v = await axe(a), of = await overflow(a)
+        const good = r?.status() === 200 && v.length === 0 && of <= 1
+        ok(good, label, `status ${r?.status()} axe ${v.join(' | ')} overflow ${of}`); if (!good) await shot(label)
+      } catch (e) { ok(false, label, e.message); await shot(label) }   // egy oldal hibája/időkorlátja nem állítja meg a többit
     }
     await a.goto(`${app}/admin/vedett-karrier`)
     const home = await a.getByRole('main').first().innerText()
@@ -251,15 +264,15 @@ try {
     await db.query(`delete from vk_admin_moderation_holds where target_id = $1`, [jr.data.id]).catch(() => {})
   }
 } catch (e) {
-  ok(false, 'váratlan hiba', e.stack ?? e.message)
+  ok(false, `váratlan hiba${log.results.length ? ` (az utolsó eset után: ${log.results.at(-1).name})` : ''}`, e.stack ?? e.message); await shot('varatlan-hiba')
 } finally {
   await setFlag(origFlag).catch(() => {})
   await db.query(`delete from vk_pilot_programs where code like $1`, [`${tag}%`]).catch(() => {})
   await db.query(`delete from vk_validation_experts where user_id = any($1::uuid[])`, [users.map(u => u.id)]).catch(() => {})
   for (const u of users) await admin.auth.admin.deleteUser(u.id).catch(() => {})
-  await browser.close(); await db.end()
+  await withTimeout(browser.close(), 20000, 'böngésző bezárása').catch(e => console.log(e.message)); await withTimeout(db.end(), 10000, 'adatbázis-kapcsolat zárása').catch(() => {})
 }
-if (out) writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), app, pass: n - fail, total: n, results, findings: [...findings] }, null, 2) + '\n')
+log.meta.findings = [...findings]; log.flush(fail ? 'FAIL' : 'PASS')
 for (const f of findings) console.log(`MEGÁLLAPÍTÁS  ${f}`)
 console.log(`\nF13/F20 ADMIN BÖNGÉSZŐS E2E: ${fail ? 'FAIL' : 'PASS'} (${n - fail}/${n}); pilot_enabled visszaállítva: ${origFlag}`)
 process.exit(fail ? 1 : 0)
