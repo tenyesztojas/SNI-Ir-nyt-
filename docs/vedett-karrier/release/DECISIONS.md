@@ -14,3 +14,11 @@
 12. **WCAG 2.5.3:** a gombok akadálymentes neve a látható szövegből áll (axe 4.14 label-content-name-mismatch). A tesztek az új axe-verziót is futtatják (VK_AXE_PATH).
 13. **Admin-visszajelzés:** a VkAdminFlash állandó helyű role=status üzenet, mert a `router.refresh()` áthelyezheti a műveletgomb sorát.
 14. **E2E és sebességkorlát:** a teszt a 429-et a Retry-After kivárásával és egyetlen újrapróbával kezeli, naplózva. A korlát nem lazul.
+
+## PUBLIC LAUNCH 1.0 (F26–F45, 2026-12-30)
+15. **Production-plafon (F39):** a kód productionben legfeljebb PUBLIC_BROWSE módot enged (`PRODUCTION_CEILING`). LIMITED_PILOT és PUBLIC_LAUNCH csak jogi jóváhagyás + külön, kis kódváltozás után nyitható. Az orchestrátor ezt nem kerüli meg: a 4. lépésben megáll.
+16. **Egy tranzakciós indulási delta (F45):** 16 additív migráció egyetlen tranzakcióban, be- és kimeneti ellenőrzéssel. Automatikus adatbázis-visszaállítás nincs: kritikus hiba esetén csak a kapu záródik (`vk_launch_emergency_close`), a DB-visszaállítás tulajdonosi döntés.
+17. **DROP FUNCTION szabály:** a delta csak akkor dobhat el függvényt, ha ugyanazon a néven, a régi névvel hívott paraméterekkel kompatibilis (az új paraméterek alapértékesek) szignatúrával hozza létre újra. Egyetlen eset: `vk_share_preference_document` (+ `p_days DEFAULT 7`).
+18. **Megszűnt megosztási link (F34):** 410 tokenmentes címen, ismeretlen token 404. Tulajdonosi megerősítésre vár (D-L5), mert a 410 elárulja, hogy a link valaha létezett.
+19. **Gépfüggetlen tesztszkriptek:** a `scripts/` alatt tilos a gépspecifikus útvonal. Böngésző: `VK_CHROMIUM_PATH` / `E2E_BROWSER_CHANNEL`; axe: `VK_AXE_PATH` vagy az `axe-core` csomag. Ezt egy őrteszt kényszeríti ki.
+20. **Védett Útvonal alaphibák:** a 8 Védett Útvonal-egységteszthiba a production `0a57e17`-en soronként azonos, ezért nem regresszió. Javításuk nem a Karrier hatóköre.
