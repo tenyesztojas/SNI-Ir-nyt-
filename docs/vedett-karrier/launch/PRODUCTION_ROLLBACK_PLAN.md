@@ -9,10 +9,16 @@
    régi kód az új sémával is működik.
 
 ## A régi kód és az új séma kompatibilitása – bizonyíték
-- Statikus kapu (`compatibilityViolations`, unit teszt + minden regressziós futás): a delta nem dob el táblát, oszlopot,
-  nézetet vagy függvényt, nem nevez át, nem vált típust, nem tesz NOT NULL-t meglévő oszlopra, nem töröl adatot
-  telepítéskor; mind a 31 eldobott RLS-szabályt ugyanazon a néven újra létrehozza; REVOKE csak a delta saját új
-  objektumait érinti. Kivétel: a meglévő vk_ táblák TRUNCATE-joga (anon/authenticated) – a production kód nem ad ki TRUNCATE-et.
+- Statikus kapu (`compatibilityViolations`, unit teszt + minden regressziós futás) a végleges, 16 migrációs deltán: nem dob el
+  táblát, oszlopot vagy nézetet, nem nevez át, nem vált típust, nem tesz NOT NULL-t meglévő oszlopra, nem töröl adatot
+  telepítéskor; minden eldobott RLS-szabályt (38) ugyanazon a néven újra létrehoz.
+- Egyetlen DROP FUNCTION: `vk_share_preference_document(uuid)` → ugyanazon a néven `(p_document_id uuid, p_days integer DEFAULT 7)`.
+  A régi kód névvel hívja (`{ p_document_id }`), ez az alapértelmezett `p_days`-szel feloldódik – a kapu ezt pontosan ellenőrzi.
+  Viselkedési különbség a régi kóddal: a megosztási link token csak lenyomatként tárolódik, ezért a régi felület linket nem
+  tud megjeleníteni. Productionben a megosztás zárt funkció, így ez felhasználót nem érint.
+- REVOKE: a delta saját új objektumai, továbbá (W1/F41) az anon szerep írásjoga (INSERT/UPDATE/DELETE/TRUNCATE) a meglévő vk_
+  táblákon és a meglévő vk_ táblák TRUNCATE-joga. A production kód anonként nem ír vk_ táblába és nem ad ki TRUNCATE-et
+  (W1 RLS-audit, SECURITY_EVIDENCE.md).
 - Próbafuttatás (`launch-delta-rehearsal.mjs`): a valódi generált fájl a production A szakasz állapotán, negatív próbákkal.
 - Nyitott tétel: a régi kód **futásidejű** smoke-ja az új sémán productionben a telepítés 11. lépése (helyben nem futott
   a régi kód teljes E2E-je az új sémán – ezt a bizonyítékot nem állítjuk).
