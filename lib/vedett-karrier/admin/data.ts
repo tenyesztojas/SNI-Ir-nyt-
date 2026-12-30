@@ -50,6 +50,18 @@ export async function listOpportunityReview(limit = 200): Promise<OpportunityRev
   return (data ?? []) as OpportunityReviewRow[]
 }
 
+/** W3/F32: hirdetés-bejelentések (a bejelentő azonosítója szándékosan nincs benne). */
+export interface OpportunityReportRow {
+  id: string; opportunity_id: string; opportunity_title: string; opportunity_status: string; reason: string; details_hu: string | null
+  status: 'open' | 'dismissed' | 'actioned'; created_at: string; resolved_at: string | null; resolution_note: string | null; open_for_opportunity: number
+}
+export async function listOpportunityReports(status: 'open' | 'all' = 'open', limit = 200): Promise<OpportunityReportRow[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('vk_admin_opportunity_reports', { p_status: status, p_limit: limit })
+  if (error) throw new Error(`listOpportunityReports: ${error.message}`)
+  return (data ?? []) as OpportunityReportRow[]
+}
+
 export interface ExpertRow { user_id: string; email: string; competences: string[]; is_active: boolean; granted_at: string; note: string | null; decisions_n: number; last_decision_at: string | null }
 export async function listExperts(): Promise<ExpertRow[]> {
   const supabase = await createClient()

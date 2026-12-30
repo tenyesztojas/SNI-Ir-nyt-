@@ -29,6 +29,7 @@ const Request = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('expert_grant'), email: z.string().trim().email().max(320), competences: z.array(z.enum(EXPERT_COMPETENCES)).min(1).max(5), note: z.string().trim().max(500).optional() }).strict(),
   z.object({ kind: z.literal('expert_active'), userId: uuid, active: z.boolean() }).strict(),
   z.object({ kind: z.literal('launch_mode'), mode: z.enum(LAUNCH_MODES), reason: z.string().trim().min(LAUNCH_MODE_REASON_MIN).max(LAUNCH_MODE_REASON_MAX) }).strict(),
+  z.object({ kind: z.literal('report_resolve'), reportId: uuid, status: z.enum(['dismissed', 'actioned']), note: z.string().trim().max(500).optional() }).strict(),
 ])
 export type VkAdminRequest = z.infer<typeof Request>
 export type VkAdminResult = { ok: true; changed: boolean; message?: string; id?: string; token?: string } | { ok: false; error: string }
@@ -114,6 +115,12 @@ export async function vkAdminAction(raw: unknown): Promise<VkAdminResult> {
       if (error) return { ok: false, error: mapAdminError(error.message) }
       revalidatePath(`${BASE}/szakertok`)
       return { ok: true, changed: true, message: 'A szakértői szerepkör érvényes.' }
+    }
+    case 'report_resolve': {
+      const { data, error } = await supabase.rpc('vk_admin_resolve_opportunity_report', { p_report: req.reportId, p_status: req.status, p_note: req.note || null })
+      if (error) return { ok: false, error: mapAdminError(error.message) }
+      revalidatePath(`${BASE}/lehetosegek`)
+      return { ok: true, changed: data === true, message: data === true ? 'A bejelentés lezárva.' : 'A bejelentést már korábban lezárták.' }
     }
     case 'expert_active': {
       const { data, error } = await supabase.rpc('vk_admin_set_expert_active', { p_user: req.userId, p_active: req.active })

@@ -192,8 +192,8 @@ export function searchOpportunities(items: OpportunityCatalogItem[], f: Opportun
   }
 }
 
-/** Szűrők → URL-paraméterek (visszafelé: űrlap, „szűrő törlése” linkek). */
-export function filtersToSearch(f: OpportunityFilters): string {
+/** Szűrők → URL-paraméterek (visszafelé: űrlap, „szűrő törlése” linkek, lapozás). Az 1. oldal nem kerül az URL-be. */
+export function filtersToSearch(f: OpportunityFilters, page = 1): string {
   const p = new URLSearchParams()
   if (f.q) p.set('q', f.q)
   for (const v of f.locations) p.append('hely', v)
@@ -203,8 +203,50 @@ export function filtersToSearch(f: OpportunityFilters): string {
   for (const v of f.conditions) p.append('kornyezet', v)
   if (f.family) p.set('csalad', f.family)
   if (f.sort !== 'uj') p.set('rendezes', f.sort)
+  if (Number.isInteger(page) && page > 1) p.set('oldal', String(page))
   const s = p.toString()
   return s ? `?${s}` : ''
+}
+
+// ─── lapozás (W3/F32) ──────────────────────────────────────────────────────────────────────────────────────────────────
+// A sorrend stabil (a választott semleges szempont + azonosító mint döntő), ezért ugyanaz a szűrés ugyanazt a lapot adja;
+// a lap sorszáma az URL-ben van (?oldal=), így megosztható, és a böngésző „vissza” gombja is működik.
+// A „minden szempontnak megfelel” csoport mindig a „nincs adat” csoport előtt áll; a lapozás a kettő együttes listáján fut.
+
+export const PAGE_SIZE = 20
+export const MAX_PAGE = 10_000
+
+export function parsePage(sp: Params): number {
+  const raw = Array.isArray(sp.oldal) ? sp.oldal[0] : sp.oldal
+  if (typeof raw !== 'string' || !/^\d{1,5}$/.test(raw)) return 1
+  const n = Number(raw)
+  return n >= 1 && n <= MAX_PAGE ? n : 1
+}
+
+export interface PagedOutcome {
+  matching: OpportunityCatalogItem[]
+  partlyUnknown: { item: OpportunityCatalogItem; missing: string[] }[]
+  /** a ténylegesen megjelenített lap (túl nagy kérésnél az utolsó) */
+  page: number
+  pageCount: number
+  /** a két csoport együttes elemszáma */
+  shownTotal: number
+  /** 1-től számozott első és utolsó elem ezen a lapon (0, ha nincs találat) */
+  from: number
+  to: number
+}
+
+export function paginateOutcome(o: SearchOutcome, page: number, size = PAGE_SIZE): PagedOutcome {
+  const total = o.matching.length + o.partlyUnknown.length
+  const pageCount = Math.max(1, Math.ceil(total / size))
+  const p = Math.min(Math.max(1, Math.floor(page) || 1), pageCount)
+  const start = (p - 1) * size, end = Math.min(total, start + size)
+  const m = o.matching.length
+  return {
+    matching: o.matching.slice(Math.min(start, m), Math.min(end, m)),
+    partlyUnknown: o.partlyUnknown.slice(Math.max(0, start - m), Math.max(0, end - m)),
+    page: p, pageCount, shownTotal: total, from: total ? start + 1 : 0, to: end,
+  }
 }
 
 // ─── értékek leírása, aktualitás, hiányzó információ, kérdések ─────────────────────────────────────────────────────────

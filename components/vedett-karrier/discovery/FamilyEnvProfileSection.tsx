@@ -2,36 +2,25 @@
  * Munkakörcsalád adatlap – általános (foglalkozási) munkakörülmény-referencia, minden értéktípussal.
  * Nem konkrét munkahely: azt a munkáltató adja meg (munkakör-adatlap, kompatibilitási oldal).
  * Hiányzó érték: „Még nincs adat” (nem nulla). Nem validált referencia: „Előzetes” jelölés.
+ * W3/F31: a „nincs adat” szám MINDEN aktív aldimenzióra vonatkozik (a profilból teljesen hiányzó bejegyzés is ismeretlen,
+ * nem tűnhet el csendben), és a jelölések jelentését a felület kimondja (nem szakértőileg ellenőrzött, gépi előzetes adat).
  */
 import { VKMM_SUB_DIMENSIONS } from '@/lib/vedett-karrier/seed/vkmm-seed'
 import type { FamilyEnvEntry } from '@/lib/vedett-karrier/types/discovery'
+import { formatFamilyEnvValue, summarizeFamilyEnv, VALIDATED_REFERENCE_STATUSES as VALIDATED } from '@/lib/vedett-karrier/discovery/family-env-summary'
+
+export { formatFamilyEnvValue, summarizeFamilyEnv }
 import VkmmIcon from '@/components/vedett-karrier/VkmmIcon'
 
-const VALIDATED = new Set(['internally_reviewed', 'expert_validated'])
 const SUB = new Map(VKMM_SUB_DIMENSIONS.map(s => [s.code, s]))
-
-export function formatFamilyEnvValue(e: FamilyEnvEntry): string | null {
-  const s = SUB.get(e.sub_dimension_code)
-  if (!s || e.status === 'unknown') return null
-  switch (s.value_type) {
-    case 'ordinal':
-      return typeof e.typical_ordinal === 'number'
-        ? s.ordinal_labels?.find(l => l.v === e.typical_ordinal)?.label ?? String(e.typical_ordinal) : null
-    case 'categorical':
-      return e.typical_category ? s.categorical_labels?.[e.typical_category] ?? e.typical_category : null
-    case 'boolean':
-      return typeof e.typical_boolean === 'boolean' ? (e.typical_boolean ? 'Jellemzően igen' : 'Jellemzően nem') : null
-    case 'frequency':
-      return e.typical_frequency ? s.frequency_labels?.[e.typical_frequency] ?? e.typical_frequency : null
-  }
-}
 
 export default function FamilyEnvProfileSection({ entries }: { entries: FamilyEnvEntry[] }) {
   const known = entries.filter(e => SUB.has(e.sub_dimension_code))
   if (known.length === 0) return null
   // Áttekinthetőség: csak az értékkel bíró szempontok listája; a hiányzók összecsukva, összesítve.
-  const withValue = known.map(e => ({ e, value: formatFamilyEnvValue(e) })).filter((x): x is { e: FamilyEnvEntry; value: string } => x.value !== null)
-  const unknown = known.filter(e => formatFamilyEnvValue(e) === null)
+  const sum = summarizeFamilyEnv(known)
+  const withValue = sum.withValue
+  const unknown = sum.unknownCodes
   return (
     <section className="mb-6" data-testid="family-env-profile">
       <h2 className="text-base font-semibold text-gray-800 mb-1">Munkakörülmények – általános kép</h2>
@@ -56,10 +45,16 @@ export default function FamilyEnvProfileSection({ entries }: { entries: FamilyEn
       ) : (
         <p className="text-sm text-gray-500">Erről a munkatípusról még nincs általános munkakörülmény-adat.</p>
       )}
+      <p className="mt-2 text-xs text-gray-600" data-testid="family-env-legend">
+        {sum.total} szempontból {withValue.length} szempontról van általános adat
+        {sum.provisional > 0 ? `, ebből ${sum.provisional} előzetes` : ''}; {unknown.length} szempontról még nincs adat.
+        {sum.provisional > 0 && ' Az „Előzetes” jelölésű értéket szakértő még nem ellenőrizte, ezért csak tájékoztató jellegű.'}
+        {' '}A „nincs adat” nem azt jelenti, hogy az adott körülmény nincs jelen vagy nem fontos – csak azt, hogy még nem ismerjük.
+      </p>
       {unknown.length > 0 && (
-        <details className="mt-2 text-sm text-gray-500">
+        <details className="mt-2 text-sm text-gray-600">
           <summary className="cursor-pointer">{unknown.length} szempontról még nincs adat</summary>
-          <p className="mt-1 text-xs">{unknown.map(e => SUB.get(e.sub_dimension_code)!.name_user_hu).join(', ')}</p>
+          <p className="mt-1 text-xs">{unknown.map(c => SUB.get(c)!.name_user_hu).join(', ')}</p>
         </details>
       )}
     </section>

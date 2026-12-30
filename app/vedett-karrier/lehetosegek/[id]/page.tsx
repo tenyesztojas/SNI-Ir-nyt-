@@ -24,11 +24,12 @@ import { loadOpportunitiesByIds, loadOpportunityViewer } from '@/lib/vedett-karr
 import { describeEnvValue, freshnessOf, formatDateHu, missingInfoOf, clarifyingQuestionsOf, DATA_SOURCE_LABEL_HU, EMPLOYMENT_LABEL_HU, STALE_AFTER_DAYS } from '@/lib/vedett-karrier/discovery/opportunity-search'
 import { VKMM_DIMENSIONS, VKMM_SUB_DIMENSIONS } from '@/lib/vedett-karrier/seed/vkmm-seed'
 import SaveOpportunityForm from '@/components/vedett-karrier/discovery/SaveOpportunityForm'
+import ReportOpportunityForm from '@/components/vedett-karrier/discovery/ReportOpportunityForm'
 import { KarrierFlowNav, KarrierNextStep } from '@/components/vedett-karrier/KarrierFlowNav'
 
 interface Props {
   params: Promise<{ id: string }>
-  searchParams?: Promise<{ ok?: string; hiba?: string }>
+  searchParams?: Promise<{ ok?: string; hiba?: string; bejelentes?: string; 'bejelentes-hiba'?: string }>
 }
 
 export const dynamic = 'force-dynamic'
@@ -266,6 +267,11 @@ export default async function OpportunityDetailPage(props: Props) {
         <strong>Fontos:</strong> A Védett Karrier nem közvetíti a profiladatodat a munkáltatónak.
         A kapcsolatfelvétel teljesen a tiéd – maga döntöd el, mit osztasz meg.
       </div>
+
+      {/* W3/F32: hirdetés bejelentése (moderációs jelzés; a munkáltató nem látja, ki jelezte) */}
+      <ReportOpportunityForm opportunityId={opp.id} loggedIn={!!user}
+        outcome={typeof sp.bejelentes === 'string' ? sp.bejelentes : undefined}
+        error={typeof sp['bejelentes-hiba'] === 'string' ? sp['bejelentes-hiba'] : undefined} />
 
       {/* Ha be van jelentkezve: link a kompatibilitási térképre */}
       {user && role && (

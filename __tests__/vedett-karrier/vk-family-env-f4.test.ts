@@ -130,7 +130,8 @@ describe('F4 lezárás – besorolás és megjelenítés', () => {
     assert.ok(out.results.some(r => r.jobFamily.slug === 'a'))
   })
   it('az adatlap mind a négy értéktípust közérthetően mutatja, a hiányt és az előzetes adatot jelölve', async () => {
-    const src = readFileSync('components/vedett-karrier/discovery/FamilyEnvProfileSection.tsx', 'utf8')
+    // W3/F31: az értékformázó tiszta modulba került (unit-tesztelhető) – a komponens és a modul együtt vizsgálandó
+    const src = readFileSync('components/vedett-karrier/discovery/FamilyEnvProfileSection.tsx', 'utf8') + readFileSync('lib/vedett-karrier/discovery/family-env-summary.ts', 'utf8')
     for (const t of ["case 'ordinal'", "case 'categorical'", "case 'boolean'", "case 'frequency'", 'Jellemzően igen', 'még nincs adat', 'Előzetes', 'nem egy konkrét munkahelyé']) assert.ok(src.includes(t), t)
     assert.match(readFileSync('app/vedett-karrier/munkakorcsaladok/[slug]/page.tsx', 'utf8'), /<FamilyEnvProfileSection entries=/)
   })

@@ -111,6 +111,7 @@ export const AUDIT_ACTION_HU: Record<string, string> = {
   'moderation.hold': 'Moderálási zárolás',
   'moderation.release': 'Moderálási zárolás feloldva',
   'launch_mode.changed': 'Üzemmód módosítva (F39)',
+  'report.resolved': 'Hirdetés-bejelentés lezárva',
 }
 export const auditActionHu = (a: string) => AUDIT_ACTION_HU[a] ?? a
 
