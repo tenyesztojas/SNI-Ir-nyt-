@@ -57,6 +57,9 @@ const ANON_EXECUTE_REVIEWED = new Set([
   'public.vk_personalization_ok(uuid)', 'public.vk_karrier_access_ok(uuid)', 'public.vk_personalization_active(uuid)',
   'public.vk__caller_may_ask(uuid)',           // p_user = auth.uid() – anon hívónak false
   'public.vk_get_shared_preference_document(uuid)', // lejáró, visszavonható megosztási token (a DB-teszt külön ellenőrzi)
+  // W3/F34 (2026-12-31): csak 'active' | 'gone' | 'unknown' szöveget ad (a 404/410 megkülönböztetéséhez); tartalmat, tulajdonost,
+  // dátumot nem; a tokent csak lenyomatként veti össze. Élő ellenőrzés: scripts/vk-test-env/w3-share-security-test.mjs.
+  'public.vk_shared_preference_status(uuid)',
 ])
 test('anon: nem kap INSERT/UPDATE/DELETE/ALL jogot; függvényt csak az átnézett kivétellistáról hajthat végre', () => {
   const bad: string[] = []

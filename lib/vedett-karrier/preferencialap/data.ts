@@ -9,6 +9,7 @@
 
 import { createClient } from '../../supabase/server'
 import type { PreferenceDocumentRow } from '../types/preferencialap'
+import { SHARE_TOKEN_RE, SHARE_EXPIRY_DAYS, type SharedLinkStatus } from './share.ts'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Olvasás
@@ -63,7 +64,7 @@ export interface SharedPreferenceDocument {
 export async function getSharedPreferenceDocument(
   shareToken: string,
 ): Promise<SharedPreferenceDocument | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(shareToken)) return null
+  if (!SHARE_TOKEN_RE.test(shareToken)) return null
   const supabase = await createClient()
   const { data: rows, error } = await supabase.rpc('vk_get_shared_preference_document', { p_token: shareToken })
   if (error) throw new Error('getSharedPreferenceDocument: lekérdezési hiba')
@@ -128,15 +129,28 @@ export async function upsertPreferenceDocument(input: {
 }
 
 /**
+ * W3/F34 – a link állapota: 'active' | 'gone' (létezett, de lejárt vagy visszavonták) | 'unknown'.
+ * Tartalmat nem ad vissza; a 410-es (megszűnt) és a 404-es (ismeretlen) válasz megkülönböztetésére szolgál.
+ */
+export async function getSharedPreferenceStatus(shareToken: string): Promise<SharedLinkStatus> {
+  if (!SHARE_TOKEN_RE.test(shareToken)) return 'unknown'
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('vk_shared_preference_status', { p_token: shareToken })
+  if (error) throw new Error('getSharedPreferenceStatus: lekérdezési hiba')
+  return data === 'active' || data === 'gone' ? data : 'unknown'
+}
+
+/**
  * F5 – megosztás: csak érvényes személyre szabási hozzájárulással; minden megosztás új tokent és 7 napos
- * szerveroldali lejáratot kap, és külön naplózott hozzájárulási esemény (vk_share_preference_document).
+ * szerveroldali lejáratot kap (W3: 1–7 nap, alapértelmezés 7; a token csak lenyomatként tárolódik), és külön naplózott hozzájárulási esemény (vk_share_preference_document).
  */
 export async function sharePreferenceDocument(
   id: string,
   _userId: string,
+  days: number = SHARE_EXPIRY_DAYS.default,
 ): Promise<{ shareToken: string; shareExpiresAt: string }> {
   const supabase = await createClient()
-  const { data, error } = await supabase.rpc('vk_share_preference_document', { p_document_id: id })
+  const { data, error } = await supabase.rpc('vk_share_preference_document', { p_document_id: id, p_days: days })
   if (error || !data) throw new Error(`sharePreferenceDocument: ${error?.message ?? 'nincs válasz'}`)
   return { shareToken: data.share_token, shareExpiresAt: data.share_expires_at }
 }

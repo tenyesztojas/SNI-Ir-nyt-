@@ -33,12 +33,14 @@ import type {
 import { revalidatePath } from 'next/cache'
 import { assembleSheet, buildTopicPreviews, SHEET_TEMPLATE_VERSION } from './sheet'
 import { getKarrierConsentStatus } from '../legal/consent'
+import { parseShareDays } from './share'
 
 /** A nyers adatbázis-hibaüzenet nem jut ki a felületre (F19/F21): rövid, érthető magyar szöveg. */
 function friendlyShareError(e: unknown): string {
   const m = e instanceof Error ? e.message : ''
   if (/personalization_consent_required/.test(m)) return 'A megosztáshoz be kell kapcsolnod a személyre szabást a Hozzájárulás oldalon.'
   if (/not_found/.test(m)) return 'Ez az összefoglaló nem található, vagy üres.'
+  if (/invalid_share_expiry/.test(m)) return 'A link legfeljebb 7 napig lehet érvényes.'
   return 'A művelet nem sikerült. Próbáld újra.'
 }
 
@@ -163,15 +165,19 @@ export async function generateAndSavePreferenceDocument(
 export async function shareDocument(
   documentId: string,
   shareConsent: boolean,
+  expiryDays?: number,
 ): Promise<{ ok: boolean; shareToken?: string; shareExpiresAt?: string; error?: string }> {
   // F5: minden új linkhez külön, kifejezett hozzájárulás (szerveroldalon is ellenőrizve)
   if (shareConsent !== true) return { ok: false, error: 'A megosztáshoz jelöld be a hozzájárulást.' }
+  // W3/F34: lejárat kötelező, alapértelmezés 7 nap, legfeljebb 7 nap (a DB is kikényszeríti)
+  const days = parseShareDays(expiryDays)
+  if (days === null) return { ok: false, error: 'A link legfeljebb 7 napig lehet érvényes.' }
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Bejelentkezés szükséges.' }
 
   try {
-    const { shareToken, shareExpiresAt } = await sharePreferenceDocument(documentId, user.id)
+    const { shareToken, shareExpiresAt } = await sharePreferenceDocument(documentId, user.id, days)
     revalidatePath('/vedett-karrier/preferencialap')
     return { ok: true, shareToken, shareExpiresAt }
   } catch (e) {

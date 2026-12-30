@@ -1,5 +1,6 @@
 /**
  * Védett Karrier – Munkalehetőségek: keresés, összetett szűrés, mentés, összehasonlítás (F18; alap: Sprint 6)
+ * W3/F32: stabil rendezésű lapozás (?oldal=), külön üres állapot és nulla találat; a teljes szűrőállapot az URL-ben.
  *
  * Publikusan elérhető (anon is láthatja). Csak aktív, nyilvános lehetőségek.
  *
@@ -14,7 +15,7 @@
 import Link from 'next/link'
 import { loadOpportunityCatalog, loadOpportunityViewer } from '@/lib/vedett-karrier/discovery/opportunity-data'
 import {
-  parseOpportunityFilters, searchOpportunities, hasActiveFilters, filtersToSearch, freshnessOf, formatDateHu,
+  parseOpportunityFilters, searchOpportunities, hasActiveFilters, filtersToSearch, freshnessOf, formatDateHu, parsePage, paginateOutcome,
   LOCATION_OPTIONS, SCHEDULE_OPTIONS, CONDITION_PRESETS, SORT_LABEL_HU, EMPLOYMENT_LABEL_HU,
   type OpportunityCatalogItem, type SortKey,
 } from '@/lib/vedett-karrier/discovery/opportunity-search'
@@ -99,8 +100,10 @@ async function OpportunityList({ sp }: { sp: Record<string, string | string[] | 
   for (const i of catalog) if (i.role?.familySlug) families.set(i.role.familySlug, i.role.familyName ?? i.role.familySlug)
   const filters = parseOpportunityFilters(sp)
   const outcome = searchOpportunities(catalog, filters)
+  const paged = paginateOutcome(outcome, parsePage(sp))
   const active = hasActiveFilters(filters)
-  const returnTo = `/vedett-karrier/lehetosegek${filtersToSearch(filters)}`
+  const returnTo = `/vedett-karrier/lehetosegek${filtersToSearch(filters, paged.page)}`
+  const pageHref = (n: number) => `/vedett-karrier/lehetosegek${filtersToSearch(filters, n)}`
   const ok = typeof sp.ok === 'string' ? sp.ok : null, err = typeof sp.hiba === 'string' ? sp.hiba : null
   const checkbox = 'h-4 w-4 accent-teal-700'
 
@@ -190,26 +193,52 @@ async function OpportunityList({ sp }: { sp: Record<string, string | string[] | 
       </form>
 
       {catalog.length === 0 ? (
-        <p className="text-gray-700 py-12 text-center">Jelenleg nincs elérhető munkalehetőség. Nézz vissza később.</p>
+        <div className="rounded-xl border border-gray-200 bg-white px-4 py-10 text-center" data-testid="vk-opp-empty">
+          <h2 className="text-lg font-semibold text-gray-900">Jelenleg nincs elérhető munkalehetőség</h2>
+          <p className="mt-2 text-sm text-gray-700">Még egyetlen munkáltató sem tett közzé lehetőséget, vagy a korábbiak lezárultak. Nézz vissza később.</p>
+          <p className="mt-3 text-sm"><Link href="/vedett-karrier/munkakorcsaladok" className="font-medium text-teal-800 underline">Addig is: munkakörtípusok áttekintése</Link></p>
+        </div>
+      ) : paged.shownTotal === 0 ? (
+        <div className="rounded-xl border border-gray-200 bg-white px-4 py-8 text-center" data-testid="vk-opp-noresult">
+          <h2 className="text-lg font-semibold text-gray-900">Nincs a keresésnek megfelelő lehetőség</h2>
+          <p role="status" className="mt-2 text-sm text-gray-700">
+            {catalog.length} lehetőség közül egyik sem felel meg a megadott szövegnek és szempontoknak. Próbálj kevesebb szempontot vagy másik keresőszót.
+          </p>
+          {active && <p className="mt-3 text-sm"><Link href="/vedett-karrier/lehetosegek" className="font-medium text-teal-800 underline">Szűrők törlése</Link></p>}
+        </div>
       ) : (
         <>
           <p role="status" className="text-sm text-gray-800">
             {active
               ? `${outcome.matching.length} lehetőség felel meg minden kiválasztott szempontnak, ${outcome.partlyUnknown.length} lehetőségnél egy vagy több szempontról nincs adat, ${outcome.excludedCount} nem felel meg.`
               : `${catalog.length} lehetőség. Sorrend: ${SORT_LABEL_HU[filters.sort].toLowerCase()}.`}
+            {paged.pageCount > 1 && ` Ezen az oldalon: ${paged.from}–${paged.to}. (${paged.page}. oldal / ${paged.pageCount})`}
           </p>
-          <section aria-labelledby="vk-opp-match" className="space-y-3">
-            <h2 id="vk-opp-match" className="text-lg font-semibold text-gray-900">{active ? 'Megfelel a kiválasztott szempontoknak' : 'Lehetőségek'}</h2>
-            {outcome.matching.length === 0
-              ? <p className="text-sm text-gray-700">Nincs olyan lehetőség, amely minden szempontnak bizonyítottan megfelel.</p>
-              : <ul className="space-y-4">{outcome.matching.map(i => <Card key={i.id} item={i} viewer={viewer} returnTo={returnTo} />)}</ul>}
-          </section>
-          {outcome.partlyUnknown.length > 0 && (
+          {(paged.matching.length > 0 || paged.page === 1) && (
+            <section aria-labelledby="vk-opp-match" className="space-y-3">
+              <h2 id="vk-opp-match" className="text-lg font-semibold text-gray-900">{active ? 'Megfelel a kiválasztott szempontoknak' : 'Lehetőségek'}</h2>
+              {paged.matching.length === 0
+                ? <p className="text-sm text-gray-700">Nincs olyan lehetőség, amely minden szempontnak bizonyítottan megfelel.</p>
+                : <ul className="space-y-4" data-testid="vk-opp-list">{paged.matching.map(i => <Card key={i.id} item={i} viewer={viewer} returnTo={returnTo} />)}</ul>}
+            </section>
+          )}
+          {paged.partlyUnknown.length > 0 && (
             <section aria-labelledby="vk-opp-unknown" className="space-y-3">
               <h2 id="vk-opp-unknown" className="text-lg font-semibold text-gray-900">Néhány szempontról nincs adat</h2>
               <p className="text-sm text-gray-700">Ezek a lehetőségek egyik szempontnak sem mondanak ellent, de valamelyikről nem adott meg információt a munkáltató. A hiányzó adat nem jelent nehézséget.</p>
-              <ul className="space-y-4">{outcome.partlyUnknown.map(p => <Card key={p.item.id} item={p.item} missing={p.missing} viewer={viewer} returnTo={returnTo} />)}</ul>
+              <ul className="space-y-4" data-testid="vk-opp-list-unknown">{paged.partlyUnknown.map(p => <Card key={p.item.id} item={p.item} missing={p.missing} viewer={viewer} returnTo={returnTo} />)}</ul>
             </section>
+          )}
+          {paged.pageCount > 1 && (
+            <nav aria-label="Lapozás" className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-4 text-sm" data-testid="vk-opp-pager">
+              {paged.page > 1
+                ? <Link href={pageHref(paged.page - 1)} rel="prev" className="rounded-full border border-gray-300 px-4 py-2 font-semibold text-gray-800 hover:bg-gray-50">← Előző oldal</Link>
+                : <span aria-hidden="true" />}
+              <span className="text-gray-800" aria-current="page">{paged.page}. oldal / {paged.pageCount}</span>
+              {paged.page < paged.pageCount
+                ? <Link href={pageHref(paged.page + 1)} rel="next" className="rounded-full border border-gray-300 px-4 py-2 font-semibold text-gray-800 hover:bg-gray-50">Következő oldal →</Link>
+                : <span aria-hidden="true" />}
+            </nav>
           )}
         </>
       )}

@@ -5,8 +5,9 @@
  *
  * Megjelenít egy mentett preferencialapot.
  * - PDF: szerveroldali, biztonságos PDF (no-store, noindex, általános fájlnév, minimális metaadat; magyar ékezetek).
- * - Megosztás: teljes előnézet + minden új linkhez külön, kifejezett hozzájárulás; 7 napos lejárat; bármikor
- *   visszavonható; „Új link” = tokenrotáció (a régi link azonnal megszűnik).
+ * - Megosztás: teljes előnézet + minden új linkhez külön, kifejezett hozzájárulás; választható lejárat (1/3/7 nap,
+ *   alapértelmezés és maximum 7); bármikor visszavonható; „Új link” = tokenrotáció (a régi link azonnal megszűnik).
+ * - W3/F34: a token csak lenyomatként tárolódik, ezért a linket CSAK a létrehozáskor látja a felhasználó (újratöltés után nem).
  *
  * KRITIKUS:
  * - NEM küld user adatot munkáltatónak
@@ -21,6 +22,7 @@ import { Download, FileText, Pencil, Share2, Link2Off, RefreshCw, Trash2, Copy, 
 import { shareDocument, unshareDocument, deletePreferenceDocument } from '../../../lib/vedett-karrier/preferencialap/actions'
 import type { PreferenceDocumentRow } from '../../../lib/vedett-karrier/types/preferencialap'
 import PreferenceSheetText from '@/components/vedett-karrier/PreferenceSheetText'
+import { SHARE_EXPIRY_DAYS } from '@/lib/vedett-karrier/preferencialap/share'
 
 interface Props {
   doc: PreferenceDocumentRow
@@ -35,8 +37,11 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString('hu-HU', { year: '
 export default function PreferenceDocumentViewer({ doc, highlight = false }: Props) {
   const router = useRouter()
   const [expanded, setExpanded] = useState(highlight)
-  const [shareToken, setShareToken] = useState<string | null>(doc.is_shared ? doc.share_token : null)
+  // W3/F34: a nyers token csak a létrehozás válaszában létezik (a DB lenyomatot tárol) – újratöltés után nincs
+  const [shareToken, setShareToken] = useState<string | null>(null)
+  const [sharedFlag, setSharedFlag] = useState<boolean>(doc.is_shared)
   const [shareExpiresAt, setShareExpiresAt] = useState<string | null>(doc.share_expires_at ?? null)
+  const [shareDays, setShareDays] = useState<number>(SHARE_EXPIRY_DAYS.default)
   const [loading, setLoading] = useState(false)
   const [deleted, setDeleted] = useState(false)
   const [askShare, setAskShare] = useState(false)
@@ -50,17 +55,18 @@ export default function PreferenceDocumentViewer({ doc, highlight = false }: Pro
   if (deleted) return null
 
   const expired = !!shareExpiresAt && new Date(shareExpiresAt).getTime() <= Date.now()
-  const isShared = !!shareToken && !expired
+  const isShared = sharedFlag && !!shareExpiresAt && !expired
   const shareUrl = shareToken ? `${origin}/vedett-karrier/preferencialap/megosztas/${shareToken}` : null
   const titleId = `lap-cim-${doc.id}`
 
   // F5/F19: előnézet + külön, kifejezett hozzájárulás minden új linkhez (új link = a régi token azonnal megszűnik)
   const handleShare = async () => {
     setLoading(true); setError(null); setStatus(null)
-    const result = await shareDocument(doc.id, shareConsent).catch(() => ({ ok: false, error: 'Hálózati hiba. Próbáld újra.' } as { ok: boolean; error?: string; shareToken?: string; shareExpiresAt?: string }))
+    const result = await shareDocument(doc.id, shareConsent, shareDays).catch(() => ({ ok: false, error: 'Hálózati hiba. Próbáld újra.' } as { ok: boolean; error?: string; shareToken?: string; shareExpiresAt?: string }))
     if (result.ok && result.shareToken) {
-      const rotated = !!shareToken
+      const rotated = isShared
       setShareToken(result.shareToken)
+      setSharedFlag(true)
       setShareExpiresAt(result.shareExpiresAt ?? null)
       setAskShare(false); setShareConsent(false)
       setStatus(rotated ? 'Új link készült. A korábbi link már nem működik.' : 'A megosztási link elkészült.')
@@ -71,7 +77,7 @@ export default function PreferenceDocumentViewer({ doc, highlight = false }: Pro
   const handleUnshare = async () => {
     setLoading(true); setError(null); setStatus(null)
     const result = await unshareDocument(doc.id).catch(() => ({ ok: false, error: 'Hálózati hiba. Próbáld újra.' }))
-    if (result.ok) { setShareToken(null); setShareExpiresAt(null); setStatus('A megosztást visszavontad. A link már nem működik.') }
+    if (result.ok) { setShareToken(null); setSharedFlag(false); setShareExpiresAt(null); setStatus('A megosztást visszavontad. A link már nem működik.') }
     else setError(result.error ?? 'Nem sikerült visszavonni.')
     setLoading(false)
   }
@@ -158,7 +164,14 @@ export default function PreferenceDocumentViewer({ doc, highlight = false }: Pro
           <label className="flex items-start gap-2 text-gray-800">
             <input type="checkbox" checked={shareConsent} onChange={e => setShareConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-teal-700" />
             <span>Kifejezetten hozzájárulok a most előnézetben látható adatok – köztük az esetleg egészségi állapotra utaló információk –
-              megosztásához a link birtokosaival. A link hét napig érvényes, korábban visszavonható. A már elmentett másolatokat nem lehet visszahívni.</span>
+              megosztásához a link birtokosaival. A link a választott ideig (legfeljebb hét napig) érvényes, korábban visszavonható. A már elmentett másolatokat nem lehet visszahívni.</span>
+          </label>
+          <label className="mt-2 flex flex-wrap items-center gap-2 text-gray-800">
+            <span>A link érvényessége:</span>
+            <select value={shareDays} onChange={e => setShareDays(Number(e.target.value))} data-testid="share-days"
+              className="rounded-lg border border-gray-400 bg-white px-2 py-1 text-sm text-gray-900">
+              {SHARE_EXPIRY_DAYS.options.map(d => <option key={d} value={d}>{d} nap{d === SHARE_EXPIRY_DAYS.default ? ' (alapértelmezés, legfeljebb ennyi)' : ''}</option>)}
+            </select>
           </label>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" onClick={handleShare} disabled={loading || !shareConsent}
@@ -166,6 +179,13 @@ export default function PreferenceDocumentViewer({ doc, highlight = false }: Pro
             <button type="button" onClick={() => { setAskShare(false); setShareConsent(false) }} className={`${BTN} border-gray-300 text-gray-800`}>Mégse</button>
           </div>
         </div>
+      )}
+
+      {isShared && !shareUrl && (
+        <p className="mt-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900" data-testid="share-active-no-link">
+          A megosztás aktív{shareExpiresAt ? ` ${fmt(shareExpiresAt)}-ig` : ''}. Biztonsági okból a linket csak a létrehozáskor mutatjuk meg
+          (nálunk csak egy nem visszafejthető lenyomata van). Ha elvesztetted, hozz létre új linket – a régi akkor megszűnik.
+        </p>
       )}
 
       {isShared && shareUrl && (
@@ -177,6 +197,7 @@ export default function PreferenceDocumentViewer({ doc, highlight = false }: Pro
           </button>
           <p className="mt-2 text-teal-900">
             Akivel megosztod, megnyithatja{shareExpiresAt ? ` ${fmt(shareExpiresAt)}-ig` : ''} (legfeljebb 7 napig). A munkáltató NEM kap automatikus hozzáférést.
+            Másold ki most: az oldal újratöltése után a linket már nem tudjuk újra megmutatni.
           </p>
         </div>
       )}

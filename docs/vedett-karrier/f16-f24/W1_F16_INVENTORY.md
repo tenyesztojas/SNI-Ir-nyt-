@@ -6,7 +6,7 @@ nem-található állapot a saját vagy a szülő szegmens `loading.tsx` / `error
 `<Suspense>`-ből), a mobil-lefedettség a böngészős E2E-szkriptekből (melyik nyitja meg az útvonalat, és fut-e 320/375 px-en) jön.
 Az üres állapot heurisztika (forrásminta). A regressziót a `__tests__/vedett-karrier/vk-f16-route-inventory.test.ts` őrzi.
 
-Összesen: 28 oldal, 4 végpont; W1-terület: 20, W2-terület (munkáltató, szakértő): 12.
+Összesen: 28 oldal, 5 végpont; W1-terület: 21, W2-terület (munkáltató, szakértő): 12.
 Nyitott hiány: nincs.
 
 ## Összefoglaló táblázat
@@ -49,7 +49,7 @@ Nyitott hiány: nincs.
 - Fájl: `app/vedett-karrier/page.tsx`
 - Cél: Landing Page
 - Szerep: nyilvános / álláskereső; kapu: nyilvános
-- Honnan érhető el: `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kepessegek`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/munkaltato/regisztracio`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/pilot`, `/vedett-karrier/preferencialap`, `/vedett-karrier/preferencialap/megosztas/[token]`, `/vedett-karrier/szakertoi-validacio`, `/vedett-karrier/vedettmunka-megszunt`, `(fejléc)`
+- Honnan érhető el: `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kepessegek`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/munkaltato/regisztracio`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/pilot`, `/vedett-karrier/preferencialap`, `/vedett-karrier/preferencialap/megosztas/[token]`, `/vedett-karrier/szakertoi-validacio`, `/vedett-karrier/vedettmunka-megszunt`, `(fejléc)`, `(szerverművelet)`
 - Hová vezet tovább: `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/kepessegek`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkaltato`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`
 - Betöltési állapot: nincs
 - Hibaállapot: `app/vedett-karrier/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx`
@@ -362,6 +362,14 @@ Nyitott hiány: nincs.
 - Cél: F19 – megosztott preferencialap PDF-ben. Ugyanaz a szabály, mint a megosztott oldalon: csak érvényes, nem lejárt,
 - Szerep: megosztott link címzettje; kapu: megosztási token (lejárat, visszavonás), zárt személyes kapu (VK_PERSONAL_FEATURES_OPEN)
 - Honnan érhető el: `/vedett-karrier/preferencialap/megosztas/[token]`
+- Hová vezet tovább: **nincs (zsákutca)**
+
+### `/vedett-karrier/preferencialap/megosztas/megszunt` (végpont)
+
+- Fájl: `app/vedett-karrier/preferencialap/megosztas/megszunt/route.ts`
+- Cél: W3/F34 – megszűnt (lejárt vagy visszavont) megosztási link: 410 Gone, önálló, tokenmentes HTML.
+- Szerep: megosztott link címzettje; kapu: megosztási token (lejárat, visszavonás)
+- Honnan érhető el: **nincs bejövő link**
 - Hová vezet tovább: **nincs (zsákutca)**
 
 ### `/vedett-karrier/preferencialap/pdf/[id]` (végpont)

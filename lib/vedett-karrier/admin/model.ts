@@ -110,6 +110,7 @@ export const AUDIT_ACTION_HU: Record<string, string> = {
   'expert.updated': 'Szakértői kompetenciák módosítva',
   'moderation.hold': 'Moderálási zárolás',
   'moderation.release': 'Moderálási zárolás feloldva',
+  'report.resolved': 'Hirdetés-bejelentés lezárva',
 }
 export const auditActionHu = (a: string) => AUDIT_ACTION_HU[a] ?? a
 

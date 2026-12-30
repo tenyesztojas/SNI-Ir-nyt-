@@ -47,10 +47,15 @@ export const COMPATIBILITY_ENGINE_VERSION = '1.0.0'
 
 function toEmployerValue(row: JobRoleEnvValueRow, sub: VkmmSubDimension): EmployerDimensionValue {
   const dc = row.data_source
-  if (sub.value_type === 'ordinal' && row.ordinal_value !== null) {
+  // W3/F33 (INV-10): a modell tartományán kívüli érték (pl. 0-ra „nullázott” ismeretlen, ismeretlen kategóriakód) NEM
+  // összehasonlítható adat → nincs érték → UNKNOWN. Különben a 0 „legkisebb igénybevételként” egyezést adna.
+  if (sub.value_type === 'ordinal' && row.ordinal_value !== null && row.ordinal_value !== undefined) {
+    const lo = sub.ordinal_min ?? 1, hi = sub.ordinal_max ?? 5
+    if (!Number.isInteger(row.ordinal_value) || row.ordinal_value < lo || row.ordinal_value > hi) return null
     return { type: 'ordinal', value: row.ordinal_value, dataConfidence: dc }
   }
-  if (sub.value_type === 'categorical' && row.categorical_value !== null) {
+  if (sub.value_type === 'categorical' && row.categorical_value !== null && row.categorical_value !== undefined) {
+    if (sub.categorical_options && !sub.categorical_options.includes(row.categorical_value)) return null
     return { type: 'categorical', value: row.categorical_value, dataConfidence: dc }
   }
   // boolean false IS valid – explicit === null check, SOHA nem falsy

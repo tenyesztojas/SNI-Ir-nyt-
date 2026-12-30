@@ -3,14 +3,16 @@
  * Sprint 6 → F19
  *
  * Anon is elérheti, ha a user explicit megosztotta (érvényes, nem lejárt, nem visszavont token + élő hozzájárulás).
+ * W3/F34: a token csak lenyomatként tárolódik; megszűnt link → 410 (megszunt), ismeretlen → 404.
  * NEM mutat user_id-t, NEM mutat karrierprofil ID-t. Noindex, no-referrer, no-store (middleware + next.config).
  * Employer NEM kap automatikus hozzáférést – csak az a link alapján éri el, amelyet a user küldött neki.
  */
 
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import { Download } from 'lucide-react'
-import { getSharedPreferenceDocument } from '../../../../../lib/vedett-karrier/preferencialap/data'
+import { getSharedPreferenceDocument, getSharedPreferenceStatus } from '../../../../../lib/vedett-karrier/preferencialap/data'
+import { SHARE_GONE_PATH } from '@/lib/vedett-karrier/preferencialap/share'
 import { isKarrierPersonalOpen } from '@/lib/vedett-karrier/legal/gate'
 import PreferenceSheetText from '@/components/vedett-karrier/PreferenceSheetText'
 
@@ -36,7 +38,12 @@ export default async function SharedPreferenceDocPage(props: Props) {
   // F21: zárt alkalmazás-kapunál a megosztott személyes tartalom sem jelenik meg (a DB-kapu mellett második védelmi réteg)
   if (!isKarrierPersonalOpen()) notFound()
   const doc = await getSharedPreferenceDocument(params.token).catch(() => null)
-  if (!doc) notFound()
+  if (!doc) {
+    // W3/F34: valaha érvényes, de lejárt / visszavont link → 410 (tokenmentes URL-en); ismeretlen → 404
+    const status = await getSharedPreferenceStatus(params.token).catch(() => 'unknown' as const)
+    if (status === 'gone') redirect(SHARE_GONE_PATH)
+    notFound()
+  }
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 print:max-w-none print:p-0">

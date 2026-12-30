@@ -5,7 +5,8 @@
  */
 import Link from 'next/link'
 import { requireVkAdmin } from '../../../../lib/vedett-karrier/admin/guard'
-import { listOpportunityReview } from '../../../../lib/vedett-karrier/admin/data'
+import { listOpportunityReview, listOpportunityReports } from '../../../../lib/vedett-karrier/admin/data'
+import { REPORT_REASON_HU, type ReportReason } from '../../../../lib/vedett-karrier/discovery/report'
 import { employerStatusLabelHu } from '../../../../lib/vedett-karrier/employer/status'
 import VkAdminShell, { formatDateHu } from '../../../../components/vedett-karrier/admin/VkAdminShell'
 import VkAdminActionButton from '../../../../components/vedett-karrier/admin/VkAdminActionButton'
@@ -18,12 +19,39 @@ const STATUS_HU: Record<string, string> = { draft: 'Piszkozat', active: 'Aktív 
 export default async function AdminVkOpportunitiesPage({ searchParams }: { searchParams: Promise<{ szuro?: string }> }) {
   await requireVkAdmin()
   const { szuro } = await searchParams
-  const rows = await listOpportunityReview(300)
+  const [rows, reports] = await Promise.all([listOpportunityReview(300), listOpportunityReports('open', 200)])
   const shown = szuro === 'mind' ? rows : rows.filter(r => r.status === 'active' || r.hold_reason)
 
   return (
     <VkAdminShell current="/admin/vedett-karrier/lehetosegek" title="Lehetőségek moderálása"
       intro="A nyilvános (aktív) és a zárolt lehetőségek. Zárolás csak indoklással; minden lépés naplózott.">
+      {/* W3/F32: felhasználói bejelentések (a bejelentő személye nem látszik); a döntés a meglévő zárolással történik */}
+      <section aria-labelledby="vk-reports-h" className="space-y-2" data-testid="vk-admin-reports">
+        <h2 id="vk-reports-h" className="text-lg font-semibold text-gray-900">Bejelentések ({reports.length} nyitott)</h2>
+        {reports.length === 0 ? <p className="text-sm text-gray-700">Nincs nyitott bejelentés.</p> : (
+          <ul className="space-y-2">
+            {reports.map(r => (
+              <li key={r.id} className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-1" data-testid={`vk-report-${r.id}`}>
+                <p className="text-sm font-semibold text-gray-900 break-words">
+                  <a className="underline" href={`#vk-opp-${r.opportunity_id}`}>{r.opportunity_title}</a> · {STATUS_HU[r.opportunity_status] ?? r.opportunity_status}
+                </p>
+                <p className="text-sm text-gray-800">
+                  Ok: {REPORT_REASON_HU[r.reason as ReportReason] ?? r.reason} · beérkezett: {formatDateHu(r.created_at)}
+                  {r.open_for_opportunity > 1 ? ` · ehhez a hirdetéshez összesen ${r.open_for_opportunity} nyitott bejelentés` : ''}
+                </p>
+                {r.details_hu && <p className="whitespace-pre-line break-words text-sm text-gray-800">„{r.details_hu}”</p>}
+                <div className="flex flex-wrap gap-2">
+                  <VkAdminActionButton request={{ kind: 'report_resolve', reportId: r.id, status: 'actioned' }} label="Kezelve (lépés történt)"
+                    confirmText="A bejelentést lezárod: a szükséges lépést (pl. zárolás) megtetted." reason={{ field: 'note', label: 'Megjegyzés (nem kötelező)', min: 0, max: 500 }} />
+                  <VkAdminActionButton request={{ kind: 'report_resolve', reportId: r.id, status: 'dismissed' }} label="Elutasítás (nem igényel lépést)"
+                    confirmText="A bejelentést lezárod lépés nélkül." reason={{ field: 'note', label: 'Megjegyzés (nem kötelező)', min: 0, max: 500 }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <p className="text-sm">
         {szuro === 'mind'
           ? <Link className="underline" href="/admin/vedett-karrier/lehetosegek">Csak aktív és zárolt</Link>
@@ -32,7 +60,7 @@ export default async function AdminVkOpportunitiesPage({ searchParams }: { searc
       {shown.length === 0 ? <p className="text-sm text-gray-700">Nincs moderálandó lehetőség.</p> : (
         <ul className="space-y-3" data-testid="vk-admin-opps">
           {shown.map(o => (
-            <li key={o.id} className="rounded-xl border border-gray-200 bg-white p-4 space-y-2" data-testid={`vk-opp-${o.id}`}>
+            <li key={o.id} id={`vk-opp-${o.id}`} className="rounded-xl border border-gray-200 bg-white p-4 space-y-2" data-testid={`vk-opp-${o.id}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="font-semibold text-gray-900 break-words">{o.title}</h2>
                 <span className="text-sm text-gray-800">{STATUS_HU[o.status] ?? o.status}</span>

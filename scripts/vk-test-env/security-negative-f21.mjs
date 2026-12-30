@@ -97,6 +97,8 @@ const REGISTRY = {
   vk_development_steps: 'personal', vk_saved_opportunities: 'personal', vk_admin_audit_events: 'admin', vk_admin_moderation_holds: 'admin',
   vk_employer_profile_requests: 'employer', vk_employer_profile_events: 'employer',
   employers: 'legacy',
+  // W3 (F32/F34): kliensjog nélküli táblák, csak SECURITY DEFINER RPC-n át – célzott esetek: w3-share-security-test.mjs
+  vk_pref_share_links: 'personal', vk_opportunity_reports: 'personal',
 }
 const KNOWN_NON_PREFIX = Object.keys(REGISTRY).filter((t) => !/^(vk_|vkmm_)/.test(t))
 // Átnézett definer-nézetek (a nézet tulajdonosi jogokkal fut): a szűrő a nyilvános policyt tükrözi, employer_note nincs benne.
@@ -109,6 +111,7 @@ const REVIEWED_ANON_DEFINER = {
   vk_get_shared_preference_document: 'lejáró, visszavonható token; hozzájárulás-visszavonás után üres',
   vk_share_preference_document: 'anon hívónál personalization_consent_required (42501) – M3/G-ellenőrzés',
   vk_revoke_preference_share: 'anon hívónál not_authenticated (42501) – G-ellenőrzés',
+  vk_shared_preference_status: 'W3/F34: csak active/gone/unknown állapotszöveg a 404/410-hez, tartalom és tulajdonos nélkül (w3-share-security-test.mjs)',
 }
 
 let seekerA, seekerB, stranger, seekerNC, seekerW, empA, empB, empP, empS, expert, adm, delU, delEmp, delExp
@@ -339,8 +342,10 @@ try {
   await check('C RPC: vk_share_preference_document / vk_revoke_preference_share idegen dokumentumra hatástalan', async () => {
     const s = await seekerB.c.rpc('vk_share_preference_document', { p_document_id: ids.A.doc })
     await seekerB.c.rpc('vk_revoke_preference_share', { p_document_id: ids.A.doc })
-    const row = (await db.query(`select share_token from work_preference_documents where id=$1`, [ids.A.doc])).rows[0]
-    return !!s.error && row.share_token === ids.A.share
+    // W3/F34: a token csak lenyomatként él (vk_pref_share_links); A linkje továbbra is az egyetlen élő link
+    const live = (await db.query(`select count(*)::int n from vk_pref_share_links where document_id=$1 and revoked_at is null and expires_at > now()`, [ids.A.doc])).rows[0].n
+    const st = (await anon.rpc('vk_shared_preference_status', { p_token: ids.A.share })).data
+    return !!s.error && live === 1 && st === 'active'
   })
 
   // ═════════ D – más munkáltató ═════════

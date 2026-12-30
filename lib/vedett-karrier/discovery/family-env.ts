@@ -36,12 +36,17 @@ export interface FamilyEnvComparison {
 }
 
 function hasValue(e: FamilyEnvEntry, sub: VkmmSubDimension): boolean {
-  if (e.status === 'unknown') return false
+  // W3/F31: szakértő által elutasított érték nem használható → ismeretlen (soha nem nehézség, soha nem egyezés)
+  if (e.status === 'unknown' || e.provenance?.validation_status === 'rejected') return false
+  // W3/F31: a modell tartományán kívüli érték (pl. 0-ra nullázott ismeretlen, ismeretlen kód) nem referencia → nem számít lefedettségnek
   switch (sub.value_type) {
-    case 'ordinal': return typeof e.typical_ordinal === 'number'
+    case 'ordinal': return typeof e.typical_ordinal === 'number' && Number.isInteger(e.typical_ordinal)
+      && e.typical_ordinal >= (sub.ordinal_min ?? 1) && e.typical_ordinal <= (sub.ordinal_max ?? 5)
     case 'categorical': return typeof e.typical_category === 'string' && e.typical_category !== ''
+      && (!sub.categorical_options || sub.categorical_options.includes(e.typical_category))
     case 'boolean': return typeof e.typical_boolean === 'boolean'
     case 'frequency': return typeof e.typical_frequency === 'string' && e.typical_frequency !== ''
+      && (!sub.frequency_options || sub.frequency_options.includes(e.typical_frequency))
   }
 }
 
