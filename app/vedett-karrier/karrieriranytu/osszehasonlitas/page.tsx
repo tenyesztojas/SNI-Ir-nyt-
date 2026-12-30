@@ -57,7 +57,7 @@ export default async function OsszehasonlitasPage(props: Props) {
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
       <KarrierFlowNav current="karrieriranytu" sub="Munkatípusok összehasonlítása" />
-      <p className="text-sm"><Link href="/vedett-karrier/karrieriranytu" className="font-medium text-teal-800 underline">← Vissza a Karrieriránytűhöz</Link></p>
+      <p className="text-sm"><Link href="/vedett-karrier/karrieriranytu" className="inline-flex min-h-6 items-center font-medium text-teal-800 underline">← Vissza a Karrieriránytűhöz</Link></p>
       <header className="space-y-2">
         <h1 className="text-2xl font-bold text-gray-900">Munkatípusok egymás mellett</h1>
         <p className="text-sm text-gray-700">Az összehasonlítás nem választ helyetted, és nem állít sorrendet. Azt mutatja meg, miben hasonlítanak és miben térnek el.</p>

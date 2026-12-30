@@ -9,6 +9,8 @@ import { getKarrierConsentStatus } from '@/lib/vedett-karrier/legal/consent'
 import { KARRIER_PERSONAL_CLOSED_MESSAGE } from '@/lib/vedett-karrier/legal/gate'
 import { sanitizeReturnTo } from '@/lib/vedett-karrier/returnTo'
 import { TermsForm, PersonalizationForm, WithdrawForm } from './ConsentForms'
+import OnboardingProgress from '@/components/vedett-karrier/OnboardingProgress'
+import { loadOnboardingProgress } from '@/lib/vedett-karrier/onboarding/data'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Hozzájárulás – Védett Karrier', robots: { index: false, follow: false } }
@@ -33,12 +35,12 @@ export default async function HozzajarulasPage(props: { searchParams: Promise<{ 
       <p className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
         A dokumentumok tervezetek (VK-ASZF-1.0, VK-PRIV-1.0); hatálybalépésük az éles jóváhagyáskor történik.
       </p>
-      {searchParams.visszavonva && <p role="status" className="text-sm text-teal-700">A hozzájárulást visszavontad, az adataidat töröltük.</p>}
+      {searchParams.visszavonva && <p role="status" className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900">A hozzájárulást visszavontad, a Karrier-adataidat töröltük. A fiókod megmaradt; ha szeretnéd, később újra bekapcsolhatod a személyre szabást.</p>}
       <ConsentState userId={user.id} next={next} />
       <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        <li><Link href="/vedett-karrier/lehetosegek" className="underline">Nyilvános munkalehetőségek böngészése</Link></li>
-        <li><Link href="/vedett-karrier/munkakorcsaladok" className="underline">Munkakörtípusok</Link></li>
-        <li><Link href="/vedett-karrier" className="underline">Vissza a Védett Karrier kezdőoldalára</Link></li>
+        <li><Link href="/vedett-karrier/lehetosegek" className="inline-flex min-h-6 items-center underline">Nyilvános munkalehetőségek böngészése</Link></li>
+        <li><Link href="/vedett-karrier/munkakorcsaladok" className="inline-flex min-h-6 items-center underline">Munkakörtípusok</Link></li>
+        <li><Link href="/vedett-karrier" className="inline-flex min-h-6 items-center underline">Vissza a Védett Karrier kezdőoldalára</Link></li>
       </ul>
     </div>
   )
@@ -55,7 +57,13 @@ async function ConsentState({ userId, next }: { userId: string; next: string }) 
   ) : (
     <>
       <p className="text-sm text-gray-700">A személyre szabás be van kapcsolva. <Link className="underline" href={next}>Tovább</Link></p>
-      <WithdrawForm />
+      <OnboardingProgress progress={await loadOnboardingProgress(userId)} />
+      <div id="adataim" className="scroll-mt-20 space-y-2">
+        <p className="text-sm text-gray-700">
+          Adataid: a Munkaprofilodat, képességeidet és terveidet bármikor módosíthatod a saját oldalukon. Ha mindent törölni szeretnél, vond vissza a hozzájárulást.
+        </p>
+        <WithdrawForm />
+      </div>
     </>
   )
 }

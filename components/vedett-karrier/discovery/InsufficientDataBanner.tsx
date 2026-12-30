@@ -54,7 +54,7 @@ export default function InsufficientDataBanner({ allFamilies }: Props) {
         ))}
       </div>
       <div className="mt-4">
-        <Link href="/vedett-karrier/munkakorcsaladok" className="text-sm text-teal-700 hover:underline">
+        <Link href="/vedett-karrier/munkakorcsaladok" className="inline-flex min-h-6 items-center text-sm text-teal-700 hover:underline">
           Összes munkakörtípus →
         </Link>
       </div>

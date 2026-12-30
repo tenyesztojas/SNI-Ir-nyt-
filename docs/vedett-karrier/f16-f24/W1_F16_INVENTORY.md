@@ -13,13 +13,13 @@ Nyitott hiány: nincs.
 
 | Útvonal | Szerep | Kapu | Betöltés | Hiba | Üres állapot | Lépésjelző | Következő lépés | Mobil E2E | Hiány |
 |---|---|---|---|---|---|---|---|---|---|
-| `/vedett-karrier` | nyilvános / álláskereső | nyilvános | nincs | error.tsx | – | nem | nem | admin-pilot-browser-e2e.mjs, c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs | – |
-| `/vedett-karrier/hozzajarulas` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás), zárt személyes kapu (VK_PERSONAL_FEATURES_OPEN) | nincs | error.tsx | – | nem | nem | c1-header-pref-e2e.mjs, f16-flow-e2e.mjs | – |
-| `/vedett-karrier/karrieriranytu` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | oldalon belüli <Suspense> | error.tsx | van | igen | igen | discovery-browser-e2e.mjs, f16-flow-e2e.mjs | – |
-| `/vedett-karrier/karrieriranytu/fejlodesi-terv` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | nincs | error.tsx | van | igen | igen | discovery-browser-e2e.mjs, f16-flow-e2e.mjs | – |
-| `/vedett-karrier/karrieriranytu/mentett-lehetosegek` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | nincs | error.tsx | van | igen | igen | discovery-browser-e2e.mjs, f16-flow-e2e.mjs | – |
+| `/vedett-karrier` | nyilvános / álláskereső | nyilvános | nincs | error.tsx | van | nem | nem | admin-pilot-browser-e2e.mjs, c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, w2-onboarding-e2e.mjs | – |
+| `/vedett-karrier/hozzajarulas` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás), zárt személyes kapu (VK_PERSONAL_FEATURES_OPEN) | nincs | error.tsx | – | nem | nem | c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs | – |
+| `/vedett-karrier/karrieriranytu` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | oldalon belüli <Suspense> | error.tsx | van | igen | igen | discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs | – |
+| `/vedett-karrier/karrieriranytu/fejlodesi-terv` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | nincs | error.tsx | van | igen | igen | discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs | – |
+| `/vedett-karrier/karrieriranytu/mentett-lehetosegek` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | nincs | error.tsx | van | igen | igen | discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs | – |
 | `/vedett-karrier/karrieriranytu/osszehasonlitas` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | nincs | error.tsx | van | igen | igen | discovery-browser-e2e.mjs | – |
-| `/vedett-karrier/kepessegek` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | oldalon belüli <Suspense> | error.tsx | – | igen | igen | c1-header-pref-e2e.mjs, f16-flow-e2e.mjs | – |
+| `/vedett-karrier/kepessegek` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | oldalon belüli <Suspense> | error.tsx | – | igen | igen | c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs | – |
 | `/vedett-karrier/kompatibilitas/[jobRoleId]` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | nincs | error.tsx | van | igen | igen | karrier-browser-e2e-local.mjs, vedett-karrier-employer-scenarios-e2e.mjs | – |
 | `/vedett-karrier/lehetosegek` | nyilvános / álláskereső | nyilvános | nincs | error.tsx | van | igen | igen | discovery-browser-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs | – |
 | `/vedett-karrier/lehetosegek/[id]` | nyilvános / álláskereső | nyilvános | nincs | error.tsx | van | igen | igen | discovery-browser-e2e.mjs, f16-flow-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs | – |
@@ -35,7 +35,7 @@ Nyitott hiány: nincs.
 | `/vedett-karrier/munkaltato/munkakorok/new` (W2) | munkáltató | bejelentkezés, munkáltatói fiók | nincs | error.tsx | – | nem | nem | vedett-karrier-employer-scenarios-e2e.mjs | – |
 | `/vedett-karrier/munkaltato/profil` (W2) | munkáltató | bejelentkezés, munkáltatói fiók | nincs | error.tsx | van | nem | nem | w2-f12-f9-browser-e2e.mjs | – |
 | `/vedett-karrier/munkaltato/regisztracio` (W2) | munkáltató | bejelentkezés, munkáltatói fiók | nincs | error.tsx | – | nem | nem | – | – |
-| `/vedett-karrier/munkaprofil` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | oldalon belüli <Suspense> | error.tsx | van | igen | igen | c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, vedett-karrier-employer-scenarios-e2e.mjs | – |
+| `/vedett-karrier/munkaprofil` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | oldalon belüli <Suspense> | error.tsx | van | igen | igen | c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, w2-onboarding-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs | – |
 | `/vedett-karrier/pilot` | álláskereső (személyes) | bejelentkezés, zárt személyes kapu (VK_PERSONAL_FEATURES_OPEN) | nincs | error.tsx | van | nem | nem | admin-pilot-browser-e2e.mjs | – |
 | `/vedett-karrier/preferencialap` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | nincs | error.tsx | van | igen | igen | c1-header-pref-e2e.mjs, f16-flow-e2e.mjs | – |
 | `/vedett-karrier/preferencialap/megosztas/[token]` | megosztott link címzettje | megosztási token (lejárat, visszavonás), zárt személyes kapu (VK_PERSONAL_FEATURES_OPEN) | nincs | error.tsx | – | nem | nem | f16-flow-e2e.mjs | – |
@@ -47,14 +47,14 @@ Nyitott hiány: nincs.
 ### `/vedett-karrier` (oldal)
 
 - Fájl: `app/vedett-karrier/page.tsx`
-- Cél: Landing Page
+- Cél: nyilvános kezdőlap (W2 / F28)
 - Szerep: nyilvános / álláskereső; kapu: nyilvános
 - Honnan érhető el: `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kepessegek`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/munkaltato/regisztracio`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/pilot`, `/vedett-karrier/preferencialap`, `/vedett-karrier/preferencialap/megosztas/[token]`, `/vedett-karrier/szakertoi-validacio`, `/vedett-karrier/vedettmunka-megszunt`, `(fejléc)`
-- Hová vezet tovább: `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/kepessegek`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkaltato`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`
+- Hová vezet tovább: `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/kepessegek`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkaltato`, `/vedett-karrier/munkaprofil`
 - Betöltési állapot: nincs
 - Hibaállapot: `app/vedett-karrier/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx`
-- Üres állapot (heurisztika): nem jelzett; lépésjelző: nem; „Mi a következő lépés?”: nem
-- Böngészős E2E: admin-pilot-browser-e2e.mjs, c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs; mobil (320/375 px): admin-pilot-browser-e2e.mjs, c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs
+- Üres állapot (heurisztika): van; lépésjelző: nem; „Mi a következő lépés?”: nem
+- Böngészős E2E: admin-pilot-browser-e2e.mjs, c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, w2-onboarding-e2e.mjs; mobil (320/375 px): admin-pilot-browser-e2e.mjs, c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, w2-onboarding-e2e.mjs
 
 ### `/vedett-karrier/hozzajarulas` (oldal)
 
@@ -66,31 +66,31 @@ Nyitott hiány: nincs.
 - Betöltési állapot: nincs – szegmensszintű loading.tsx szándékosan nincs: a bejelentkezési 307 200-as meta-refresh-re romlott (mérve); Suspense sincs: a nyilatkozat-űrlap ugyanide irányít vissza
 - Hibaállapot: `app/vedett-karrier/hozzajarulas/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx`
 - Üres állapot (heurisztika): nem jelzett; lépésjelző: nem; „Mi a következő lépés?”: nem
-- Böngészős E2E: c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, vedett-karrier-discovery-e2e.mjs, vedett-karrier-reference-e2e.mjs; mobil (320/375 px): c1-header-pref-e2e.mjs, f16-flow-e2e.mjs
+- Böngészős E2E: c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs, vedett-karrier-discovery-e2e.mjs, vedett-karrier-reference-e2e.mjs; mobil (320/375 px): c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs
 
 ### `/vedett-karrier/karrieriranytu` (oldal)
 
 - Fájl: `app/vedett-karrier/karrieriranytu/page.tsx`
 - Cél: Karrieriránytű 2.0 (F17)
 - Szerep: álláskereső (személyes); kapu: bejelentkezés, hozzájárulás (személyre szabás)
-- Honnan érhető el: `/vedett-karrier`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kepessegek`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`
+- Honnan érhető el: `/vedett-karrier`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kepessegek`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`, `(szerverművelet)`
 - Hová vezet tovább: `/vedett-karrier`, `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kepessegek`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`
 - Betöltési állapot: oldalon belüli <Suspense> – szegmensszintű loading.tsx szándékosan nincs: a gyermekoldalak bejelentkezési/hozzájárulási átirányítása 200-ra romlana – oldalon belüli Suspense
 - Hibaállapot: `app/vedett-karrier/karrieriranytu/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx`
 - Üres állapot (heurisztika): van; lépésjelző: igen; „Mi a következő lépés?”: igen
-- Böngészős E2E: discovery-browser-e2e.mjs, f16-flow-e2e.mjs, vedett-karrier-discovery-e2e.mjs, vedett-karrier-reference-e2e.mjs; mobil (320/375 px): discovery-browser-e2e.mjs, f16-flow-e2e.mjs
+- Böngészős E2E: discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs, vedett-karrier-discovery-e2e.mjs, vedett-karrier-reference-e2e.mjs; mobil (320/375 px): discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs
 
 ### `/vedett-karrier/karrieriranytu/fejlodesi-terv` (oldal)
 
 - Fájl: `app/vedett-karrier/karrieriranytu/fejlodesi-terv/page.tsx`
 - Cél: F17 opcionális fejlődési terv
 - Szerep: álláskereső (személyes); kapu: bejelentkezés, hozzájárulás (személyre szabás)
-- Honnan érhető el: `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok/[slug]`
+- Honnan érhető el: `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok/[slug]`
 - Hová vezet tovább: `/vedett-karrier`, `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/kepessegek`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`
 - Betöltési állapot: nincs – szegmensszintű loading.tsx szándékosan nincs: a gyermekoldalak bejelentkezési/hozzájárulási átirányítása 200-ra romlana – oldalon belüli Suspense
 - Hibaállapot: `app/vedett-karrier/karrieriranytu/fejlodesi-terv/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx`
 - Üres állapot (heurisztika): van; lépésjelző: igen; „Mi a következő lépés?”: igen
-- Böngészős E2E: discovery-browser-e2e.mjs, f16-flow-e2e.mjs; mobil (320/375 px): discovery-browser-e2e.mjs, f16-flow-e2e.mjs
+- Böngészős E2E: discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs; mobil (320/375 px): discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs
 
 ### `/vedett-karrier/karrieriranytu/mentett-lehetosegek` (oldal)
 
@@ -98,11 +98,11 @@ Nyitott hiány: nincs.
 - Cél: F18 mentett lehetőségek (privát)
 - Szerep: álláskereső (személyes); kapu: bejelentkezés, hozzájárulás (személyre szabás)
 - Honnan érhető el: `/vedett-karrier/karrieriranytu`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`
-- Hová vezet tovább: `/vedett-karrier`, `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/kepessegek`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`
+- Hová vezet tovább: `/vedett-karrier`, `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/kepessegek`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`
 - Betöltési állapot: nincs – szegmensszintű loading.tsx szándékosan nincs: a gyermekoldalak bejelentkezési/hozzájárulási átirányítása 200-ra romlana – oldalon belüli Suspense
 - Hibaállapot: `app/vedett-karrier/karrieriranytu/mentett-lehetosegek/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx`
 - Üres állapot (heurisztika): van; lépésjelző: igen; „Mi a következő lépés?”: igen
-- Böngészős E2E: discovery-browser-e2e.mjs, f16-flow-e2e.mjs; mobil (320/375 px): discovery-browser-e2e.mjs, f16-flow-e2e.mjs
+- Böngészős E2E: discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs; mobil (320/375 px): discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs
 
 ### `/vedett-karrier/karrieriranytu/osszehasonlitas` (oldal)
 
@@ -121,19 +121,19 @@ Nyitott hiány: nincs.
 - Fájl: `app/vedett-karrier/kepessegek/page.tsx`
 - Cél: Képességtérkép
 - Szerep: álláskereső (személyes); kapu: bejelentkezés, hozzájárulás (személyre szabás)
-- Honnan érhető el: `/vedett-karrier`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`
+- Honnan érhető el: `/vedett-karrier`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`, `(szerverművelet)`
 - Hová vezet tovább: `/vedett-karrier`, `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`
 - Betöltési állapot: oldalon belüli <Suspense> – szegmensszintű loading.tsx szándékosan nincs: a bejelentkezési/hozzájárulási 307 200-as meta-refresh-re romlana – oldalon belüli Suspense
 - Hibaállapot: `app/vedett-karrier/kepessegek/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx`
 - Üres állapot (heurisztika): nem jelzett; lépésjelző: igen; „Mi a következő lépés?”: igen
-- Böngészős E2E: c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, vedett-karrier-discovery-e2e.mjs, vedett-karrier-reference-e2e.mjs; mobil (320/375 px): c1-header-pref-e2e.mjs, f16-flow-e2e.mjs
+- Böngészős E2E: c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs, vedett-karrier-discovery-e2e.mjs, vedett-karrier-reference-e2e.mjs; mobil (320/375 px): c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs
 
 ### `/vedett-karrier/kompatibilitas/[jobRoleId]` (oldal)
 
 - Fájl: `app/vedett-karrier/kompatibilitas/[jobRoleId]/page.tsx`
 - Cél: Kompatibilitási Térkép
 - Szerep: álláskereső (személyes); kapu: bejelentkezés, hozzájárulás (személyre szabás)
-- Honnan érhető el: `/vedett-karrier/lehetosegek/[id]`
+- Honnan érhető el: `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/lehetosegek/[id]`
 - Hová vezet tovább: `/vedett-karrier`, `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/kepessegek`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkaltato/munkakorok/[id]`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`
 - Betöltési állapot: nincs – szegmensszintű loading.tsx szándékosan nincs: a nem aktív munkakör 404-e 200-ra romlana
 - Hibaállapot: `app/vedett-karrier/kompatibilitas/[jobRoleId]/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx` (az oldal notFound()-ot hív)
@@ -145,7 +145,7 @@ Nyitott hiány: nincs.
 - Fájl: `app/vedett-karrier/lehetosegek/page.tsx`
 - Cél: Munkalehetőségek: keresés, összetett szűrés, mentés, összehasonlítás (F18; alap: Sprint 6)
 - Szerep: nyilvános / álláskereső; kapu: nyilvános
-- Honnan érhető el: `/vedett-karrier`, `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kepessegek`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`
+- Honnan érhető el: `/vedett-karrier`, `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kepessegek`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`, `(szerverművelet)`
 - Hová vezet tovább: `/vedett-karrier`, `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/kepessegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`
 - Betöltési állapot: nincs – szegmensszintű loading.tsx szándékosan nincs: a lezárt lehetőség 404-e 200-ra romlana; Suspense sincs: a mentés-űrlap ugyanide irányít vissza, ami Suspense-ben nem mindig véglegesült (mérve)
 - Hibaállapot: `app/vedett-karrier/lehetosegek/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx`
@@ -157,7 +157,7 @@ Nyitott hiány: nincs.
 - Fájl: `app/vedett-karrier/lehetosegek/[id]/page.tsx`
 - Cél: Álláslehetőség részletes oldal
 - Szerep: nyilvános / álláskereső; kapu: nyilvános
-- Honnan érhető el: `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkaltato/lehetosegek/[id]`
+- Honnan érhető el: `/vedett-karrier`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkaltato/lehetosegek/[id]`
 - Hová vezet tovább: `/vedett-karrier`, `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/kepessegek`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap`
 - Betöltési állapot: nincs – szegmensszintű loading.tsx szándékosan nincs: a lezárt lehetőség 404-e 200-ra romlana; Suspense sincs: a mentés-űrlap ugyanide irányít vissza, ami Suspense-ben nem mindig véglegesült (mérve)
 - Hibaállapot: `app/vedett-karrier/lehetosegek/[id]/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx` (az oldal notFound()-ot hív)
@@ -313,12 +313,12 @@ Nyitott hiány: nincs.
 - Fájl: `app/vedett-karrier/munkaprofil/page.tsx`
 - Cél: Munkaprofilom – Védett Karrier
 - Szerep: álláskereső (személyes); kapu: bejelentkezés, hozzájárulás (személyre szabás)
-- Honnan érhető el: `/vedett-karrier`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kepessegek`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/preferencialap`
+- Honnan érhető el: `/vedett-karrier`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kepessegek`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/preferencialap`, `(szerverművelet)`
 - Hová vezet tovább: `/vedett-karrier`, `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/kepessegek`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/preferencialap`
 - Betöltési állapot: oldalon belüli <Suspense> – szegmensszintű loading.tsx szándékosan nincs: a bejelentkezési/hozzájárulási 307 200-as meta-refresh-re romlott (mérve) – oldalon belüli Suspense
 - Hibaállapot: `app/vedett-karrier/munkaprofil/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx`
 - Üres állapot (heurisztika): van; lépésjelző: igen; „Mi a következő lépés?”: igen
-- Böngészős E2E: c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, vedett-karrier-employer-scenarios-e2e.mjs; mobil (320/375 px): c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, vedett-karrier-employer-scenarios-e2e.mjs
+- Böngészős E2E: c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, w2-onboarding-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs; mobil (320/375 px): c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, w2-onboarding-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs
 
 ### `/vedett-karrier/pilot` (oldal)
 
@@ -337,7 +337,7 @@ Nyitott hiány: nincs.
 - Fájl: `app/vedett-karrier/preferencialap/page.tsx`
 - Cél: Preferencialap oldal (Munkakörülményeim)
 - Szerep: álláskereső (személyes); kapu: bejelentkezés, hozzájárulás (személyre szabás)
-- Honnan érhető el: `/vedett-karrier`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kepessegek`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/munkaprofil`
+- Honnan érhető el: `/vedett-karrier/karrieriranytu`, `/vedett-karrier/karrieriranytu/fejlodesi-terv`, `/vedett-karrier/karrieriranytu/mentett-lehetosegek`, `/vedett-karrier/karrieriranytu/osszehasonlitas`, `/vedett-karrier/kepessegek`, `/vedett-karrier/kompatibilitas/[jobRoleId]`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/lehetosegek/osszehasonlitas`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkakorcsaladok/[slug]`, `/vedett-karrier/munkaprofil`
 - Hová vezet tovább: `/vedett-karrier`, `/vedett-karrier/hozzajarulas`, `/vedett-karrier/karrieriranytu`, `/vedett-karrier/kepessegek`, `/vedett-karrier/lehetosegek`, `/vedett-karrier/munkakorcsaladok`, `/vedett-karrier/munkaprofil`, `/vedett-karrier/preferencialap/pdf/[id]`
 - Betöltési állapot: nincs – szegmensszintű loading.tsx szándékosan nincs: a megosztott link lejárt/visszavont 404-e 200-ra romlana (C1)
 - Hibaállapot: `app/vedett-karrier/preferencialap/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx`

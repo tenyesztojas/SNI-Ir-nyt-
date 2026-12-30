@@ -58,6 +58,11 @@ export function KarrierFlowNav({ current, sub }: { current: KarrierStepKey; sub?
           )
         })}
       </ol>
+      <p className="mt-2 text-xs">
+        <Link href="/vedett-karrier/hozzajarulas#adataim" className="inline-flex min-h-[24px] items-center gap-1 font-medium text-teal-800 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">
+          <Lock size={12} aria-hidden="true" focusable="false" /> Adataim és hozzájárulás (visszavonás, törlés)
+        </Link>
+      </p>
     </nav>
   )
 }
@@ -111,7 +116,7 @@ export function KarrierNextStep({ from, extra, primary }: { from: KarrierStepKey
 export function KarrierPrivacyNote({ shareable = false }: { shareable?: boolean }) {
   return (
     <details className="mb-6 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">
-      <summary className="flex cursor-pointer items-center gap-2 font-semibold text-gray-800">
+      <summary className="flex min-h-6 cursor-pointer items-center gap-2 font-semibold text-gray-800">
         <Lock size={16} aria-hidden="true" focusable="false" /> Ki láthatja az adataimat?
       </summary>
       <ul className="mt-2 list-disc space-y-1 pl-5">

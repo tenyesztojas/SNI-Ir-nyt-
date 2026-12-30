@@ -3,18 +3,21 @@
  * Védett Karrier – MunkaprofilWizard
  * Fő kliens komponens. 10 lépéses wizard (1 fődimenzió / lépés).
  *
- * Autosave: lépésváltáskor menti a dirty dimenziókat.
- * NEM ment minden slider mozdulatnál.
- * Adatvesztés védelem: unsaved changes figyelmeztetés.
+ * Autosave: lépésváltáskor menti a dirty dimenziókat, és (F29) a változtatás után pár másodperc szünettel is
+ * (debounce – NEM ment minden slider mozdulatnál; sikertelen mentést nem ismétel automatikusan, amíg a válasz nem változik).
+ * F29: az aktuális rész az URL horgonyában (`#resz=`; a szerver a `?resz=` paramétert is elfogadja), így frissítés / megszakítás után ott folytatódik; „Később folytatom”.
+ * Adatvesztés védelem: unsaved changes figyelmeztetés; a mentés közbeni újabb módosítás nem vész el (revízió-számláló).
  */
 
 import { useState, useCallback, useTransition, useEffect, useRef } from 'react'
+import { useRouter } from 'next/navigation'
 import type { WizardInitData, SubDimState, DimensionValueInput, SavedDimensionRow } from '@/lib/vedett-karrier/profile/types'
 import type { VkmmSubDimension } from '@/lib/vedett-karrier/types/index'
 import { saveDimensionPreference } from '@/lib/vedett-karrier/profile/actions'
 import { generateProfileSummary } from '@/lib/vedett-karrier/profile/summary'
 import DimensionStep from './wizard/DimensionStep'
 import ProfileSummary from './ProfileSummary'
+import { dimensionAnswered } from '@/lib/vedett-karrier/onboarding/progress'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // State initialization from saved DB rows
@@ -117,7 +120,13 @@ export default function MunkaprofilWizard({ initData }: Props) {
     return map
   })
 
-  const [currentDimIdx, setCurrentDimIdx] = useState(0)
+  const router = useRouter()
+  const [currentDimIdx, setCurrentDimIdx] = useState(() => Math.min(Math.max(0, initData.initialDimIdx ?? 0), dimensions.length - 1))
+  const [resumeNote, setResumeNote] = useState(!!initData.resumed)
+  // F29: a legalább egyszer elmentett kérdések (a lépésjelző pipájához)
+  const [everSaved, setEverSaved] = useState<Set<string>>(() => new Set(savedRows.map(r => r.sub_dimension_code)))
+  // revízió-számláló kérdésenként: a mentés alatt történt újabb módosítás „dirty” marad
+  const revRef = useRef<Record<string, number>>({})
   const [completionPct, setCompletionPct] = useState(initData.completionPct)
   const [showSummary, setShowSummary] = useState(false)
   const [isSaving, startSaving] = useTransition()
@@ -141,11 +150,12 @@ export default function MunkaprofilWizard({ initData }: Props) {
 
   // ── Save dirty dimensions in current dimension ──────────────────────────
 
-  const saveDirtyForCurrentDim = useCallback(async (): Promise<boolean> => {
+  const saveDirtyForCurrentDim = useCallback(async (opts?: { auto?: boolean }): Promise<boolean> => {
     const dim = dimensions[currentDimIdx]
     const dimSubs = subDimensions.filter(s => s.dimension_code === dim.code)
-    const dirtyStates = dimSubs.filter(sub => subStates[sub.code]?.dirty)
-    if (dirtyStates.length === 0) return true
+    // automatikus mentésnél a már sikertelen (hibaüzenetes) választ nem próbáljuk újra, amíg a felhasználó nem módosítja
+    const dirtyStates = dimSubs.filter(sub => subStates[sub.code]?.dirty && !(opts?.auto && subStates[sub.code]?.saveError))
+    if (dirtyStates.length === 0) return !dimSubs.some(sub => subStates[sub.code]?.dirty)
 
     setGlobalSaveError(null)
     let anyError = false
@@ -155,18 +165,21 @@ export default function MunkaprofilWizard({ initData }: Props) {
         const state = subStates[sub.code]
         if (!state) return
         const payload = buildPayload(careerProfileId, sub.code, state, sub)
+        const rev = revRef.current[sub.code] ?? 0
         // hálózati hiba: a válasz a böngészőben megmarad (dirty), semmi nem vész el
         const result = await saveDimensionPreference(payload).catch(() => ({ ok: false as const, error: 'Hálózati hiba', completionPct: undefined }))
 
+        const changedMeanwhile = (revRef.current[sub.code] ?? 0) !== rev
         setSubStates(prev => ({
           ...prev,
           [sub.code]: {
             ...prev[sub.code],
-            dirty: !result.ok,
-            saved: result.ok,
+            dirty: !result.ok || changedMeanwhile,
+            saved: result.ok && !changedMeanwhile,
             saveError: result.ok ? null : (result.error ?? 'Hiba'),
           },
         }))
+        if (result.ok) setEverSaved(prev => (prev.has(sub.code) ? prev : new Set(prev).add(sub.code)))
 
         if (!result.ok) anyError = true
         if (result.ok && result.completionPct !== undefined) {
@@ -178,10 +191,40 @@ export default function MunkaprofilWizard({ initData }: Props) {
     if (!anyError) {
       setLastSavedAt(new Date())
     } else {
-      setGlobalSaveError('Néhány válasz mentése nem sikerült (például hálózati hiba miatt). A válaszaid megmaradtak ezen az oldalon. Próbáld újra a „Mentés” gombbal.')
+      setGlobalSaveError('Néhány válasz mentése nem sikerült. A válaszaid megmaradtak ezen az oldalon. Nézd meg a pirossal jelölt kérdést, vagy próbáld újra a „Mentés” gombbal.')
     }
     return !anyError
   }, [careerProfileId, currentDimIdx, dimensions, subDimensions, subStates])
+
+  // ── F29: automatikus mentés (debounce) ─────────────────────────────────
+  const AUTOSAVE_MS = 2500
+  useEffect(() => {
+    if (!Object.values(subStates).some(st => st.dirty && !st.saveError)) return
+    const t = window.setTimeout(() => { void saveDirtyForCurrentDim({ auto: true }) }, AUTOSAVE_MS)
+    return () => window.clearTimeout(t)
+  }, [subStates, saveDirtyForCurrentDim])
+
+  // ── F29: az aktuális rész az URL-ben (frissítés / visszatérés után ott folytatódik) ──
+  // A horgonyban (#resz=N) tartjuk, NEM a lekérdezési részben: a keresési paraméter cseréje az App Routerben a
+  // szegmenskulcsot is érinti (az oldal újrarenderelését kockáztatná); a horgony a szerver felé sem megy ki.
+  const hashRead = useRef(false)
+  useEffect(() => {
+    if (hashRead.current) return
+    hashRead.current = true
+    const m = /^#resz=(\d{1,3})$/.exec(window.location.hash)
+    const n = m ? Number(m[1]) : NaN
+    if (n >= 1 && n <= dimensions.length && n - 1 !== currentDimIdx) { setCurrentDimIdx(n - 1); setResumeNote(false) }
+  }, [dimensions.length, currentDimIdx])
+  useEffect(() => {
+    if (!hashRead.current) return
+    const want = showSummary ? '' : `#resz=${currentDimIdx + 1}`
+    if (window.location.hash === want) return
+    try {
+      const u = new URL(window.location.href)
+      u.hash = want
+      window.history.replaceState(window.history.state, '', u.toString())
+    } catch { /* régi böngésző: nincs URL-szinkron, a mentés ettől független */ }
+  }, [currentDimIdx, showSummary])
 
   // ── Navigation ──────────────────────────────────────────────────────────
 
@@ -192,6 +235,12 @@ export default function MunkaprofilWizard({ initData }: Props) {
   function scrollTop() {
     const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+  }
+
+  async function continueLater() {
+    // „Később folytatom”: a nem mentett válaszok mentése, utána vissza a kezdőlapra (sikertelen mentésnél itt maradunk)
+    if (!(await saveDirtyForCurrentDim())) return
+    router.push('/vedett-karrier?mentve=1')
   }
 
   async function goToNext() {
@@ -217,12 +266,16 @@ export default function MunkaprofilWizard({ initData }: Props) {
 
   async function handleExplicitSave() {
     startSaving(async () => {
-      await saveDirtyForCurrentDim()
+      // nincs mit menteni → a „Mentve” visszajelzés akkor is megjelenik (a gomb mindig használható)
+      if (await saveDirtyForCurrentDim()) setLastSavedAt(new Date())
     })
   }
 
   function handleStateChange(code: string, state: SubDimState) {
-    setSubStates(prev => ({ ...prev, [code]: state }))
+    revRef.current[code] = (revRef.current[code] ?? 0) + 1
+    setResumeNote(false)
+    // a módosított válasz korábbi mentési hibája elavult: az automatikus mentés újra megpróbálja
+    setSubStates(prev => ({ ...prev, [code]: state.dirty ? { ...state, saveError: null } : state }))
   }
 
   // ── Summary ──────────────────────────────────────────────────────────────
@@ -259,7 +312,7 @@ export default function MunkaprofilWizard({ initData }: Props) {
         <button
           type="button"
           onClick={() => setShowSummary(false)}
-          className="mb-4 text-sm text-gray-500 hover:text-gray-700 focus-visible:ring-2 focus-visible:ring-sni-brand-teal rounded"
+          className="mb-4 inline-flex min-h-6 items-center rounded py-1 text-sm text-gray-600 hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-sni-brand-teal"
         >
           ← Vissza a kitöltéshez
         </button>
@@ -273,6 +326,7 @@ export default function MunkaprofilWizard({ initData }: Props) {
   const dim = dimensions[currentDimIdx]
   const dimSubs = subDimensions.filter(s => s.dimension_code === dim.code)
   const isLast = currentDimIdx === dimensions.length - 1
+  const dimDone = (code: string) => dimensionAnswered(code, subDimensions, everSaved)
 
   return (
     <div>
@@ -302,20 +356,27 @@ export default function MunkaprofilWizard({ initData }: Props) {
               onClick={async () => {
                 await saveDirtyForCurrentDim()
                 setCurrentDimIdx(i)
+                setFocusPending(true)
               }}
-              className={`rounded-full px-2 py-0.5 text-xs transition-colors ${
+              className={`inline-flex min-h-[32px] min-w-[32px] items-center justify-center gap-0.5 rounded-full px-2 py-0.5 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
                 i === currentDimIdx
                   ? 'bg-sni-brand-teal text-gray-900'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
               }`}
-              aria-label={`${i + 1}. ${d.name_hu}`}
+              aria-label={`${i + 1}. ${d.name_hu}${dimDone(d.code) ? ' (kitöltve)' : ''}`}
               aria-current={i === currentDimIdx ? 'step' : undefined}
             >
-              {i + 1}
+              {i + 1}{dimDone(d.code) && <span aria-hidden="true">✓</span>}
             </button>
           ))}
         </div>
       </div>
+
+      {resumeNote && (
+        <p role="status" className="mb-4 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+          Ott folytatod, ahol legutóbb abbahagytad: {currentDimIdx + 1}. rész ({dim.name_hu}). A korábbi válaszaid megvannak; bármelyik részhez visszaléphetsz.
+        </p>
+      )}
 
       {/* Nézetválasztó */}
       <fieldset className="mb-4 flex flex-wrap items-center gap-2 text-sm">
@@ -345,7 +406,9 @@ export default function MunkaprofilWizard({ initData }: Props) {
       )}
 
       {/* Current dimension */}
-      <h2 ref={stepHeadingRef} tabIndex={-1} className="sr-only focus:not-sr-only focus:mb-2 focus:block focus:text-base focus:font-semibold focus:outline-none">
+      {/* F29: mindig látható (nem csak fókuszkor): a fókuszkor megjelenő, kattintáskor eltűnő címsor elcsúsztatta a tartalmat,
+          így részváltás után az első kattintás rossz elemre esett (mért hiba) */}
+      <h2 ref={stepHeadingRef} tabIndex={-1} className="mb-2 text-sm font-semibold text-gray-700 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-sni-brand-teal">
         {currentDimIdx + 1}. rész: {dim.name_hu}
       </h2>
       <DimensionStep
@@ -372,11 +435,19 @@ export default function MunkaprofilWizard({ initData }: Props) {
           <button
             type="button"
             onClick={handleExplicitSave}
-            disabled={isSaving || !hasDirty}
+            disabled={isSaving}
             className="rounded-full border border-sni-brand-teal px-5 py-2 text-sm text-teal-700 hover:bg-teal-50 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-sni-brand-teal"
             aria-label="Mentés és folytatás"
           >
             {isSaving ? 'Mentés…' : 'Mentés'}
+          </button>
+          <button
+            type="button"
+            onClick={continueLater}
+            disabled={isSaving}
+            className="rounded-full border border-gray-300 px-5 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-sni-brand-teal"
+          >
+            Később folytatom
           </button>
         </div>
         <div className="flex gap-2">

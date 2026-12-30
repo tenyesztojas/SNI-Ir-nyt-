@@ -36,7 +36,9 @@ export async function givePersonalizationConsent(_prev: State, formData: FormDat
   redirect(sanitizeReturnTo(String(formData.get('next') ?? '')))
 }
 
-export async function withdrawPersonalizationConsent(_prev: State, _formData: FormData): Promise<State> {
+export async function withdrawPersonalizationConsent(_prev: State, formData: FormData): Promise<State> {
+  // F29: végleges törlés → kifejezett megerősítés (szerveroldalon is ellenőrizve, nem csak a böngésző required-jére hagyatkozva)
+  if (formData.get('confirm') !== '1') return { error: 'A törléshez jelöld be, hogy érted: a Karrier-adataid véglegesen törlődnek.' }
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Bejelentkezés szükséges.' }

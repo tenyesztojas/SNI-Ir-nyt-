@@ -38,7 +38,7 @@ export default function CompassFamilyCard({ view, compareFormId, headingLevel = 
         <H id={id} className="text-base font-semibold text-gray-900">{view.name}</H>
         {compareFormId && (
           <label className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-800 hover:bg-gray-50">
-            <input type="checkbox" name="csaladok" value={view.slug} form={compareFormId} className="h-4 w-4 accent-teal-700" />
+            <input type="checkbox" name="csaladok" value={view.slug} form={compareFormId} className="h-5 w-5 accent-teal-700" />
             Összehasonlításhoz
           </label>
         )}
@@ -109,7 +109,7 @@ export default function CompassFamilyCard({ view, compareFormId, headingLevel = 
                 {view.alternatives.map((a, i) => (
                   <li key={i} className="flex flex-wrap items-center gap-2">
                     {a.kind === 'family' && a.slug
-                      ? <Link className="font-medium text-teal-800 underline" href={`/vedett-karrier/munkakorcsaladok/${a.slug}`}>{a.name}</Link>
+                      ? <Link className="inline-flex min-h-6 items-center font-medium text-teal-800 underline" href={`/vedett-karrier/munkakorcsaladok/${a.slug}`}>{a.name}</Link>
                       : <span>{a.name}</span>}
                     <ProvenanceBadge kind={a.provenance} />
                     {a.why ? <span className="text-gray-600">{a.why}</span> : null}

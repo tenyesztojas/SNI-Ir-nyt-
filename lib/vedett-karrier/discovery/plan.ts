@@ -46,14 +46,59 @@ export function parsePlanStep(fd: FormData): { ok: true; data: PlanStepInputT } 
   return { ok: true, data: r.data }
 }
 
+export interface PlanSuggestion { title: string; why: string }
+
+/**
+ * F30 – kis, semleges lépésjavaslatok „Miért javasoljuk?” indoklással. Az indoklás KIZÁRÓLAG a meglévő Iránytű-logika
+ * tényeire hivatkozik (a munkatípust az Iránytű mutatta; a képesség a munkatípus kapcsolódó képességei közül való, és
+ * még nincs jelölve; vannak tisztázandó kérdések) – új szakmai értéket, pontszámot vagy alkalmassági ítéletet nem tartalmaz.
+ * Ha a képesség–munkatípus kapcsolat előzetes (nem szakértő által ellenőrzött), ezt az indoklás kimondja.
+ */
+export function suggestPlanStepsWithReasons(input: { familyName?: string; developableSkillNames?: string[]; questions?: string[]; skillLinkPreliminary?: boolean }): PlanSuggestion[] {
+  const out: PlanSuggestion[] = []
+  const fam = input.familyName
+  if (fam) out.push({
+    title: `Elolvasom a(z) „${fam}” munkatípus leírását.`,
+    why: 'A Karrieriránytű ezt a munkatípust is mutatta neked. A leírásból megtudhatod, milyen feladatok tartoznak hozzá.',
+  })
+  for (const s of (input.developableSkillNames ?? []).slice(0, 2)) out.push({
+    title: `Kipróbálok egy rövid gyakorlást ebben: ${s.toLowerCase()}.`,
+    why: `Ez a képesség gyakran előfordul ${fam ? `a(z) „${fam}” munkatípusban` : 'ebben a munkatípusban'}, tanulható, és még nem jelölted a Képességtérképen. Nem feltétel, és nem jelenti, hogy nem lennél alkalmas.`
+      + (input.skillLinkPreliminary ? ' A képesség és a munkatípus kapcsolata előzetes adat, szakértő még nem ellenőrizte.' : ''),
+  })
+  if ((input.questions ?? []).length > 0) out.push({
+    title: 'Felírom, mit szeretnék megkérdezni egy munkahelyen.',
+    why: 'Néhány munkakörülményről nincs biztos információ, vagy a válaszod „nem tudom / helyzettől függ” volt. Ezeket érdemes egy konkrét munkahelyen megkérdezni.',
+  })
+  out.push({
+    title: 'Megnézek egy munkalehetőséget, és elolvasom a munkakörülményeket.',
+    why: 'Egy konkrét munka körülményeit összevetheted azzal, amit a Munkaprofilodban megadtál.',
+  })
+  return out.slice(0, 5)
+}
+
 /** Kis, semleges lépésjavaslatok (a felhasználó választhat, szerkesztheti, vagy figyelmen kívül hagyhatja). */
 export function suggestPlanSteps(input: { familyName?: string; developableSkillNames?: string[]; questions?: string[] }): string[] {
-  const out: string[] = []
-  if (input.familyName) out.push(`Elolvasom a(z) „${input.familyName}” munkatípus leírását.`)
-  for (const s of (input.developableSkillNames ?? []).slice(0, 2)) out.push(`Kipróbálok egy rövid gyakorlást ebben: ${s.toLowerCase()}.`)
-  if ((input.questions ?? []).length > 0) out.push('Felírom, mit szeretnék megkérdezni egy munkahelyen.')
-  out.push('Megnézek egy munkalehetőséget, és elolvasom a munkakörülményeket.')
-  return out.slice(0, 5)
+  return suggestPlanStepsWithReasons(input).map(s => s.title)
+}
+
+/** F30 – állapot szerinti szűrő (`?allapot=`): 'osszes' vagy egy terv-állapot. Ismeretlen érték → 'osszes'. */
+export type PlanFilter = 'osszes' | PlanStatus
+export function parsePlanFilter(raw: string | undefined | null): PlanFilter {
+  return raw && (PLAN_STATUSES as readonly string[]).includes(raw) ? (raw as PlanStatus) : 'osszes'
+}
+export function filterPlanSteps<T extends { status: PlanStatus }>(steps: T[], f: PlanFilter): T[] {
+  return f === 'osszes' ? steps : steps.filter(s => s.status === f)
+}
+/** Lépések száma állapotonként (tájékoztatás a szűrőgombokon – nem haladási százalék, nem pontszám). */
+export function countPlanByStatus(steps: { status: PlanStatus }[]): Record<PlanStatus, number> {
+  const c = { planned: 0, in_progress: 0, done: 0, paused: 0 } as Record<PlanStatus, number>
+  for (const s of steps) if (s.status in c) c[s.status]++
+  return c
+}
+/** A „Kész” gomb célállapota: kész lépésnél visszaállítás „Tervezem”-re, egyébként „Megcsináltam”. */
+export function toggleDoneTarget(status: PlanStatus): PlanStatus {
+  return status === 'done' ? 'planned' : 'done'
 }
 
 /** Helyfoglaló a sorrendhez: a felhasználó által választott pozíciók csere-alapú mozgatása (nem rangsor). */
