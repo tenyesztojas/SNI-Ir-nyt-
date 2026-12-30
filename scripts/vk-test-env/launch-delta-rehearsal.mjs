@@ -102,7 +102,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main(as
     err = null; try { await c.query(rehearsalSql(tx, { before: `INSERT INTO supabase_migrations.schema_migrations(version, name) VALUES ('${versions[0]}', 'reszleges-proba');` })) } catch (e) { err = e; await c.query('ROLLBACK').catch(() => {}) }
     ok(/precheck: a delta részben már telepítve/.test(err?.message ?? ''), 'részben telepített delta → precheck STOP (ismételt futtatás kizárva)', err?.message)
     // 4) nyitott kapcsoló → STOP
-    err = null; try { await c.query(rehearsalSql(tx, { before: `UPDATE public.vk_settings SET enabled = true WHERE key = (SELECT key FROM public.vk_settings LIMIT 1);` })) } catch (e) { err = e; await c.query('ROLLBACK').catch(() => {}) }
+    err = null; try { await c.query(rehearsalSql(tx, { before: `INSERT INTO public.vk_settings (key, enabled) VALUES ('personal_features_enabled', true) ON CONFLICT (key) DO UPDATE SET enabled = true;` })) } catch (e) { err = e; await c.query('ROLLBACK').catch(() => {}) }
     ok(/precheck: \d+ funkciókapcsoló nyitva/.test(err?.message ?? ''), 'nyitott funkciókapcsoló → precheck STOP', err?.message)
     ok(await state() === 0 && (await c.query(`select count(*)::int n from public.vk_settings where enabled`)).rows[0].n === 0, 'a negatív próbák után az adatbázis érintetlen')
   } finally { await c.end() }

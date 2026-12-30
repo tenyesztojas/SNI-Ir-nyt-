@@ -2,7 +2,8 @@
 // nyitott kapunál kritikus hibára automatikus zárás, folytatás a DB-delta újrafuttatása nélkül, bizonyítékellenőrzés.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { plan, run, approvalText, checkBackupEvidence, checkRehearsalEvidence, PROD_REF, STAGE_TARGET } from '../../scripts/vk-release/launch-orchestrator.mjs'
+import { readFileSync } from 'node:fs'
+import { plan, run, approvalText, checkBackupEvidence, checkRehearsalEvidence, PROD_REF, STAGE_TARGET, aboveCeiling, PRODUCTION_CEILING } from '../../scripts/vk-release/launch-orchestrator.mjs'
 
 const RC = 'a'.repeat(40)
 function fakeOps(over: Record<string, any> = {}) {
@@ -65,4 +66,14 @@ test('bizonyítékok és jóváhagyási szöveg', () => {
 test('érvénytelen bemenet: rossz sha vagy ismeretlen mód elutasítva', async () => {
   await assert.rejects(run({ rc: 'abc', ops: fakeOps().ops }), /40 jegyű/)
   await assert.rejects(run({ rc: RC, openMode: 'EMERGENCY_RESTRICTED', ops: fakeOps().ops }), /ismeretlen üzemmód/)
+})
+
+test('production-plafon: a kód plafonja fölötti mód (LIMITED_PILOT, PUBLIC_LAUNCH) nem nyitható kódváltozás nélkül', async () => {
+  const gate = readFileSync('lib/vedett-karrier/gates/launch-gate.ts', 'utf8')
+  assert.match(gate, new RegExp(`PRODUCTION_CEILING: LaunchMode = '${PRODUCTION_CEILING}'`), 'az orchestrátor plafonja egyezik a kódéval')
+  assert.equal(aboveCeiling('PUBLIC_BROWSE'), false); assert.equal(aboveCeiling('PUBLIC_INFORMATION'), false)
+  assert.equal(aboveCeiling('LIMITED_PILOT'), true); assert.equal(aboveCeiling('PUBLIC_LAUNCH'), true)
+  const src = readFileSync('scripts/vk-release/launch-orchestrator.mjs', 'utf8')
+  assert.match(src, /if \(aboveCeiling\(openMode\)\) return \{ ok: false/)
+  assert.match(src, /hl\.server_mode === openMode/)
 })

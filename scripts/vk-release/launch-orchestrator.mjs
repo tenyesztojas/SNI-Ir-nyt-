@@ -30,6 +30,10 @@ export const MODES = ['CLOSED', 'PUBLIC_INFORMATION', 'PUBLIC_BROWSE', 'LIMITED_
 /** Nyitási mód → a meglévő release-kapu célszintje (a jogi/DPIA/hosztolt kapukat a release-check érvényesíti). */
 export const STAGE_TARGET = { CLOSED: 'A-technical', PUBLIC_INFORMATION: 'A-technical', PUBLIC_BROWSE: 'C-public', LIMITED_PILOT: 'B-pilot', PUBLIC_LAUNCH: 'C-public' }
 export const BACKUP_MAX_AGE_H = 24
+/** A kód production-plafonja (lib/vedett-karrier/gates/launch-gate.ts PRODUCTION_CEILING): e fölé nyitni csak a jogi
+ *  jóváhagyás utáni kódváltozással lehet – az orchestrátor ezt nem kerüli meg, a 4. lépésben megáll. */
+export const PRODUCTION_CEILING = 'PUBLIC_BROWSE'
+export const aboveCeiling = mode => MODES.indexOf(mode) > MODES.indexOf(PRODUCTION_CEILING)
 const SHA = /^[0-9a-f]{40}$/
 const sha256 = s => createHash('sha256').update(s).digest('hex')
 
@@ -148,6 +152,7 @@ function realOps({ env, rc, statePath }) {
       return { ok: !miss.length && okRef && /^https:\/\//.test(site), why: miss.length ? `hiányzik: ${miss.join(', ')}` : okRef ? 'rendben' : 'a cél nem a production projekt' }
     },
     gate: ({ openMode }) => {
+      if (aboveCeiling(openMode)) return { ok: false, why: `${openMode} a kód production-plafonja (${PRODUCTION_CEILING}) fölött van: jogi jóváhagyás + kódváltozás szükséges` }
       const r = sh('node', ['scripts/vk-release/release-check.mjs', '--mode=preflight', '--stage=karrier'], { ...relEnv, VK_RELEASE_STAGE_TARGET: STAGE_TARGET[openMode], VK_RELEASE_BACKUP_ID: backup?.backup_id ?? '', VK_RELEASE_RESTORE_TESTED: backup?.restore_tested ? 'yes' : '' })
       return { ok: r.code === 0, why: tail(r.out) }
     },
@@ -194,7 +199,7 @@ function realOps({ env, rc, statePath }) {
     'smoke-open': async ({ openMode }) => {
       const m = psql(`select public.vk_launch_mode()`).out.trim()
       const s = smoke(); const hl = await get('/api/vedett-karrier/health').then(r => r.json()).catch(() => ({}))
-      return { ok: m === openMode && s.ok && hl.mode === openMode, why: `DB-mód ${m} · health-mód ${hl.mode} · smoke ${s.ok ? 'PASS' : s.why}` }
+      return { ok: m === openMode && s.ok && hl.mode === openMode && hl.server_mode === openMode, why: `DB-mód ${m} · health-mód ${hl.mode} · szerver-mód ${hl.server_mode} (Vercel VK_LAUNCH_MODE) · smoke ${s.ok ? 'PASS' : s.why}` }
     },
     report: () => ({ ok: true }),
     emergencyClose: async reason => { const r = psql(`select public.vk_launch_emergency_close('${reason.replace(/'/g, "''")}')`, false); return { ok: r.code === 0, why: tail(r.out) } },
