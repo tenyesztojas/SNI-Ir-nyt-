@@ -1,11 +1,11 @@
 {
  "status": "FROZEN_RC",
- "scope": "Védett Karrier F8–F25 – technikai javító Release Candidate (helyi/CI bizonyítékokkal; production telepítési engedélyt NEM jelent)",
+ "scope": "Védett Karrier 1.0 (F8–F45) – PUBLIC LAUNCH Release Candidate (helyi/CI bizonyítékokkal; production telepítési engedélyt NEM jelent)",
  "frozen_commit_rule": "a befagyasztott commit az, amely ezt a fájlt bevezeti; minden későbbi változás új RC-t igényel",
- "parent_commit": "5e5e1cbe9d666d3b0843bc6a3070b6392b7a0d7f",
+ "parent_commit": "071acff1c2af58d7ea42b137f3988c84607d1174",
  "production_base_commit": "0a57e17a65cead2ac80b9f82a557ed6786d29d18",
  "branch": "claude/wizardly-ritchie-cqikhn",
- "generated_at": "2026-12-29T18:50:10.129Z",
+ "generated_at": "2026-12-30T10:45:31.126Z",
  "migration_manifest": {
   "order": [
    {
@@ -139,6 +139,31 @@
     "sha256": "1fa7761ea5f015b60cac1e6bf5a47af36920b0ff844031aa66c73a4fb80f0d61"
    },
    {
+    "id": "f39-launch-mode",
+    "path": "supabase/migrations/20261231000000_vedett_karrier_launch_mode.sql",
+    "sha256": "0d35d079ad58697ab049d62f5755d18634ce8b3c5f86b78729b51efd8bc2f84d"
+   },
+   {
+    "id": "f41-w1-security-hardening",
+    "path": "supabase/migrations/20261231000010_vedett_karrier_w1_security_hardening.sql",
+    "sha256": "2ff9c8de680e95fdee1c93f631826cc39cf65038cd1428bb485fbe664b78975f"
+   },
+   {
+    "id": "f34-share-token-hash",
+    "path": "supabase/migrations/20261231000200_vedett_karrier_w3_share_token_hash.sql",
+    "sha256": "4d58f6fd721649a67b9502e5be43cc444af9c9c4ce26a3412fcf2c076ef328a2"
+   },
+   {
+    "id": "f32-opportunity-reports",
+    "path": "supabase/migrations/20261231000210_vedett_karrier_w3_opportunity_reports.sql",
+    "sha256": "9e2bdb0fa09632d72878c39cd15fc24d77f587a3f34b6694efc89e322eacdfc5"
+   },
+   {
+    "id": "f35-moderation-review",
+    "path": "supabase/migrations/20261231000300_vedett_karrier_w4_moderation_review.sql",
+    "sha256": "b8d88d7d090c885cb95b6c638bd6746c16613d30a8e2310567136ae9d18f9ee2"
+   },
+   {
     "id": "test-feature-flags",
     "path": "supabase/test-env/karrier/95_local_feature_flags.sql",
     "sha256": "703f60c15885a2c9ab31e0cbe77c2810d0179ddb5f1bb12a2dc9da6ff3872e91"
@@ -147,6 +172,11 @@
     "id": "test-platform-home",
     "path": "supabase/test-env/karrier/96_local_platform_home_minimal.sql",
     "sha256": "972c2372f79f631c97dacce78bc4c7649d4a189ae06bf84f7276af55e0aa4c23"
+   },
+   {
+    "id": "test-launch-mode",
+    "path": "supabase/test-env/karrier/97_local_launch_mode.sql",
+    "sha256": "1c7d392bbec5688b35b8f29ebb5f69c2c296eacc7a01610efdf6b672b98cfc1e"
    }
   ],
   "excluded": [
@@ -177,41 +207,387 @@
   ]
  },
  "evidence": {
-  "code_commit": "5e5e1cb – a befagyasztó commit csak dokumentációt és az RC_FREEZE.json-t adja hozzá; a files_sha256 alá eső fájlok bájtra azonosak",
-  "ci_linux": {
-   "run_id": 52585917756,
-   "commit": "5e5e1cb",
-   "result": "success",
-   "summary": "teljes integrált regresszió friss Docker-stacken: 45 PASS, 0 FAIL, 3 SKIP (2: privát referenciacsomag hiánya – B-02; 1: hivatalos O*NET 31.0 nincs a CI-ben); unit 813/813 (közös manifest); F21 389/0/3 WARN; 12 forgatókönyv 413/0/0/50 N/A, axe 30 oldal 0 serious; belső összesítés 2070 PASS / 0 FAIL / 2 SKIP"
+  "linux_full_fresh_regression": {
+   "category": "LINUX-LOCAL",
+   "parity": "PG 17.6.1.127, nem superuser",
+   "started": "2026-12-30T10:18Z",
+   "finished": "2026-12-30T10:43Z",
+   "internal_total": {
+    "pass": 2655,
+    "fail": 0,
+    "skip": 2,
+    "blocked": 0,
+    "na": 50,
+    "warn": 3
+   },
+   "groups_count": 59,
+   "groups": [
+    {
+     "group": "helyi Supabase (Docker)",
+     "result": "PASS",
+     "sec": 21
+    },
+    {
+     "group": "manifest és hash",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "F1 atomi fájl naprakész",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "alap + VK + hotfix",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "tesztfiókok",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "hotfix önállóan: Auth+PostgREST",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "release-paritás (PG 17.6, nem superuser, valódi release-fájl)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "legacy fixture + F1 atomi + F2 (A szakasz)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "indulási delta naprakész",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "indulási delta próbafuttatás (A szakasz állapotán)",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "Karrier delta migrációk (F9–)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "B munkáltató",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "PostgREST/RLS (valódi API)",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "referencia-import (szintetikus)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "megőrzési cleanup (dry-run, helyi)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "SQL-jogosultsági tesztek",
+     "result": "PASS",
+     "sec": 30
+    },
+    {
+     "group": "Karrier + biztonsági egységtesztek",
+     "result": "PASS",
+     "sec": 6
+    },
+    {
+     "group": "typecheck",
+     "result": "PASS",
+     "sec": 3
+    },
+    {
+     "group": "lint",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "next build",
+     "result": "PASS",
+     "sec": 29
+    },
+    {
+     "group": "next build (E2E, helyi stack)",
+     "result": "PASS",
+     "sec": 29
+    },
+    {
+     "group": "E2E asztali",
+     "result": "PASS",
+     "sec": 23
+    },
+    {
+     "group": "E2E mobil",
+     "result": "PASS",
+     "sec": 60
+    },
+    {
+     "group": "F2 régi URL-ek (HTTP)",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "Karrieriránytű E2E (asztali+mobil)",
+     "result": "PASS",
+     "sec": 37
+    },
+    {
+     "group": "preferencia-fixture (valódi trigger)",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "F8 szintetikus v0.6 csomag",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "F25.1 O*NET 31.0 forráskompatibilitás (valódi fájl)",
+     "result": "PASS",
+     "sec": 2
+    },
+    {
+     "group": "F8 lefedettség v0.5→v0.6 (szintetikus bemenet, SZINTETIKUS jelöléssel)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "F8 alternatív jelöltek: import → validációs köteg → tételek (DB/RLS, tranzakcióban izolált)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "F11–F13 DB/RLS",
+     "result": "PASS",
+     "sec": 5
+    },
+    {
+     "group": "F9 validáció DB/RLS",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "F9 munkafelület DB/RLS",
+     "result": "PASS",
+     "sec": 2
+    },
+    {
+     "group": "W2 F12 profil + F9 DB-oldali szűrés/tömeges DB/RLS",
+     "result": "PASS",
+     "sec": 2
+    },
+    {
+     "group": "F17/F18 DB/RLS",
+     "result": "PASS",
+     "sec": 2
+    },
+    {
+     "group": "F13/F20 admin DB/RLS",
+     "result": "PASS",
+     "sec": 3
+    },
+    {
+     "group": "F19 preferencialap v2 DB/RLS",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "F21 negatív biztonsági csomag (nyitott kapu)",
+     "result": "PASS",
+     "sec": 9
+    },
+    {
+     "group": "Karrier böngészős E2E (valódi CSS)",
+     "result": "PASS",
+     "sec": 73
+    },
+    {
+     "group": "F9 munkafelület E2E",
+     "result": "PASS",
+     "sec": 77
+    },
+    {
+     "group": "W2 F12 profilszerkesztés + F9 tömeges további vizsgálat E2E",
+     "result": "PASS",
+     "sec": 36
+    },
+    {
+     "group": "F17/F18 E2E",
+     "result": "PASS",
+     "sec": 33
+    },
+    {
+     "group": "F13/F20 admin E2E",
+     "result": "PASS",
+     "sec": 83
+    },
+    {
+     "group": "F40 akadálymentességi söprés (7 nézet)",
+     "result": "PASS",
+     "sec": 171
+    },
+    {
+     "group": "F39 üzemmód DB-teszt",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "F41 RLS-/jogosultsági audit",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "F39 üzemmód böngészős smoke",
+     "result": "PASS",
+     "sec": 2
+    },
+    {
+     "group": "F28–F30 kezdőlap + onboarding + Iránytű E2E",
+     "result": "PASS",
+     "sec": 52
+    },
+    {
+     "group": "F34 megosztási token biztonsági teszt",
+     "result": "PASS",
+     "sec": 2
+    },
+    {
+     "group": "F32/F34 böngészés + bejelentés + megosztás E2E",
+     "result": "PASS",
+     "sec": 36
+    },
+    {
+     "group": "F35/F36/F37 munkáltatói életciklus E2E",
+     "result": "PASS",
+     "sec": 28
+    },
+    {
+     "group": "F38 admin mobil E2E (375 px)",
+     "result": "PASS",
+     "sec": 16
+    },
+    {
+     "group": "F11/F16/F19 fejléc + preferencialap E2E",
+     "result": "PASS",
+     "sec": 112
+    },
+    {
+     "group": "F16 útvonal-leltár (zsákutca, hiba-/betöltési állapot)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "F16 teljes felhasználói folyamat E2E (desktop+mobil 320/375, axe)",
+     "result": "PASS",
+     "sec": 43
+    },
+    {
+     "group": "F12 12 munkáltatói forgatókönyv E2E",
+     "result": "PASS",
+     "sec": 443
+    },
+    {
+     "group": "CSP-smoke",
+     "result": "PASS",
+     "sec": 4
+    },
+    {
+     "group": "UAT-fiókok (szintetikus)",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "UAT-füstpróba",
+     "result": "PASS",
+     "sec": 18
+    }
+   ],
+   "skips": [
+    "Karrieriránytű: magyar képességleírás nincs importálva (asztali + mobil) – valódi referenciaadat hiányzik (B-02), nem jelölt sikeresnek"
+   ],
+   "warns": [
+    "3× L adminisztratív audit-álnév megmarad (dokumentált kivétel, B-11)"
+   ]
   },
-  "ci_windows": {
-   "run_id": 52585917776,
-   "commit": "5e5e1cb",
-   "result": "success",
-   "summary": "Windows PowerShell 5.1.26100: worktree-biztonság 59/59, RC-indító felderítés 7/7; unit 813/813 (közös manifest); tsc, lint, next build PASS. NEM natív helyi Windows-Docker futás."
+  "unit": {
+   "category": "LINUX-LOCAL",
+   "tests": 1030,
+   "pass": 1030,
+   "fail": 0,
+   "files": 76
   },
-  "linux_local": {
-   "commit": "5e5e1cb előtti munkafa (azonos tartalom)",
-   "summary": "valódi O*NET 31.0 forráskompatibilitás 17/17 (hivatalos ZIP, SHA256 6883548A…), preflight 21/21 elem 0 hiba, pipeline CLI kétszer bájtazonos; friss stack: minden lépés PASS (unit a javítás után 813/813); F16 228/228; CSP 22/22; beágyazott worktree build szülő-lockfile-lal PASS"
+  "typecheck": "PASS",
+  "lint": "PASS",
+  "build": "PASS (a regresszió része)",
+  "f40_a11y_sweep": {
+   "result": "PASS",
+   "cases": "175/175",
+   "viewports": [
+    "320",
+    "375",
+    "390",
+    "768",
+    "1024",
+    "1440",
+    "200% zoom"
+   ],
+   "note": "automatizált rész; teljes WCAG 2.2 AA megfeleléshez kézi ellenőrzés szükséges; 2.5.8 megállapítások kézi megítélésre"
   },
-  "windows_native_f8f16f7": {
-   "master_run": "802c0159d07840e19eaebf9d75c5f5df",
-   "e2e_run": "c30513ada57344d286a312ca750203f5",
-   "result": "TECHNICAL NO-GO (3 FAIL, 1 BLOCKED) – F25-ben javítva; az f8f16f7 PASS-ai az új RC-re NEM öröklődnek",
-   "diag_zip": "nem érkezett meg ebbe a munkamenetbe"
-  }
+  "f21_security_negative": {
+   "open_gate": "436 PASS, 0 FAIL, 3 WARN (dokumentált)",
+   "new_targeted": "16 P-eset a W4 moderációs táblákra"
+  },
+  "launch_delta_rehearsal": {
+   "category": "ALT-DOCKER-PARITY",
+   "at": "2026-12-30T10:19:05.180Z",
+   "delta_sha256": "e8952321755da003b2cd71c8018aea4321f04797a3eb6345b1c4749a1c69fcbf",
+   "migrations": 16,
+   "result": "PASS",
+   "compatibility_violations": [],
+   "note": "helyi Docker-Supabase, a production A szakasz állapotán; NEM production, NEM hosztolt"
+  },
+  "other_modules_unit": {
+   "family": "32/32",
+   "hooks": "5/5",
+   "rest_points": "27/27",
+   "security": "20/20",
+   "vedett_route": "3146/3154 – a 8 hiba soronként azonos a production 0a57e17-tel (alaphiba)"
+  },
+  "react_418_occurrences": 0,
+  "ci": {
+   "windows": "vk-windows-ci zöld (44d4ccb) – unit és statikus ellenőrzés; NEM natív Docker-futás",
+   "linux": "vk-linux-ci zöld (44d4ccb) – teljes friss integrált regresszió a CI-ben"
+  },
+  "native_windows": "NINCS – a tulajdonosi gépen kell lefuttatni (B-01)",
+  "hosted_supabase": "NINCS – B-03, helyi bizonyíték nem helyettesíti"
  },
  "open_critical_items": [],
  "reference_data_processed": "a tulajdonosi futás igazolja (master-report: F8.4 + v0.6 import + v0.5/v0.6 referencia-E2E PASS) – a UAT-kapu ezt a futásból ellenőrzi",
  "external_blockers": [
-  "B-01 natív helyi Windows-Docker futás + UAT az F25 RC-n (tulajdonosi gép)",
-  "B-02 valódi v0.6 referenciaadat (privát v0.5 a tulajdonos gépén; O*NET 31.0 kompatibilis)",
-  "B-03 hosztolt Supabase-bizonyíték (0 Ft feltétel)",
-  "B-05 jogi kapuk (B/C, DPIA)",
-  "B-14 React #418 megfigyelés (nyitott)",
-  "B-15 F12 GoTrue-504 gyökérok megerősítése a Windows-futáson"
+  "B-01 natív Windows futás + UAT",
+  "B-02 valódi v0.6 referenciaadat és szakértői validáció",
+  "B-03 hosztolt Supabase-bizonyíték",
+  "B-05 jogi kapuk (ÁSZF, adatkezelés, DPIA, munkaközvetítési értékelés)",
+  "production telepítési tulajdonosi jóváhagyás"
  ],
  "files_sha256": {
+  ".eslintrc.json": "c7401be626a587edf1359c85bb49a14c2a00fca83d992577da19b7369cd25ddd",
   ".github/workflows/vk-linux-ci.yml": "a6a2ea02c07d5c504bb7e8a0ec74c5ff03e18529a33438428563037d600c8ee5",
   ".github/workflows/vk-windows-ci.yml": "11ed8c7f464a4f7a08e389d290312bcf3d6d9d99117ddfe2b672764285dbdc1b",
   "__tests__/family/child-today-view.test.ts": "ed144e4f7ebf660ddaf5f74394321bf6719e0ca5e2ae736ccf1e1249480594d4",
@@ -233,7 +609,7 @@
   "__tests__/vedett-karrier/fixtures/synthetic-workplaces.ts": "62693f19f4a33ebaf77745f3fdb9e369985ffb9fd16a58980f5bd8db911340b4",
   "__tests__/vedett-karrier/integration-273.test.ts": "686c7ed87f07a377a320eb3f65a14f3f5521fc56c135acfb5b537571a4dffd92",
   "__tests__/vedett-karrier/munkaprofil-interaction-273-2.test.ts": "83299d7ad4e39fed7b2ba7fd805dfca909c12c3ec7bb970ad549b775ba849f6d",
-  "__tests__/vedett-karrier/opportunity.test.ts": "7e0abf84ad75b4c108d3784d39cae4b733611b9ed010a00dc388bb4b3f861ed4",
+  "__tests__/vedett-karrier/opportunity.test.ts": "4581af3004c307e16b40848a14e94bfd961603236bdb0260b26f718b944abb5a",
   "__tests__/vedett-karrier/profile-validation.test.ts": "3c8d1c50f7bb02a73b8ddf9983bce59b9b4d090c092c5a605e3581b615a24c3d",
   "__tests__/vedett-karrier/rate-limit-vercel-env.test.ts": "9839de8a028550a65400a65b55a8b70c2c48bf889d85b6805f8a786dc815c8ad",
   "__tests__/vedett-karrier/rate-limit.test.ts": "c0da45216fd06e547288ae3e3705531af80f00bd7c3a020f07ca9bc458404d45",
@@ -244,6 +620,7 @@
   "__tests__/vedett-karrier/vk-belepes-a11y.test.ts": "30c2df804aa35992bfb00ad358824c5ae9dd32847917a03b42f8f6cfdd9e0b53",
   "__tests__/vedett-karrier/vk-compat-matrix-f10.test.ts": "0cbea0cb3bc4b1724a380eda99314d81efc78bfd26090c790bd7ac11fec001d2",
   "__tests__/vedett-karrier/vk-compat-profiles-f10.test.ts": "31eb792552cd2abc87a3e548fcd9c9412a0008280493c06efb8dcc390a98b0ec",
+  "__tests__/vedett-karrier/vk-compat-properties-w3.test.ts": "086e308ce010e6ac962301180dfa26241eba5dc8fad35e7af7e036f9ff657e90",
   "__tests__/vedett-karrier/vk-cutover-f1-2.test.ts": "7d33269e673a08bc7d71b903e85dfe381b23b2fb5c35a47bff7d1d969290a10e",
   "__tests__/vedett-karrier/vk-discovery-f17-f18.test.ts": "358bdf0f6ba5e9d7f7e67009e0a26a64aac9b60abc2c86c6283f3a73760d7091",
   "__tests__/vedett-karrier/vk-e2e-infra-retry.test.ts": "efbe1160850b752aeb0b52a736243b9e9b13e4c74d856349d164e0f4dbfbf0c3",
@@ -255,10 +632,15 @@
   "__tests__/vedett-karrier/vk-esm-chain-f11.test.ts": "5333abc41a5792ca563af51f430f3bd58a69c7eed32bf5571073b052b372c0e4",
   "__tests__/vedett-karrier/vk-f1-3-registration-gate.test.ts": "014ef051305436d6abf821cde2cacea0283b3447e0f4999472e6c45a4b3b7df9",
   "__tests__/vedett-karrier/vk-f16-route-inventory.test.ts": "b5655bce1b75e62cc82e33606b9f2a723b8ed0b90ad52d6e2dfddbd99e1a2d40",
-  "__tests__/vedett-karrier/vk-family-env-f4.test.ts": "0766f4bfbc82c6d0868875d659061881b4b2bc7f0d04160f81c5289826e45ea5",
+  "__tests__/vedett-karrier/vk-f39-launch-gate.test.ts": "f7c895a0963f2aef883f3d467f83805a489b62d986dfffc0c30b33ce4ecddf5d",
+  "__tests__/vedett-karrier/vk-f41-safe-log.test.ts": "bd56135a7996f4050fd7de21b881d0d03d02fb47d350a3ee65c9b3028e1e2a4a",
+  "__tests__/vedett-karrier/vk-f43-ops.test.ts": "a2e75137af0b398b16b0b7a20c2f1891235ca60ab41ec2206ad9149c7fd629c7",
+  "__tests__/vedett-karrier/vk-family-env-f4.test.ts": "17afb09d7225cd64ab44d6e5f3eeeaf9ff6e12aabe50a72aa13781b1bbfc4d0e",
   "__tests__/vedett-karrier/vk-family-slug.test.ts": "f0a0edab59fd61bf83fbf1a450afab4f0345c4e962c59467b832c7bdbfe3f48c",
   "__tests__/vedett-karrier/vk-fetch-onet-f8.test.ts": "4c68c0fd320f5521e2def604e9d50b52b0d37aa2b305d5eb851e2708695ac28a",
   "__tests__/vedett-karrier/vk-internal-results-f25.test.ts": "a3db7392f8a021da2429caa579c148f76204a720e9ae5370c74f152f780b9d24",
+  "__tests__/vedett-karrier/vk-launch-delta-f45.test.ts": "7f0e862854aa07860acb7e7a3c4e7dc343a6298ea4c4a9222ea38c18fe3dcc54",
+  "__tests__/vedett-karrier/vk-launch-orchestrator-f45.test.ts": "fd16c8eefd89c67ef823638dbe0a2a194586ce8265abcab78a99c0b22f840da3",
   "__tests__/vedett-karrier/vk-legacy-sunset-f2.test.ts": "e06009e36472f2b4c0914dcbd4d2574b0e0931c00227a346bb3c6a6843661668",
   "__tests__/vedett-karrier/vk-legal-f5.test.ts": "627e33dce33b1096e49423aafc8506ec53979f0791cb4854558885a4d0bd92d9",
   "__tests__/vedett-karrier/vk-manifest-completeness.test.ts": "c31f3c4015a3f70612b85c12fa72acbf6e739cb6298914985328993dc07f97ec",
@@ -266,6 +648,7 @@
   "__tests__/vedett-karrier/vk-ops-f22.test.ts": "ca406f1f7b9f945c50d626c90b55ae869cec86f1953e49d9c335f070e0aa5af0",
   "__tests__/vedett-karrier/vk-paths-f8.test.ts": "64cbddf948a1946392ded4fbd0a65f3b7fd8c49336e04ac47c681d3f876bdb8c",
   "__tests__/vedett-karrier/vk-pilot-readiness-f13.test.ts": "7352895974a9b59b893a21b2dcbff8c158f172c323e6a7c532955169464be16c",
+  "__tests__/vedett-karrier/vk-portable-paths.test.ts": "7fd42686a6a4a784ce3b736e0daf61a9ef5cd7518b45b70753060343cae12d42",
   "__tests__/vedett-karrier/vk-preference-fixture.test.ts": "a6de2642d913949c4d2a81c989e262109d1ea11669bd56c2e3b6e94ec349fb77",
   "__tests__/vedett-karrier/vk-preferencialap-v2-f19.test.ts": "fd2324e2ca613e2755db3d4ad2546a786adf2b259dac3b6235be00cfd28bfe6d",
   "__tests__/vedett-karrier/vk-push-classify-f15.test.ts": "d56fd3da1ddb8329778d987c274b10ced7cb2e9c787d7973a0cdc9d6403305e4",
@@ -279,13 +662,17 @@
   "__tests__/vedett-karrier/vk-resume-integration-f15.test.ts": "88a4a5bee619a91a1fffde7fd11c6af66b65f2792357dce84bde29cd32f57770",
   "__tests__/vedett-karrier/vk-resume-machine-f15.test.ts": "f9c54f1fb88e3c59a80cc010b6ada5bbcb0db2c36bc1ff89c057445d0f79b6a0",
   "__tests__/vedett-karrier/vk-spawn-safe-f15.test.ts": "3ebce9301d9f39e0e2df935ccff45daec7bec4ed6bf884400d0c0c91e20bb904",
-  "__tests__/vedett-karrier/vk-sql-security-audit-f21.test.ts": "260233befec62d7f6f47ae2052ea86b3d8f6432bb45804dd7820f5c12ccae407",
+  "__tests__/vedett-karrier/vk-sql-security-audit-f21.test.ts": "fbe695482a25cb66e3bc4ea9befa6915617b819727959c6863fa734961dea362",
   "__tests__/vedett-karrier/vk-test-env-guard.test.ts": "fd1f5c5bbada647bbac49358c9a2f418787e4f124ce14c7657abbd9b3e9079cf",
   "__tests__/vedett-karrier/vk-uncertain-answers-f11.test.ts": "39ae419f316fcb402f55d1753c5748aa5a56ae24cff171968763ce28528568b5",
   "__tests__/vedett-karrier/vk-unit-manifest-f25.test.ts": "b2ce17adc83f2693465b272fda1454f6ffb8593663c05598fba4992a3089dff2",
   "__tests__/vedett-karrier/vk-validation-model-f9.test.ts": "4907b34cbcec3b6a78acaab2d3854ac2ec674867f14d26ad9f4dab03d8b46561",
   "__tests__/vedett-karrier/vk-validation-workspace-f9.test.ts": "62c562e2ef6b191f36e6f7ebbb18ebe90556ac61335451f714e845bab65a569d",
   "__tests__/vedett-karrier/vk-w2-f12-f9.test.ts": "2510ad691dd6114c4d08eada7262f771632e3c289153bff303fefa7d7df347c6",
+  "__tests__/vedett-karrier/vk-w2-onboarding.test.ts": "d5d6a5463c5f37509677f20cd6f19c85b419c9756c4c85d688369648cb2348c3",
+  "__tests__/vedett-karrier/vk-w3-browse-share-reference.test.ts": "3e241f99ca37e1080d678d9dfcc897e88733475d58518414122d2e8ac32dc60d",
+  "__tests__/vedett-karrier/vk-w4-employer-flow.test.ts": "ffe277c07da9b5bad0004475961074cf249da723ef3a9ce318052c6e75c00a2a",
+  "__tests__/vedett-karrier/vk-watchdog-f27.test.ts": "d7aab7ed5e9b8af87e84aede70893cac2e74098b370ed5689754526813c89bdf",
   "__tests__/vedett-karrier/vk-windows-runner-parity.test.ts": "538c5e6da3d2891a98b619cf471ec6fd8b48c21f3d95e8654cfb0392e9e68783",
   "__tests__/vedett-route/README.md": "569124fdda6abe288ebc985f9959bdc5706720aa508c481510502b4c279da6d1",
   "__tests__/vedett-route/access-architecture.test.ts": "0b14e18bdc0774a832d980bef0ee890008a62734233044dc358434254aa58a7c",
@@ -478,58 +865,73 @@
   "__tests__/vedett-route/transit-navigation-hotfix.test.ts": "b6904d80eae1586f15373df6f46929cb49278d19fd0fe3f7e97e492c00ab10f4",
   "__tests__/vedett-route/transit-progress.test.ts": "2cb23119f736d7046e6d23b4b48e3dcfd50b6af1247e9ec90ccc32e5d3b61c91",
   "__tests__/vedett-route/vedett-sarok-rest-point-eligibility.test.ts": "69bd0b3e33c7c42996e90d5cb1d39d820f9167506280f9513917d5bd0db435b7",
+  "app/admin/vedett-karrier/lehetosegek/page.tsx": "8b5330f8d7df465a27c39e9d694cae2ef03f2e33e35425205a4bdf6f362aa893",
+  "app/admin/vedett-karrier/munkakorok/page.tsx": "04ab25ab1d5ea7771557ade22694cf6cf9366747021d4469f79956948cffc6bb",
+  "app/admin/vedett-karrier/munkaltatok/page.tsx": "ea329ad63fbb18d00dcb9b246f8e05149be4461ccf52cf3a52fbe508f1f9d0ae",
+  "app/admin/vedett-karrier/naplo/page.tsx": "b5efc85abbccdda2b91139d9a243596af7ba3623e774555b3853adcdf1656392",
+  "app/admin/vedett-karrier/page.tsx": "4c6488bd08695ea845ddf794b4541ac6eaa22b870fd6520e018ac8e1b5e0e10b",
+  "app/admin/vedett-karrier/pilotok/[id]/export/route.ts": "3612f9b4c41f58f40dd099c24779d568cfe32efc78efa16d75957f4558937a84",
+  "app/admin/vedett-karrier/pilotok/[id]/page.tsx": "b5fe9baf1dc9758b80fc4857e6e4dca5edba9fc6970213d13d31f64af91c50ca",
+  "app/admin/vedett-karrier/pilotok/page.tsx": "df4dfbd4bb599e0a33c9d9ef02514458f82b2928e7eb74d8706c8c1854c79d13",
+  "app/admin/vedett-karrier/referenciaadatok/page.tsx": "ef535003ee408f3d45262f227997faefed0031b8e435beb670c463de928cf369",
+  "app/admin/vedett-karrier/szakertok/page.tsx": "c3c560c976a843631527defdb94c724ae8f5d5f8f369798c642d07f17f3577ec",
+  "app/api/vedett-karrier/health/route.ts": "a94fa1c550cc09dea78ac2fa77331f4bca088bfa578bde8355b29ce3450109a0",
+  "app/belepes/page.tsx": "6043a8ead27273fca55c16dd187e3e16dabd48f927836d793cafe418e1d5d448",
+  "app/globals.css": "71601931ca83b8d54fa97420f07fd5f016d13cc352fed11bf94fc7dd31b007d2",
   "app/vedett-karrier/error.tsx": "820d6869ee9250dc3e988b5858b34f6d83a4851062bba57055b9e326724aae7f",
-  "app/vedett-karrier/hozzajarulas/ConsentForms.tsx": "59498fd3ac126232e2d75964908709a358f668d78216ef8c1ae964bf2695cdfb",
-  "app/vedett-karrier/hozzajarulas/actions.ts": "f7cced9c6dfc62173097ef741cb3918379df081898bdd85ff7032518651ebc16",
+  "app/vedett-karrier/hozzajarulas/ConsentForms.tsx": "eaca5c9f53bd07e9206dab0235b385923a1e5c6e024f677846b3a805a1bd138e",
+  "app/vedett-karrier/hozzajarulas/actions.ts": "294555f5994da484bcd4d59bfc34f1a1da280103aa5a3118f46a19e85d3af0b4",
   "app/vedett-karrier/hozzajarulas/error.tsx": "fd6a99e55e0fc1dc20fb681b4c6c177d88f186a0429d2bcb57294304bf4dec1b",
-  "app/vedett-karrier/hozzajarulas/page.tsx": "e104c148124901f8596dd323e16996b0f65ce7e51f2288775628575aa6b721c0",
+  "app/vedett-karrier/hozzajarulas/page.tsx": "712382681adbc64b4550cd3f2db55eaf66dc3d4d85b57941a6f2f4a1d3f7df38",
   "app/vedett-karrier/karrieriranytu/error.tsx": "6f1daa2f89fa4ad6602da4aaf51acd593bdceef6ea08e3b54eecd0d456d35609",
   "app/vedett-karrier/karrieriranytu/fejlodesi-terv/error.tsx": "a3d920d0a216eec2db567e3f491c7d76d976de266e2d9cc1ba53b4344bb98f01",
-  "app/vedett-karrier/karrieriranytu/fejlodesi-terv/page.tsx": "62fcf2fe2326ce9c0ded1bc0783f1b2a73cd5f3fecde703a972b4d62b52b2809",
+  "app/vedett-karrier/karrieriranytu/fejlodesi-terv/page.tsx": "5a17bc26ae1534fc4f23acff1612d9a46cdfb2e03d3c971719ad1c7a3093a609",
   "app/vedett-karrier/karrieriranytu/mentett-lehetosegek/error.tsx": "3dd85cc14a1be18f826c8133891c6ede7428b465f9b528213931477535fa34d5",
-  "app/vedett-karrier/karrieriranytu/mentett-lehetosegek/page.tsx": "05512f79e9853c9e729dba59af8967ec9cae75f2a1b50343d048ba3bfd610203",
+  "app/vedett-karrier/karrieriranytu/mentett-lehetosegek/page.tsx": "2fcb4348cd35d4f060531b129c2373e3e4bdbdb0c63ac3e17055152bbdedb228",
   "app/vedett-karrier/karrieriranytu/osszehasonlitas/error.tsx": "d6c7403696a55711df89e5cd20fa72c19c3a15655d0b34d1c5690d4928519737",
-  "app/vedett-karrier/karrieriranytu/osszehasonlitas/page.tsx": "b01763a50c3f3720db48039d837c9a435f8ac13a008e29efb116390e72d0c3f3",
-  "app/vedett-karrier/karrieriranytu/page.tsx": "d9610721bd865df142d8fd9995bb7f69923d634af7c92ed2d3e943aadf2950cd",
+  "app/vedett-karrier/karrieriranytu/osszehasonlitas/page.tsx": "a514de8da27b8f79a5ec419a833db7307fe9cf4c51745096455e0d258f7d0c58",
+  "app/vedett-karrier/karrieriranytu/page.tsx": "8b5dfcfc4ff04e08b812ad70622aa21b356cee0121ce9dea2e5a603c468e1614",
   "app/vedett-karrier/kepessegek/error.tsx": "03e326b7ee8e4761d924412f3a53670a7af0b0db4f7a9616b333559cb1083588",
   "app/vedett-karrier/kepessegek/page.tsx": "393fceddba9890e1a3e1a8d048b637b1986c7640d2cd6d2f33eaf3d27b2b7772",
   "app/vedett-karrier/kompatibilitas/[jobRoleId]/actions.ts": "d1d9fae971173a0331f46efb7def0d9a0fa4ec6a05138c619c320e572b21c27a",
   "app/vedett-karrier/kompatibilitas/[jobRoleId]/error.tsx": "fdf00165b1e3fb0fb939fa13cd9ad84812dd421852cc6382d635dd46cf8c0a94",
-  "app/vedett-karrier/kompatibilitas/[jobRoleId]/page.tsx": "00f799b63f0e1fe55852be585ed45571db487934fa304d1f83e2d7ff1029a6dd",
+  "app/vedett-karrier/kompatibilitas/[jobRoleId]/page.tsx": "7191e204ccc79cd3321558579fc831307d1988c73b98688df63a000651d43fa5",
   "app/vedett-karrier/layout.tsx": "83ab5bbf9a799285902d3568fd09b3608ee9221724192d176d6650f19dbc77c8",
   "app/vedett-karrier/lehetosegek/[id]/error.tsx": "51ade291313e9804100a7cabdfc9de4f783448c35a08bb493447986705ac4694",
-  "app/vedett-karrier/lehetosegek/[id]/page.tsx": "94548f9d96be046dc86315f27e87df06e26b847b1cf896bfcaa4ac3d9d0873ac",
+  "app/vedett-karrier/lehetosegek/[id]/page.tsx": "610190c3a47fcb06aca959f9a2dbc2f1b0f0636f0dfd7cc597e798214cd29103",
   "app/vedett-karrier/lehetosegek/error.tsx": "1f823840a585be770aa7c2b45ff39a6ca82c60a3e61805bbc3e2beeff78f6d29",
   "app/vedett-karrier/lehetosegek/osszehasonlitas/error.tsx": "d6c7403696a55711df89e5cd20fa72c19c3a15655d0b34d1c5690d4928519737",
   "app/vedett-karrier/lehetosegek/osszehasonlitas/page.tsx": "76be20660545d8a2fea6808abb28cd4e20f12123771761fd12eb95fabc1f48b2",
-  "app/vedett-karrier/lehetosegek/page.tsx": "cee24186bc56fdaefa641691f3d801d65f20852f67e696de2fe4a53c9c611a23",
+  "app/vedett-karrier/lehetosegek/page.tsx": "1eadd5cf1b5620269375ff7c667fc60ba4b29224cce1465cdd07ffa0de6e6cf8",
   "app/vedett-karrier/munkakorcsaladok/[slug]/error.tsx": "4bd5ca82811aa25d1150c54c5164ce8b19678c6f800f4805fc8080337daf05bc",
   "app/vedett-karrier/munkakorcsaladok/[slug]/page.tsx": "eede805ea3d14693937cf1c146a3611d36a03c552992235777b522451c9aec0b",
   "app/vedett-karrier/munkakorcsaladok/error.tsx": "1d4e4c7b073a991065ed0492e22ff7a2f8fdfaa2815a304075639356bbea1d89",
-  "app/vedett-karrier/munkakorcsaladok/page.tsx": "993ae4b2dcee4a184d0e99aefe3ff4f112052edbf4296ce25a3011b07ea9a49e",
-  "app/vedett-karrier/munkaltato/lehetosegek/[id]/page.tsx": "4ad92ae48952aefc00cd462935621a97901005cac7fc5a1e1993fffbf33ccdb8",
-  "app/vedett-karrier/munkaltato/lehetosegek/[id]/szerkesztes/page.tsx": "e8294805614eabf52d72ceefffae9eb62c8561f8dc72862ec075cf33b755d891",
-  "app/vedett-karrier/munkaltato/lehetosegek/new/page.tsx": "d2ad51b859648c7ba1cb0709d3479fd2b4985f43b74526b84a5b9aaacfb083bc",
-  "app/vedett-karrier/munkaltato/munkakorok/[id]/page.tsx": "3791f152020729dd3f5654249db522e4159d8e808033dc47870e752266355798",
-  "app/vedett-karrier/munkaltato/munkakorok/[id]/szerkesztes/page.tsx": "96fe07c86f831ff6126a53a591aa9bb21591a5a89b1d5c758cd43fee8ba8aaef",
+  "app/vedett-karrier/munkakorcsaladok/page.tsx": "533022dcb08e0c73cc6bebcd4a55e1ff402549154ef8d7a8c2c3c9bac4eb05b5",
+  "app/vedett-karrier/munkaltato/lehetosegek/[id]/elonezet/page.tsx": "c4bae9140a85aef3301061e3f6ca7ff171ca6b9c82b93e296cade343414bfa2e",
+  "app/vedett-karrier/munkaltato/lehetosegek/[id]/page.tsx": "2def65d79ac144c051bec495562694d5588ccbcfd91cbaab9f35d343fcf25d73",
+  "app/vedett-karrier/munkaltato/lehetosegek/[id]/szerkesztes/page.tsx": "4b3b75d4dc8fec8915dbb98495547c5aa960307deb9f5f1aeabf9fd325e62d6f",
+  "app/vedett-karrier/munkaltato/lehetosegek/new/page.tsx": "3535e1a070cdeff1090f33d4ab0c9efda712dc26af49f80053ed4fd018a6bb4c",
+  "app/vedett-karrier/munkaltato/munkakorok/[id]/page.tsx": "a1b65678103a112bfd76397a73bb07d5b2bb8b570741f6562a603e831b2e57b9",
+  "app/vedett-karrier/munkaltato/munkakorok/[id]/szerkesztes/page.tsx": "743ddce1e9e976f66199b062903f7d5d295b4a5e0578cc0bbd9642def2f51f0c",
   "app/vedett-karrier/munkaltato/munkakorok/new/NewJobRoleClient.tsx": "a169eefb5b97dfe29381a38e68268ee116c7fda5c126eb87e4f5066f3aa82d5b",
   "app/vedett-karrier/munkaltato/munkakorok/new/page.tsx": "60bdec40b5e3ab01b835f74ae4e063b37b00c200b7b1f759deb70b670c650aac",
-  "app/vedett-karrier/munkaltato/page.tsx": "0dc3d1a5589add823219d695511d3006712c3eb8120c7c4fa44ef29f89368eed",
-  "app/vedett-karrier/munkaltato/profil/page.tsx": "16d2b5637d3457a93ef73d0b08c6df3e4277ff8ebbd384fc9e718809b2485b39",
-  "app/vedett-karrier/munkaltato/regisztracio/page.tsx": "f12ba8c84860d3dba4dbf2aa9b32d9abc5f77c479ad919230a80bf004ef02dae",
+  "app/vedett-karrier/munkaltato/page.tsx": "92a6d423c7b03a29c504ece9e534cca71c3ba0071a4b11ed8717451b27c9b4e6",
+  "app/vedett-karrier/munkaltato/profil/page.tsx": "34fe5f542cdca18ca970122d6b71089d4e491ec15fafa6db718a9d06ac6a4563",
+  "app/vedett-karrier/munkaltato/regisztracio/page.tsx": "28faa32659f6290f2901a55456a4561cc6a48f5193734a6b8395ed332ea6d4b5",
   "app/vedett-karrier/munkaprofil/error.tsx": "84a7808d0776fdd174ab59acd3b2ea2706f4047ca846cce1fd75354e6a79bf19",
-  "app/vedett-karrier/munkaprofil/page.tsx": "74128825538cf8cef85ee47238e37ac457af45cf0abe594baa709ef3bef20447",
+  "app/vedett-karrier/munkaprofil/page.tsx": "7675a7f1b3001142ce8a24db43dda4622778c5c573ac472543d9b0fc57117504",
   "app/vedett-karrier/not-found.tsx": "46f5161330e104b39bc8084994e6aabccf2267ee8965de31004673701807db83",
-  "app/vedett-karrier/page.tsx": "578c0988087b6b1c801d33598f6dfe482db19d39a13233c5cbb1a10935151c9f",
+  "app/vedett-karrier/page.tsx": "d907e174ef1a4d4d2cfdb1dd47242fe851406c28aa36d9c8ed55c3ff24a1dd8d",
   "app/vedett-karrier/pilot/error.tsx": "77d6d6f5f1d2c65c74fdd859f33a36f6d760df8c117defed25a134ae7a1573fb",
-  "app/vedett-karrier/pilot/page.tsx": "282963dfff7a5cca3a5055d24c1e027c32237f679dd3e38227a3d8af055a7e2f",
-  "app/vedett-karrier/preferencialap/PreferenceDocumentViewer.tsx": "0d3426d7ce63416511bfefa57b718f80e603695979bee03c24815b31a14e5c67",
+  "app/vedett-karrier/pilot/page.tsx": "b5428f64936b209a2cb5a9ce00285d141f38cebb543b938d6064669ac7279095",
+  "app/vedett-karrier/preferencialap/PreferenceDocumentViewer.tsx": "aacf14eca3e46183df71ae08f060133677939aa3e4d166148fdf6de2076960cd",
   "app/vedett-karrier/preferencialap/PreferenceSheetBuilder.tsx": "64d1e5d83717ad58f5656fc7578d5dde41b50f2c07dc3b560af40983c08a4235",
   "app/vedett-karrier/preferencialap/error.tsx": "e5b3b61f2384e9b5deda43b79ef007ec455777cfee2da6f57baa097ef3b0dd27",
   "app/vedett-karrier/preferencialap/megosztas/[token]/error.tsx": "f37b5ad0fe7fc4c35a660c453fcae1e6e7f96b19ed20a4c80ac2147ffbba1eba",
   "app/vedett-karrier/preferencialap/megosztas/[token]/not-found.tsx": "c97e44280c69151cc9021a2d224c34424c7845da2969e7b1a77e13423a969cbb",
-  "app/vedett-karrier/preferencialap/megosztas/[token]/page.tsx": "6bff7b1fdb7df29a789ba5550426e0ac79dbc397d9edd761534aa17428265fe9",
-  "app/vedett-karrier/preferencialap/megosztas/[token]/pdf/route.ts": "d006f447711f3f108d7b3fa48762bc79803dff2424a2b394908c561cadba98b6",
+  "app/vedett-karrier/preferencialap/megosztas/[token]/page.tsx": "2c6982b13fb743307c4dd472fd80e267c3d56cdcaf9b45da63c53f5ad072d5b1",
+  "app/vedett-karrier/preferencialap/megosztas/[token]/pdf/route.ts": "51007edc463e850b4f82ba34e0fdd48bf28b36d6c1332e50a136979b6fe40d1c",
+  "app/vedett-karrier/preferencialap/megosztas/megszunt/route.ts": "6e3402898eff110488ddd3ebc096ff2e3517cead62395f7f46bafffd307f8236",
   "app/vedett-karrier/preferencialap/page.tsx": "39c0ffdb85a837677ea917294a5378d1589c9fa5d752a284bac97ec7c9e6bd6d",
   "app/vedett-karrier/preferencialap/pdf/[id]/route.ts": "0434b6e08c5b4faaef4c404241947e8a2e4004b58b46871c9cae9cfef561110a",
   "app/vedett-karrier/szakertoi-validacio/actions.ts": "aed155c6a7dcbe904defde922e0b7c4782fc2004fb70e6f2f5a5c5a679a2232a",
@@ -537,9 +939,12 @@
   "app/vedett-karrier/szakertoi-validacio/muvelet/route.ts": "44a2b766a8a711427c16358949933fd4c6dfd59f243691c120fde15ec652db15",
   "app/vedett-karrier/szakertoi-validacio/page.tsx": "d1bfd10f8371db1a760cdf17f6e21d41a717b451ca770de5c5037d2630cb2ded",
   "app/vedett-karrier/vedettmunka-megszunt/page.tsx": "3fbbf3677bce8e090bda0aafb19e5b49b9c65decce25b123586693f0179535b7",
-  "components/vedett-karrier/KarrierFlowNav.tsx": "289fd2357dd29227048bcb807344d4fc0aed0e913275fcab4ff2ee4a6e83bd5e",
+  "components/Footer.tsx": "c51d20bb173c326c434d630a41c1b8a95f304e683e446dfae2e671433b55c709",
+  "components/HeaderClient.tsx": "0a8146c109ca90cf5b8db684bcd2f508cbded1da4c9f52e4d54e0654f06a5dcd",
+  "components/vedett-karrier/KarrierFlowNav.tsx": "d1fe2154e8203e86fcbd5cefbade1021c9af4b70f01e93d53e1be1374f354c30",
   "components/vedett-karrier/KarrierStatus.tsx": "fdbb4b51817c17a112a8b73036c38c70ea43881413aa150b92c809d5b3552829",
-  "components/vedett-karrier/MunkaprofilWizard.tsx": "3535b8b0ca229546f0c3e52b37f005f681f6bfd4418d3ae91a04b7cb9c833034",
+  "components/vedett-karrier/MunkaprofilWizard.tsx": "bc20db3a7526becb244eb74547b0ede2138a85355e3a9cea83e7b586dd64df96",
+  "components/vedett-karrier/OnboardingProgress.tsx": "47fa8d558b0f46fa04d827447f60dd006ec8c8ad6133379f2615484fd1949277",
   "components/vedett-karrier/PreferenceSheetText.tsx": "abe37a5c092f61c782f22c4d782642f5f063135561275fbf92d71ec845bfc19b",
   "components/vedett-karrier/ProfileSummary.tsx": "9ebc7b8ba3ddd9b2c40a0ceebdb06af08d46cc50b689f26ebd27150641ec3714",
   "components/vedett-karrier/VkLegalDraft.tsx": "350c998834ad8a73417201bdb7c234e9c76fc961c7f9069b578923a7015ced12",
@@ -548,42 +953,44 @@
   "components/vedett-karrier/admin/VkAdminFlash.tsx": "94f66f8742861b2e6f45bf0ef3fcb28eba1d21647e6b3df4a4a159d8fc854e5f",
   "components/vedett-karrier/admin/VkAdminShell.tsx": "dcbb4594590f9449a8afd21c0a125b7b1b311a673bec2c4711b2cb440d6b5b8f",
   "components/vedett-karrier/admin/VkEmployerDecisionButtons.tsx": "38822378dbeb31710e27ee483af7701f6e4b237262f4e6f16266f98798033280",
-  "components/vedett-karrier/admin/VkExpertGrantForm.tsx": "699331b2324dd9a8e1d46d0ddbb50b9b889e2a7e3aff5b6063355babc35c2e17",
+  "components/vedett-karrier/admin/VkExpertGrantForm.tsx": "aa9c121acc66a017dd0f7ceca33aa1ab1e028ab4e34b9c4fd9d9a44f97983d0a",
   "components/vedett-karrier/admin/VkPilotForm.tsx": "7e3ed14b59fa57ae2b96839c9af9fdab6dfb7fb764151e24bc7e7e7d044b323c",
   "components/vedett-karrier/admin/VkPilotInvite.tsx": "4a895d6d4dca1aec7a2a9137d007471bc8f0e33ca3afeb6321589160adee06b4",
   "components/vedett-karrier/compatibility/ExplainedSummary.tsx": "b1adcd27a3122eb492086a4d16a64fc25edcf109c5a7088a5c06491e6b836e11",
   "components/vedett-karrier/discovery/CareerInterestButton.tsx": "d8a055d60249cd64dd1f5a536ca35e47bc702f3d5827def5afd5109a5aaf5c60",
-  "components/vedett-karrier/discovery/CompassFamilyCard.tsx": "be665f41f88c9bf22b090f645ff99168c9498aef3b09983182ae09d0d5776c78",
+  "components/vedett-karrier/discovery/CompassFamilyCard.tsx": "a253224743fc1c094155c882fdb681c88758d17dd17b25bcd87d580d629ae9b4",
   "components/vedett-karrier/discovery/FamilyDiscoveryCard.tsx": "6e806d1576268a9590c1d6a852b7f4bd9080263e4b42c7ac540f76853e37a032",
-  "components/vedett-karrier/discovery/FamilyEnvProfileSection.tsx": "f2ad2e0b47bd116a326553c96a889b3ba6cc03ff9b14477b393e976f7d29eeee",
-  "components/vedett-karrier/discovery/InsufficientDataBanner.tsx": "8bcb595c88289e21537db0c8cda9b5c6dd18ece26418027e65c2ca74001bf2c5",
+  "components/vedett-karrier/discovery/FamilyEnvProfileSection.tsx": "d02a6f0341a607f0606429cfd5d07cc6bce475815a48e3912822e4905b0d01cd",
+  "components/vedett-karrier/discovery/InsufficientDataBanner.tsx": "2a2a1995bbc587ed1580568189bebce5990478b8780a53e9b4b3d1fb761f5e26",
   "components/vedett-karrier/discovery/LightSkillBridgeSection.tsx": "161b915c591364c461f7eee38a9d5b4f0c79482271e3a7d0e964d730114163f2",
   "components/vedett-karrier/discovery/ProvenanceBadge.tsx": "8b5d9fa134279fd485ff14aa32422320e448e580c0dc98021241867824caf700",
+  "components/vedett-karrier/discovery/ReportOpportunityForm.tsx": "723637d7a3d0a018cb292c2974b08a25802786dadd262ad26ca9afde3e2837df",
   "components/vedett-karrier/discovery/SaveOpportunityForm.tsx": "8e0fa39dbf3530645a1b5c0869904cc756676ef0541da7d12bfef66276bcd4ba",
   "components/vedett-karrier/employer/ConfirmSubmitButton.tsx": "0cfe3cb45ac6c47826291b7ac715d1ef978736c8eacf5362549f87563b797290",
-  "components/vedett-karrier/employer/JobRoleCard.tsx": "31e1b1ff05cae8c662d0512f3cfa9d9fff615c8937ad2c105240354c205b92aa",
+  "components/vedett-karrier/employer/JobRoleCard.tsx": "f11bec2319f348641373a5b4164ab65b549d719fbeaac66fd8b0677342e023d7",
   "components/vedett-karrier/employer/OpportunityFields.tsx": "aa0eadd66c2bf87060f0809db5684e96e8822d5bcd078b6c6e2be95193e2987f",
-  "components/vedett-karrier/employer/OpportunityFormShell.tsx": "9a4b6fceb6d06aae73c84ab33575674b673372b5acba69695de7f921a4ecbd4b",
+  "components/vedett-karrier/employer/OpportunityFormShell.tsx": "b348614db345db6d6ec0bd623098039cc417acb48649b9dbf5598405456a2cab",
   "components/vedett-karrier/employer/VkEmployerProfileForm.tsx": "3965bea37a0fb5b60edfafbc9c77e83309e2fc6db073b31afbd1338d6c36ab08",
   "components/vedett-karrier/employer/VkEmployerProfileReviewList.tsx": "88fd56408f940502a25427cfe23f249ee080a682eccdf10d3a9abd8359da4c86",
   "components/vedett-karrier/employer/VkEmployerRegistrationForm.tsx": "3b71b926fff00110082bf6280aa26223c5a4d7616d81c54ada1ef45f99bcd075",
   "components/vedett-karrier/employer/VkEmployerStatusBadge.tsx": "95ad9da15afd45fcd08f09de024272ea1fde259fe30e3cc434025dbced6ede91",
+  "components/vedett-karrier/employer/VkLifecycleBadge.tsx": "4b79ad49afe3d65a18e4542ba67dd29b06118b486f072332bd4c1bb7585b629f",
   "components/vedett-karrier/employer/VkWorkplaceForm.tsx": "2071e3f0d966137c7ee8b07ce24c9b01fdc55f6e1be5adf745f1c150858da6fa",
   "components/vedett-karrier/employer/inputs/BooleanInput.tsx": "cc3387e7dd1155cef5267b79014b54863758634a10295326907bc7d1079db0cf",
   "components/vedett-karrier/employer/inputs/CategoricalInput.tsx": "4d1e800be125ebae38209d8bca3d732d71d49e84f401b9830d2364e35901c2d0",
   "components/vedett-karrier/employer/inputs/FrequencyInput.tsx": "dd53b620aff782dddf132f31a60b5613dc2c1263b528232a20f1359abef163e5",
   "components/vedett-karrier/employer/inputs/OrdinalInput.tsx": "654f03930ac454fe0ed3cf00ce4b53550e7fe57d1ee02c8c150514822ce2979b",
-  "components/vedett-karrier/employer/wizard/DimensionQuestionCard.tsx": "d69b6a2e59634b1404ca822c0b44d2c1eddb23c59b9135b21a7354ac08c7d3d9",
-  "components/vedett-karrier/employer/wizard/JobRoleWizard.tsx": "7c08b40192fc35c68f05a8a260283f03d203351d5ce3f3e3c2ca8db81cb42b81",
+  "components/vedett-karrier/employer/wizard/DimensionQuestionCard.tsx": "c70b4c4ee9ebbd322ccf42de64d45736653dd266e0e790f92831101f805549cd",
+  "components/vedett-karrier/employer/wizard/JobRoleWizard.tsx": "ce4d2c6ad2a0d26b037d6e7b77f1df9c85bbf9a806e4725c9df2eb7ffc985aeb",
   "components/vedett-karrier/employer/wizard/QualityPanel.tsx": "90e2c4886e32ba155d8f5fc4fc53f8d0ce8bea7222ba7592c03675e1946c8aee",
-  "components/vedett-karrier/employer/wizard/Step1Basics.tsx": "9913c52a2d20510703c0ec84ef801a9dcf488afd04f8387486ff2a779eb613e5",
-  "components/vedett-karrier/employer/wizard/Step7Review.tsx": "0440d072beeec3b5a51e21b181843c97b3e51c407e0c3583514419b67562a4b5",
+  "components/vedett-karrier/employer/wizard/Step1Basics.tsx": "c9c36128d60cc8fdb8ae51fde5ff2f8c03585a2a855acce482895ba5f5a24c96",
+  "components/vedett-karrier/employer/wizard/Step7Review.tsx": "4bdf657d19e728d419888c85c66096e60b72f23463d3d9ad88c5f483c301a7a5",
   "components/vedett-karrier/employer/wizard/StepDimensions.tsx": "4bd1597e3d88277726474db7c6d8b407f63c722d183d4d54d0ebe16e041fb7da",
   "components/vedett-karrier/kepessegek/SkillMapClient.tsx": "6255ef9e5ad8728880ec58393f7d3ce58f5ecca17c7031e3f010979f7d93920b",
   "components/vedett-karrier/pilot/VkPilotParticipant.tsx": "40fac43ecfae0c66b7ca8fe0a2989ed685dffd5e2cab07a9d20142ea9c7aede4",
   "components/vedett-karrier/validation/Dashboard.tsx": "065beae094206cd42fa67d0ee8140ece7b970f5b5e37d47ed2f8ded72f9315a0",
-  "components/vedett-karrier/validation/ItemDetail.tsx": "80872bd51144f90d384c2e597e22ac0ea9bac18c5ce6f536cba6264315bb4a22",
-  "components/vedett-karrier/validation/Panels.tsx": "dbd11c4d029790b0db9182ee9974639209f671d2f3f99a674e3bcd62b2ffc7bb",
+  "components/vedett-karrier/validation/ItemDetail.tsx": "161b804a3f23b225753a278544da2dc488abcf3dbcd04348b165c6721f69ad2d",
+  "components/vedett-karrier/validation/Panels.tsx": "beeb10f9383fc2929f2b3c2688ca27a3fdb939ca63e0ab12f722f23e77e3bc05",
   "components/vedett-karrier/validation/labels.ts": "6b56e6c88ba48d917a4a3eef19cbd7463492982c7f64a1c9a3efd5e7ad959714",
   "components/vedett-karrier/wizard/DimensionStep.tsx": "6e32901710c9edea4d4e9611c7c766091f3f8eaf9b9f37c7c62a50c67ef69555",
   "components/vedett-karrier/wizard/ImportanceSelect.tsx": "be51698b0e6522d49c076564f1637e0501553d449f533c9b718adb9014417037",
@@ -594,49 +1001,63 @@
   "docs/vedett-karrier/reference/v06-methodology.json": "79038bcbe3a29b6f26b61f6eaae574ea2cc9702d93895f72cf3241d5dfc62dd7",
   "docs/vedett-karrier/reference/v06-source-mapping.json": "444090570c2234b344b94db1853b82a566a67a4c33df8952366b06109d19b16f",
   "docs/vedett-karrier/release/test-manifest.json": "8bd28269be3fdbd404c0f29d8b6440b02cd9af356947f71d39fb191f7404f58e",
-  "lib/vedett-karrier/admin/actions.ts": "c0145cb29b08284dcf28ff03e8bf7a51f48d428cb1aa7b359d712db66d72eb68",
-  "lib/vedett-karrier/admin/data.ts": "5b2f9fa7b85957fbabbf8608904d9311da679eeb1448a67a1ae2c6eaa4078726",
+  "lib/vedett-karrier/admin/actions.ts": "5b77d4353039098cd4790f8aa3490ee00c4b7d4c61d1faba191ada49e0dfcc45",
+  "lib/vedett-karrier/admin/data.ts": "bd2452bd670e455f910488c64c1a007df3f9485c8d740935268092b21a2aef23",
   "lib/vedett-karrier/admin/employer-actions.ts": "c8e5db885aee7975a102967538989fe16312636c456305bf833fd89d78c3f324",
   "lib/vedett-karrier/admin/employers.ts": "5d9fe824afaa7d91a9b9c327dfb728c625d812be6b0018be5b8d5b71db8f7450",
   "lib/vedett-karrier/admin/guard.ts": "ae5e4472f4d2c7b6b85dd05b475f08e91fe8b71be2ee8d00c6470c6548afc005",
-  "lib/vedett-karrier/admin/model.ts": "09ed1f02d2a946b69be4a92e62c27ab158db07d364395c9baa570d6a695323be",
-  "lib/vedett-karrier/compatibility/data.ts": "9cc96c8c6a74ceb7f3a4d55bfcab9fe6bc7b534ae4cac0285c765cc64db96cb8",
-  "lib/vedett-karrier/compatibility/engine.ts": "eb9f354097d45cd491c6b40a5df7a5c3b171f51b38c161767b389f856df9ce0b",
+  "lib/vedett-karrier/admin/model.ts": "d27a50201adceee3aa80254f57ffd27179a1fae3e4c0a9a05535164efe6a532d",
+  "lib/vedett-karrier/compatibility/data.ts": "4e664b3ac4082bd266368e7d0ed81952a212be61af5a6bf710d6e7dadfd1ac4c",
+  "lib/vedett-karrier/compatibility/engine.ts": "d2fab3be35b9f339fbe6db7e9ee8a0beb47e71321edb303ac53db4b8d4971acd",
   "lib/vedett-karrier/compatibility/explain.ts": "e256fdf36b152db9183678537c9767c16e88ada8227de22396a49e556511d238",
   "lib/vedett-karrier/compatibility/handlers.ts": "a42b7f3bf0201262ff4d89d382316c8048aed66c0b84a79d96960a95507c3211",
-  "lib/vedett-karrier/discovery/actions.ts": "f8ca88f93194d9cf46b326982dff01ee545e767789499c85ae7fae7a0428f9b8",
+  "lib/vedett-karrier/discovery/actions.ts": "e6154ba26942b6851921a0b1048841f0ad105eae149d71810776193271abf64d",
   "lib/vedett-karrier/discovery/compass.ts": "80f340e463bee7940c6fe9b0a8dc743944cf4a1d5bd974ea38a10fe8b4a52865",
   "lib/vedett-karrier/discovery/data.ts": "b0fd71452e641fdfaaff8755fda33a533660fd8208d66b7f59ffb030a30456fa",
   "lib/vedett-karrier/discovery/engine.ts": "c4d02ee531db0e27fd48037a59f7ba120500da31c60bf08da3b35b2bc4ae4cdd",
-  "lib/vedett-karrier/discovery/family-env.ts": "d02d76ad247ca0dbd2288a0574f660bda331001b2e8c83609558489100a7b3d0",
+  "lib/vedett-karrier/discovery/family-env-summary.ts": "fdd2e58ff0ed6dfcd5a124cfe95cf089038f4eb78d332d93ade16fd48cb5b823",
+  "lib/vedett-karrier/discovery/family-env.ts": "e6dc599b68ed4ad5b9535a37d2fdd39972d6fe9d357cd4d96c824ae0f6a61d8f",
   "lib/vedett-karrier/discovery/opportunity-data.ts": "0062735b05a19bca499a1d3a4d948258ccd8859459ffc98c7cc405c3428690fb",
-  "lib/vedett-karrier/discovery/opportunity-search.ts": "3529edb92f9ac0d4e0d93491c3d68e60dbcb4afe3dadbbdfa21352e575d5216e",
-  "lib/vedett-karrier/discovery/plan.ts": "3f05cd09ed1f1e94aa00046826633f4e9c9b1182063842885f0783ac5cba6323",
+  "lib/vedett-karrier/discovery/opportunity-search.ts": "a8509708690dec7e480090151fb3eff5670f5a1a6e94844eacdfd1fa9b27f1fd",
+  "lib/vedett-karrier/discovery/plan.ts": "caad9388ab47e1c907495533ca715774fe7de8662914d4a0cde30e18e7b0e397",
+  "lib/vedett-karrier/discovery/report-actions.ts": "34894a75b6ac02380c67743676b45716cb6ca528f3d09ec8a43a73be19441120",
+  "lib/vedett-karrier/discovery/report.ts": "3b0ef19be6008074bb47521470fb6b4d97f1f21c52ed92b43b29f25039c2519d",
   "lib/vedett-karrier/discovery/session.ts": "c6a92f5021d751fd001fc6cc59589e771719e633384468aca6c78247a43d65a3",
   "lib/vedett-karrier/discovery/skill-bridge.ts": "aa5823db11aaa4833d0a2db47911a15beccc52399fa82d008bf01425b29925e7",
   "lib/vedett-karrier/employer/actions.ts": "6b71f06b18e936c8ef9739c0b92d82f7fcb243d1fb0e41eef6384cfb0e382ac9",
   "lib/vedett-karrier/employer/activation.ts": "a71c5b562896cf13a41872549c93abc9770e9fd277248eb781ac7c81cab399dc",
   "lib/vedett-karrier/employer/completion.ts": "183cedeb4a8656c951711600408ffd9d40e798bf07a7747829a6533ca90cc337",
-  "lib/vedett-karrier/employer/data.ts": "09cb569f2242e4fa0d1cb99f92c957314f42e81306c8ca1cd6560c4550cecbe1",
+  "lib/vedett-karrier/employer/data.ts": "c638628e6e38724df05e93b2155ee8fcedc92f360c18d1f9139a4ba1d6040fe4",
   "lib/vedett-karrier/employer/hash.ts": "2896d186c9f46aaec8fa1e0adcb9617c35dd7188d84235b14adde30e79a49246",
+  "lib/vedett-karrier/employer/help-texts.ts": "74874e78bbc28aa098be92c4cd4cd88458054c88698f4296a0c85b80490be09c",
+  "lib/vedett-karrier/employer/labels.ts": "225ea67239a4ee2c15b84e659f6e2a68d42f0dccad35c52a8124e072b94c03b1",
   "lib/vedett-karrier/employer/lifecycle.ts": "f12e88d1637dad8f365011be428b46d2fc793ba4976ee691035aad3443777439",
+  "lib/vedett-karrier/employer/moderation-actions.ts": "c294a7c72f0749a47d191b66c638556ce974ec9a75a487484140299403b7a80f",
+  "lib/vedett-karrier/employer/moderation.ts": "ffc22166b5ee736ce5ea6187656ac7f1aa311bcef30b8451587027206927df35",
+  "lib/vedett-karrier/employer/opportunity-lifecycle.ts": "0bd9b3ebc5a8f091c14dd2b4bcf68cb850b7ca61be19cbc899e1c66a3e0ee386",
   "lib/vedett-karrier/employer/profile-actions.ts": "53c9fc43a5775b42dcde828f1cb32fb1b8175970856323efcd54b5a9b2127007",
   "lib/vedett-karrier/employer/profile-data.ts": "ff3e09a0da4fb11c7d37f7abcd1eb2c95c7a70bd5cac60efe206d8ae6b554f99",
   "lib/vedett-karrier/employer/profile.ts": "0f86f21dd22ed2ccb2dfe5803f5ba226a4e78fa0ada2503e82c15a4297f8a09c",
   "lib/vedett-karrier/employer/quality.ts": "b070f02f5c9cb3ae3dc5aa0504d51d426cde5297acc172a98652a46b300e6c7f",
   "lib/vedett-karrier/employer/registration-actions.ts": "63f413c0f8ab11f3643e1a3f134976b82ab3b2745eab863d7cd88e28d8380c36",
-  "lib/vedett-karrier/employer/registration-gate.ts": "0ccb250e78c502562007d03278ed546aa017c9259641e1daab53281f825220da",
+  "lib/vedett-karrier/employer/registration-gate.ts": "e34bf441d185f360f1e43f9b2e42ae453400c25e03c7fe724359c9e7395782c2",
   "lib/vedett-karrier/employer/registration.ts": "1b917d688adbdf34e57a1aed117a6f51dab7690acc14153c460046b040329b82",
   "lib/vedett-karrier/employer/status.ts": "b8150a70415a4062b3c9417cee834eacaddea659646deac249e14dcf5ed45674",
   "lib/vedett-karrier/families/data.ts": "36bc15f36960671ec3805bc206ef9213c7503e82e85932ae8cb468e98ac59cb5",
   "lib/vedett-karrier/families/slug.ts": "b0ecb54616a55bd1e44434ef59b4569cbcb34aca29a3f1686b634923ebaed9cc",
+  "lib/vedett-karrier/gates/launch-gate.ts": "88417eaea3fd354b9c129c5b49ff9690beb0e134b48d3bdd156381dfa66c18aa",
   "lib/vedett-karrier/interests/actions.ts": "bd18e24a630e7753b5d5164d1fdee3ac35e3344eaa7145c40961fb181bfeb934",
   "lib/vedett-karrier/interests/data.ts": "77b257f1629878fe45a12522d063f7447043f63ca76931aedf4045eca014046f",
-  "lib/vedett-karrier/legal/consent.ts": "41e4b258b45fba1389cb88e6024cc54c52fb9d2542b214939caef2d2c6c8e374",
-  "lib/vedett-karrier/legal/gate.ts": "e3a439dc05a1399071ca6ba62a18d06f2e1e7913b7cca8f6e7a68cb5e51bcb9b",
+  "lib/vedett-karrier/landing/content.ts": "58706d87eb0bbb6b41ab0019e6a9ae5d4f227e668ff106b805991803349f070d",
+  "lib/vedett-karrier/landing/data.ts": "6fefb6216b1a998df153938c015391e41bd9d38cf24f1575953ff5c1f89875de",
+  "lib/vedett-karrier/legal/consent.ts": "082909ba8c552526bc8f3ebcf0747f4a884e3e87de43a6ff1ac1ae7590a77e42",
+  "lib/vedett-karrier/legal/gate.ts": "8031b4e7d6ab848ac079e062ea98a77afd3150a489315f4fc46c2f0b5f8ab55d",
   "lib/vedett-karrier/legal/texts.ts": "478f888fe0dbb876281f92a4a453e1f439b52b08c24925cfeb3d78718518ce33",
-  "lib/vedett-karrier/opportunity/actions.ts": "78be7d785bbd08382be5e860bb86a0058cf313dbb7f5cc611ec7c5512778a94f",
-  "lib/vedett-karrier/opportunity/data.ts": "05d09291bdacbb09bbfdb695dd13875e8afdec3bf856cbd68e3fcd1fcad562d1",
+  "lib/vedett-karrier/log/safe-log.ts": "d22b69c9341e4125096d364ed7e07f96138c3e2edb07fab65e86c90c2f8b0d35",
+  "lib/vedett-karrier/onboarding/data.ts": "d5e6634d89a0116bca5b581e23b1d9ba74aa330041ef325c5f997e05d280d2e9",
+  "lib/vedett-karrier/onboarding/progress.ts": "d1a777acc8410a101ff79c536418a04e500c64ea3623bdaec1c562a793ead365",
+  "lib/vedett-karrier/opportunity/actions.ts": "62b5fe6faeca75376952f95cc68f3ac6f2b2ed6315d3edbec9b4562d706763dc",
+  "lib/vedett-karrier/opportunity/data.ts": "60bc2619630e5129bd3c6a4c334d801e0f23fa2a7140630c27d370b724d18787",
   "lib/vedett-karrier/pdf/blocks.ts": "59de500b6dd0a6aa3612b672488e8b856132f6402e74bf8f1da07dea314ebc85",
   "lib/vedett-karrier/pdf/nunito-fonts.generated.ts": "fd0300acb265cf5e670b65f70e5c5e8f2a2b1b0726991c1cb888e341a3ecbf56",
   "lib/vedett-karrier/pdf/preference-pdf.ts": "cd2ec48af3bbd0fc810311c0e76db2f1f65fdea982bfc66f813085435037c236",
@@ -644,31 +1065,33 @@
   "lib/vedett-karrier/pdf/ttf.ts": "e1106c859b11bd0d287e7b7d138c3548c9f1af29f8908a531358bf4dd0ae013b",
   "lib/vedett-karrier/pilot/config.ts": "077fb3bed46f3fc4b59fcc77576db09bd3c35828537d402905e53f95b8b161ed",
   "lib/vedett-karrier/pilot/model.ts": "2c98bca30df0cf93bf11edaed2090568f4c34fe79f307dc1ee98b89823215ce5",
-  "lib/vedett-karrier/pilot/participant-actions.ts": "b25569952ebf3f7b979c6f706bbbd4c2fa748e141a9b597cb16f5a598660ec42",
-  "lib/vedett-karrier/preferencialap/actions.ts": "40fe4e6d66f6f9e63b43df4fb5187156c97fb4b804840b9685d78d3b0617d212",
-  "lib/vedett-karrier/preferencialap/data.ts": "61b70d1df127199626a0047982ff2c1537bc3ee3b98856b49bca7d3ecd9e2165",
+  "lib/vedett-karrier/pilot/participant-actions.ts": "a1b053aadbb52eed347522508aced49a204b908b47966bd938db49293f299622",
+  "lib/vedett-karrier/preferencialap/actions.ts": "9ebc86fc640a0a9b328127b3619fa85316a668dfd012c6e06aacbb483b91a6df",
+  "lib/vedett-karrier/preferencialap/data.ts": "14607f0681443fde7465cc8a31da7b53c02f5187da402317f9aade5276a1c262",
+  "lib/vedett-karrier/preferencialap/share.ts": "5561b257db4db58235cee61139a524bc1ce42595770316d0cb7bb95e9bf18495",
   "lib/vedett-karrier/preferencialap/sheet.ts": "9155ee36f9e83a4c9f967a5d72b845cbc73120554ea6180e8279e53a926a10c9",
   "lib/vedett-karrier/preferencialap/template.ts": "f6fe9b1fcfde74dc1fb45d559ed0d6bdccba8a3d30f6b08d2372b2297960793c",
   "lib/vedett-karrier/profile/actions.ts": "5c5cdf935d0b8e53f13f1d4598798ad1147e345d3f861baf02b1e94912634063",
   "lib/vedett-karrier/profile/completion.ts": "efe7c081fcdad575b8fdf3058fc9fad560cd01e02831685c4f532f1f6dcefba2",
-  "lib/vedett-karrier/profile/data.ts": "885f3d11a3bd84b25a6eff836980f338a152c6f450643b5e4017f8f4469847fb",
+  "lib/vedett-karrier/profile/data.ts": "5285928b40e26bf958a006ca20f941deeaeff7afbcce66592d7c2606275768d4",
   "lib/vedett-karrier/profile/hash.server.ts": "7de0e92accfedafa41cea7d8adaa3fe8d6db7d71eb2a105ce516ed34ffc35314",
   "lib/vedett-karrier/profile/summary.ts": "7b800b5b3f85f36ab9042a15d8484397d647940ebc857c7719edf97db121c727",
-  "lib/vedett-karrier/profile/types.ts": "5d475e535c6daff4f5ae5a63fe42c63d6d7a58163273e9f4e18d0fa9561a8b72",
+  "lib/vedett-karrier/profile/types.ts": "4cf5aaa7fb4f2abb02f8f9ff023140f06ea829ed704f85fb20730e2d83106796",
   "lib/vedett-karrier/profile/validation.ts": "30c1fe22de41c9a113a28db8bf087a12d7849f9bd3581f22a31ce75f2a7ce4b2",
   "lib/vedett-karrier/returnTo.ts": "db04049030d13a17b15c06debe7990a4f80795f5c373c79535c15b46e6169da5",
   "lib/vedett-karrier/seed/hash.ts": "c4037257073bc02f72c0daf165016f780373b2650d68a8a1187de6925a4a3570",
   "lib/vedett-karrier/seed/sprint3-seed.ts": "502f2f869c92ccf7801a845c73c596e34a86fea0c5f7c1cac9152474eb751b8a",
   "lib/vedett-karrier/seed/validator.ts": "2795d20116c2cb5d4a3ac643eb2f2c84f1d37b9495b4ece774e42ce1499b082c",
   "lib/vedett-karrier/seed/vkmm-seed.ts": "e3c88666a724534a135f52ba0d65898a0062f348f7e485ea04af80f3a743d470",
+  "lib/vedett-karrier/seo.ts": "b88d24932d3fcedcacb7bdda45529746cbfc41e1dc911d5da9a712afe74237a3",
   "lib/vedett-karrier/skills/actions.ts": "5f52bec1e99c669ad75a2b31f67294e9c2cb31cd78a9fe7b630a04fa49731474",
   "lib/vedett-karrier/skills/data.ts": "94fae9bc1fa9a1c7a35c121d25e7fb78638754365e175003c31ceced27625dfb",
   "lib/vedett-karrier/types/discovery.ts": "6b367c5a809d7d2136a44adb0def1b60fd7c0b2ac8ae0946367dff1e21322807",
   "lib/vedett-karrier/types/employer.ts": "d61ab39d75f13403f79f2b000b00fcf25b5c18c71adda69b5da492deb53ee203",
   "lib/vedett-karrier/types/index.ts": "ad098a8a75ab5b21ab079a4ae5ded19267cc15c2e5c42947f0a509e23aa5fe95",
-  "lib/vedett-karrier/types/opportunity.ts": "3b9f6dc37373ef8aec67d1fe532530ef8a8c623f0ee3767f843b9e67ce6519c5",
+  "lib/vedett-karrier/types/opportunity.ts": "ec20caa75281f93be838161377405b2317c8f211fc0cfdba5f6de2b604eb23bb",
   "lib/vedett-karrier/types/preferencialap.ts": "578a56e4641540a955492a3f2b9062a778d31bd2584734fa48038ee3fde70bd7",
-  "lib/vedett-karrier/validation/data.ts": "7efafb7c89250b22063a47b9e9f99d391be52c9c7ff26668ed2f8de997d07844",
+  "lib/vedett-karrier/validation/data.ts": "1f26a04a4d22042f2a0c54c8daa4b9be9661ed7ccb46d5fe09e6dba89069f9f0",
   "lib/vedett-karrier/validation/decide.server.ts": "b65135e1a4cde99b4a12a5dbdaeff53e0c18811c2fbe41f65cf0913cebfc449a",
   "lib/vedett-karrier/validation/model.ts": "7697f4658ad073196b0751cd9fea702b1dea5e32a9bc93758748865c35b3ea13",
   "lib/vedett-karrier/validation/same-origin.ts": "e558b63ea74872d9a0a924e21539a5e5f12f6f70b09a6a80acd5a16c6f87b05d",
@@ -682,23 +1105,25 @@
   "scripts/e2e/_login.mjs": "ff5af8112c67dabd5e039e98bf9ef4867b479e4f00f94161543462f4926c9eca",
   "scripts/e2e/_vkmm-preference-fixture.mjs": "099436fed4e294fe33930c7861c8db115bdb9e2f071ce871270985b824fdb608",
   "scripts/e2e/vedett-karrier-a11y-scan.mjs": "2b64de7bd525b0236d9d5a7268fa7f34fb44ab23f3e5a8b3ea397b0aca76b374",
-  "scripts/e2e/vedett-karrier-discovery-e2e.mjs": "68016601ac2097eb600634e548cc2a1222185ee27530344d95400039f1b9f62f",
+  "scripts/e2e/vedett-karrier-discovery-e2e.mjs": "f14506adef15dad9e07de45dfa430f5de998fe5ca85147615cb471044547d3ca",
   "scripts/e2e/vedett-karrier-employer-e2e.mjs": "c501fcd8b3ebf65c0a23d6419ef1231258ea796500ca108f2cb8349573a1ffb6",
   "scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs": "cb018cb77d26246ffcf77f9480ca83fa6f157fa0cfb941628e306a5767388488",
   "scripts/e2e/vedett-karrier-reference-e2e.mjs": "51855b4d56a6400c8fac39fbe66be5231c5021ffc426b1d9b24adbfecae32ef8",
   "scripts/vk-release/alt-evidence.mjs": "b520669ffc2d40d96e0b94ab1798a4a955740c674b20cfaef2663d5b9f28ad89",
   "scripts/vk-release/build-karrier-single-tx.mjs": "74abe2f75bac238b06f16f3b7db26186602b24bfa70867f1e2ee30f66a8a0b9b",
-  "scripts/vk-release/build-rc-package.sh": "8bcde4f789d28943261ba55fc2f06e55b15f664c943688c3a94b43efb326fc18",
+  "scripts/vk-release/build-launch-delta-tx.mjs": "a20eaf6da7231d36266ed53e8a136a108bba40b898adb4d07563628dbaca05a8",
+  "scripts/vk-release/build-rc-package.sh": "2fdcb8fa252fa5570913d088a34cbe254fd01978ac32bd3a264295961072b8b3",
   "scripts/vk-release/dep-gate.mjs": "12f975cec4822267a976b7406e5d60750350ba48e3e9cd84461f8770b1321517",
   "scripts/vk-release/evidence-scope.mjs": "4dec98158edcc93eb8f339d769b45a41980d11c1179b6d874a0dec93e6162f20",
   "scripts/vk-release/find-bash.mjs": "6f55de0ccc8426d3a9c98e3587a84e67c80e291a79c59c04959050a57bb63b1a",
   "scripts/vk-release/git-push-classify.mjs": "27bf5e99c944641ad689f6c13fbea81ec5f59574f6e9e6bd6320a53f945190ad",
+  "scripts/vk-release/launch-orchestrator.mjs": "f673661d86a85b3788efba7ee003be0483883e2e883cdfa478d7bb461666d12b",
   "scripts/vk-release/preflight-lib.mjs": "0cd6b188c7e329115b1efa39d8a1bdf577de8a17ccfe4eab13a0283dbf723453",
   "scripts/vk-release/preflight-readonly.mjs": "320d0d3d7458a2d6ee33b399a7704903e607db960f5aa4653ee2cb6c82a90f15",
   "scripts/vk-release/prod-backup-preflight.ps1": "3462dd58332a588bbc4b97f7c51e6e12b0f7b7ba47b144b343f9c1244eed7f01",
   "scripts/vk-release/push-ff.mjs": "d94bf24beaea5bf03229c854e9889dbd32698c6d03ab47849a623b6556cff2a1",
-  "scripts/vk-release/rc-freeze.mjs": "348a10efe55e383e82a0c91afd632acf9edd9d97bcd00b3750a0032975e328d2",
-  "scripts/vk-release/rc-launch-template.ps1": "278650e20b2e37052d8c23c8b35a8a6b6e6bc399fc38afaf3139463c9a7d0176",
+  "scripts/vk-release/rc-freeze.mjs": "374db0dd7a1c3409286d52a89461476dadd7c1d311b5dcc3837bcc0453faa105",
+  "scripts/vk-release/rc-launch-template.ps1": "f53714d9eb15578abda8d74b40caeb1e66a5f17c51f7b6f40b703f93b455cd7d",
   "scripts/vk-release/readiness.mjs": "cdf5fa873626d640cb95eb7f4824068788e6b1161a1b234f2a60f1250a492f91",
   "scripts/vk-release/readiness.ps1": "9b1ccaf9eea796444bf3c180011e04301e258e7d3ef20d29d412d44b9641d004",
   "scripts/vk-release/release-check.mjs": "4d81131ace8e6c58d40ffffcba22ce83a59b1ca9a7ce6716d8fa143eaa3e9627",
@@ -710,12 +1135,16 @@
   "scripts/vk-release/test-manifest-reporter.mjs": "f33ddbae9ec9d3bab40c263253f678f3275363ebf5ebfec65170bbf62fff9c71",
   "scripts/vk-release/vk-update.ps1": "1a25fc1c7ae6775576d4f14645a56fbebc460f67c88019bbe816816badcd6421",
   "scripts/vk-test-env/_guard.mjs": "ff40b4ccbbd6f740123268ac623601324cb53a1a862419624cc5c306514b45f9",
-  "scripts/vk-test-env/admin-pilot-browser-e2e.mjs": "f21dc64b591517eafac485f813d60fff668d6008910b5968d524a3ac97b774ca",
+  "scripts/vk-test-env/_quickedit.ps1": "c0feec186b26afcf9e2eca9e35b01065b2508a1b8f2799c0dad24363b8461ec9",
+  "scripts/vk-test-env/_w4-common.mjs": "9fdbb0474bb7147a1f96bb8404c54627b60c08b873265e8c7a28c40aaca52e4d",
+  "scripts/vk-test-env/_watchdog.mjs": "86b4fc65034767bd8726ec59bab97fd0ccc4e9336dc43ae5899de2b1584a67ed",
+  "scripts/vk-test-env/a11y-sweep-f40.mjs": "f45e56f6ed71fb1d29d9dab5605e42a3ab1d28ab67ea7aa37860d345d4248f3a",
+  "scripts/vk-test-env/admin-pilot-browser-e2e.mjs": "375b7217fe66d8675f86176a5fcf891fc43539609918b075082182e50f472745",
   "scripts/vk-test-env/admin-pilot-db-test.mjs": "e2d6dd6a138ea0d7fc17a29e2d22cb53aaa43c5daedb7ba8e416fc40849e3442",
   "scripts/vk-test-env/aggregate-internal.mjs": "de6d61c879ac77874b7f4e1e02068107a213b9dd25238d618bc9f580c484337f",
   "scripts/vk-test-env/apply-db.mjs": "05ceb9f68c8e1641791cada7453b5ff6a5a2f09a068e820b949b24793fbd15ff",
   "scripts/vk-test-env/browser-check.mjs": "b1f0e401f9cad7b77b90c8cc27c2473cf38ca85002a604d6417f2d88736fa551",
-  "scripts/vk-test-env/c1-header-pref-e2e.mjs": "28a08190dc77e14b844b677b2434fc0369b13307fb0e0aa23655ae60a42db454",
+  "scripts/vk-test-env/c1-header-pref-e2e.mjs": "23e09975b563b560f3cd4b65c1fb03887f7b9c462b07cb4eb1aa4143ec58af6b",
   "scripts/vk-test-env/create-test-users.mjs": "998b5f425faa1609033321b6455d77c76f0c7c14d2e0bdc125359770b7af8278",
   "scripts/vk-test-env/csp-local-smoke.mjs": "a5d7420e7dc6013674e75c887e7ca828c0ae6d463b126372a7cbe7ca4c70b03f",
   "scripts/vk-test-env/discovery-browser-e2e.mjs": "33cfde4090d22e6e3181b64cfdad4be0da8646d2b967a94f098bb5685166bb74",
@@ -734,10 +1163,11 @@
   "scripts/vk-test-env/import-reference-zip.ps1": "482ce74087a40063fc4b3303771f3c097c062cdd34608246162c3d817b901d03",
   "scripts/vk-test-env/karrier-browser-e2e-local.mjs": "d30f8617e0c1e7861af6a082fd6244e60ef971c3ab5ebb0048f7c2b2ee9e7abf",
   "scripts/vk-test-env/karrier-test-env.ps1": "04c797350dd46857f4ae953d0c651ac83fb643fd82fcd0aaaabe6e2dd94ac441",
+  "scripts/vk-test-env/launch-delta-rehearsal.mjs": "10f8ab59acc998dbd48aa24f9952092902a8ec57da7a765a2a5064e17fd543f6",
   "scripts/vk-test-env/legacy-sunset-http-test.mjs": "6aae1401e382e0c6766ca413ff90c7a148c807f75c7540e818140c1b011f0ae0",
   "scripts/vk-test-env/lib/paths.mjs": "28f410c5bd73d6c9caf48b08520b8a4b21bcc3def8d4a72fad77334b711f06a1",
   "scripts/vk-test-env/load-local.mjs": "a4f965172ff353ff31ca8338ebbc0eac0088da4c7c340648e5cacf6fea5b80bf",
-  "scripts/vk-test-env/manifest.mjs": "3cf19d92a29d4860f00e7e4fd189e8be507e20c8401647e7bf07e444e93b8718",
+  "scripts/vk-test-env/manifest.mjs": "aca754350193c14dad7d6c830c390ec87cfdeed0c87a73bb2f5f1875235992d2",
   "scripts/vk-test-env/memory-profile-f21.mjs": "a4b52df94f8bfe7d8f6651ca17a692f806f6cc765c8d10d878847903d736c75d",
   "scripts/vk-test-env/onet-real-regression.mjs": "1a189cefbf75c2fa007734015f49851e3638895e4ce68c41ee7f6b1196b3daa9",
   "scripts/vk-test-env/onet-synthetic.mjs": "1bbb6792e3bca172c8302a9b3239a4e54f56a5a6684c894249a76b94854dcb4d",
@@ -752,6 +1182,7 @@
   "scripts/vk-test-env/reference-mapping.mjs": "28f889a58b0705d1e9d0596fa8ac09b8527baf0004037b5a2c4e70fa46f59042",
   "scripts/vk-test-env/reference-package-check.mjs": "9b11994ff1b876011d4f18cb3485de6f02147465ed1ca289e658fd1ac399cd4c",
   "scripts/vk-test-env/reference-pipeline-v06.mjs": "ac3b96bc6530fa0389223ec504dcd8be87e7d1ddf05547dbbd4fbe5e84ed60f9",
+  "scripts/vk-test-env/reference-quality-report.mjs": "e4306c4e4bcdc4167dd7a241af91f90881f1b95bfcbd9d8f483dc550f1e5fc7f",
   "scripts/vk-test-env/reference-sources.mjs": "0affb9e6edc25548877f8a0700f8b35bbf4af1dde91c1c9cf166bbfe5fe462db",
   "scripts/vk-test-env/reference-validation-export.mjs": "512f9a52449eb56c6c676928ad783bcbb538b7c8ab86a57d0c54bc933f2a8f39",
   "scripts/vk-test-env/release-parity-test.mjs": "654262615b4850b89535046ab24306bdcbd86696bbc8812491a32af6a5dfddd3",
@@ -760,10 +1191,10 @@
   "scripts/vk-test-env/render/register.mjs": "36afd040086633c5ccbeb3b00dbe763ef9dfc4158c9c900034487a458e5504e6",
   "scripts/vk-test-env/render/tsx-loader.mjs": "698a1d4b18aaec4ce703636e31bb6a3c717c785a6518eeb9d34050ecd07444aa",
   "scripts/vk-test-env/retention-cleanup.mjs": "665becb77eb24e15f0758644de6711ecb89839228ff07ae000ce9af1695873dc",
-  "scripts/vk-test-env/run-e2e-windows.ps1": "bda63534a409032d2277ccaf2770946a1ab7172f88afeab26a06b6a620a2c53f",
-  "scripts/vk-test-env/run-local-docker.sh": "4c4e8f34d29829e9ef604b349b1df3e953740d687f5f547cfa645d5fde8d1e16",
+  "scripts/vk-test-env/run-e2e-windows.ps1": "d58ee7be41ad66b05a17823c5eba357b6d7b41a0ec9b766009dd1d5bce72f0b8",
+  "scripts/vk-test-env/run-local-docker.sh": "7d0a151d09ef8efe5aee538d9e82256332905bcf36d8771f9be0672bb2fda401",
   "scripts/vk-test-env/run-parity-windows.ps1": "a5b6d7a36673a5dbd0d7059a22e8e174b6e32906aada85cd9a1e7d3d0b24c6f0",
-  "scripts/vk-test-env/security-negative-f21.mjs": "283d0566eec54afc5bc27341779de5092b3c4b0e87edc3519a1fe3a92cf24f99",
+  "scripts/vk-test-env/security-negative-f21.mjs": "b31d900333e73488362cc1689f4a4317b2c320280f3f52725bd83c418a51925a",
   "scripts/vk-test-env/test/launch-discovery.test.ps1": "2c55cdfc1b465ab9827cd282782bb6f5a1a7f336aecdb2e5489833364de703dc",
   "scripts/vk-test-env/test/master-runner-worktree.test.ps1": "8b4b7bfd8bfa6babdf8543f1928eb04510863db8486c081fd81e707fd6fe4069",
   "scripts/vk-test-env/uat-setup.mjs": "1cf992f24414e18bfd7358a8c6c65ed1cde45e0adc77ca13342c1c7e60383498",
@@ -774,10 +1205,25 @@
   "scripts/vk-test-env/validation-db-test.mjs": "b1b05d68b529291521bb3d3461261a5528a389215d657b4e13423fd0bd471993",
   "scripts/vk-test-env/validation-http-smoke.mjs": "9d4048c71fd6c24eb0116695720398bc3a02ad9295a496a763566735f457d900",
   "scripts/vk-test-env/validation-workspace-db-test-f9.mjs": "61679b44a159edc5f22bb564eef5a1d07558f133f17ed38302392d0bc69636e1",
-  "scripts/vk-test-env/validation-workspace-e2e-f9.mjs": "f1eb13dea6e9448218bb9a3b2f626e29aada5cfb8e18b39758e32f09f0a85dd6",
-  "scripts/vk-test-env/vk-master-runner.ps1": "4df3f131b1546b396a12331c2ccd986a31678bb7f73b37263df317c4ed4cb9f4",
+  "scripts/vk-test-env/validation-workspace-e2e-f9.mjs": "fff91019d2b33ab7c3a82b51ca168eedcbef79723d8e3d53bd37289ea2c93367",
+  "scripts/vk-test-env/vk-master-runner.ps1": "4b4699a005fb96335db86f80aed38e738be3bcd8d05537160202631199adc1cb",
+  "scripts/vk-test-env/w1-launch-mode-browser-smoke.mjs": "bae660d327b008f27fc67d7531c159e4f76f2fb140a7a9bf42241b7adc81d6fa",
+  "scripts/vk-test-env/w1-launch-mode-db-test.mjs": "cc69f2af6c34c5fdbf036f92af0b3d703c2a2e12794909a3f55f0cf0b8b1be6b",
+  "scripts/vk-test-env/w1-rls-audit.mjs": "3a97644a171b30daf4418f7c6f2c4ef2e81c936e14b88a9538cc20c7fe678e86",
   "scripts/vk-test-env/w2-f12-f9-browser-e2e.mjs": "ef804ca5f63743ef296d373d8f4b93a9e6903fdecc3b6ccbe95ffa90e2f8d7f3",
   "scripts/vk-test-env/w2-f12-f9-db-test.mjs": "f62dff22768bf02241caf446efb6b26b53f76b93dffe488ac4baeeaeeec86fe7",
+  "scripts/vk-test-env/w2-onboarding-e2e.mjs": "672e50c17e631c2f7286bc77bd7a63a6f4d958c6704ad7536d72dfd7bf71c5b8",
+  "scripts/vk-test-env/w3-browse-share-e2e.mjs": "cc5c3debfba470e061a8bd2e178eba9d1e644f3259d29e94f06ca129ae32d2d9",
+  "scripts/vk-test-env/w3-share-security-test.mjs": "8f7b68ef7892aec0518a24c681ce89c97060378b35449b3845dc5514912c4d5f",
+  "scripts/vk-test-env/w4-admin-mobile-e2e.mjs": "c600e2846d708718fcbf65a9295a2120457ae4bb32d055413c13423df45922d8",
+  "scripts/vk-test-env/w4-employer-e2e.mjs": "a8aa714076eece7849a749f9037b82c7d16af611682a7f980f8bb94843e0e3b7",
+  "scripts/vk-test-env/w4-load-test.mjs": "cd4dc2f4b0153fe96685832d631ad130a9fdebb949715ae4b31e7d0757dc9bfc",
+  "supabase/deploy/vedett_karrier_f1_atomic.sql": "6722f82d45778f7db52378d4521ae568cc76dfbdcbb3fb84cc0cfd58fcf5139f",
+  "supabase/deploy/vk_hmac_key_provision.sql": "4325c1dc058ec2be2065f17a5b4df983f4c98a8ee5cf001a316286489cabfea6",
+  "supabase/deploy/vk_karrier_release_single_tx.sql": "8110044f5c47f76dbd0efa488e1692acbe376e1e276d1f858350d0aae60e7296",
+  "supabase/deploy/vk_launch_delta_single_tx.sql": "e8952321755da003b2cd71c8018aea4321f04797a3eb6345b1c4749a1c69fcbf",
+  "supabase/deploy/vk_record_versions_hotfix.sql": "08b9c6ee7e2877bde44595ea0689aa29056eb255deb2f4b5546be6824230d87d",
+  "supabase/deploy/vk_record_versions_karrier.sql": "a3402cbda3fed476766e3b9d93fa7b8a91e98b87bffcb486f9dd6d8f9c706a1a",
   "supabase/migrations/002_github_auth_and_moderation.sql": "bd8f3bf2ba16d1107b73cc85eb4c78ce2c7453435abc94caa6bc74946e0a58f5",
   "supabase/migrations/003_display_name_choice.sql": "6c2ccf9f893d998016336ba76fb74dfb1025b72ff1b06d67cc89644cf2a38b9d",
   "supabase/migrations/004_newsletter.sql": "bb83fea76407e153b43e42cbb38313dfcf10d25f4b3577dd1766ba96f05ba3b5",
@@ -843,12 +1289,18 @@
   "supabase/migrations/20261230000000_vedett_karrier_employer_profile_edit.sql": "38976f18927a42e6538989e6e08bfe43b1d69be9116f4f57d2d4cb1e0ed6551e",
   "supabase/migrations/20261230000001_vedett_karrier_validation_search_bulk.sql": "bd9917b8000ebc6ce9e07f66bdda31cd7af92f4cf4d8f1853b62710b8a1634b2",
   "supabase/migrations/20261230000200_vedett_karrier_truncate_hardening.sql": "1fa7761ea5f015b60cac1e6bf5a47af36920b0ff844031aa66c73a4fb80f0d61",
+  "supabase/migrations/20261231000000_vedett_karrier_launch_mode.sql": "0d35d079ad58697ab049d62f5755d18634ce8b3c5f86b78729b51efd8bc2f84d",
+  "supabase/migrations/20261231000010_vedett_karrier_w1_security_hardening.sql": "2ff9c8de680e95fdee1c93f631826cc39cf65038cd1428bb485fbe664b78975f",
+  "supabase/migrations/20261231000200_vedett_karrier_w3_share_token_hash.sql": "4d58f6fd721649a67b9502e5be43cc444af9c9c4ce26a3412fcf2c076ef328a2",
+  "supabase/migrations/20261231000210_vedett_karrier_w3_opportunity_reports.sql": "9e2bdb0fa09632d72878c39cd15fc24d77f587a3f34b6694efc89e322eacdfc5",
+  "supabase/migrations/20261231000300_vedett_karrier_w4_moderation_review.sql": "b8d88d7d090c885cb95b6c638bd6746c16613d30a8e2310567136ae9d18f9ee2",
   "supabase/test-env/karrier/00_base_shared_profiles.sql": "dbb40ca5f71395ba48428012083fc0628d107738c3617b0fc5fed9fb8ebef1ec",
   "supabase/test-env/karrier/01_legacy_employers_minimal.sql": "202232079285aa248ddac8e1da6f506c216ef94c81466cdef53623c078ab87f6",
   "supabase/test-env/karrier/90_synthetic_legacy_fixture.sql": "d5f9c07687d2b24ec82fcbb3cc481d492fca23b6dfd8144f6c73abbcdc94abe0",
   "supabase/test-env/karrier/95_local_feature_flags.sql": "703f60c15885a2c9ab31e0cbe77c2810d0179ddb5f1bb12a2dc9da6ff3872e91",
   "supabase/test-env/karrier/96_local_platform_home_minimal.sql": "972c2372f79f631c97dacce78bc4c7649d4a189ae06bf84f7276af55e0aa4c23",
-  "supabase/test-env/karrier/MANIFEST.json": "bd827af60c3826d11729f5f4e9e9f1dcf3a87f375f7524ad5fcfe5a1ad10d2e2",
+  "supabase/test-env/karrier/97_local_launch_mode.sql": "1c7d392bbec5688b35b8f29ebb5f69c2c296eacc7a01610efdf6b672b98cfc1e",
+  "supabase/test-env/karrier/MANIFEST.json": "76af822a0aa1f62021152f85df31dfa4f779418aa5c47bd03b4b88781adf5ea8",
   "supabase/test-env/karrier/local/_supabase_platform_stub.sql": "847dd0752aeed0d65479755d46012dbae1740a2f1429d8468d5374d6603e05eb",
   "tsconfig.json": "25897991b03c7e4975d876f442dd0399d1ac3f08ef9b87912c995472e0175dde"
  }
