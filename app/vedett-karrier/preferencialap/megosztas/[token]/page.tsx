@@ -11,7 +11,7 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { Download } from 'lucide-react'
 import { getSharedPreferenceDocument } from '../../../../../lib/vedett-karrier/preferencialap/data'
-import { isKarrierPersonalOpen } from '@/lib/vedett-karrier/legal/gate'
+import { isKarrierSharingOpen } from '@/lib/vedett-karrier/legal/gate'
 import PreferenceSheetText from '@/components/vedett-karrier/PreferenceSheetText'
 
 interface Props {
@@ -34,7 +34,7 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString('hu-HU', { year: '
 export default async function SharedPreferenceDocPage(props: Props) {
   const params = await props.params
   // F21: zárt alkalmazás-kapunál a megosztott személyes tartalom sem jelenik meg (a DB-kapu mellett második védelmi réteg)
-  if (!isKarrierPersonalOpen()) notFound()
+  if (!isKarrierSharingOpen()) notFound()
   const doc = await getSharedPreferenceDocument(params.token).catch(() => null)
   if (!doc) notFound()
 

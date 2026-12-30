@@ -57,6 +57,7 @@ const ANON_EXECUTE_REVIEWED = new Set([
   'public.vk_personalization_ok(uuid)', 'public.vk_karrier_access_ok(uuid)', 'public.vk_personalization_active(uuid)',
   'public.vk__caller_may_ask(uuid)',           // p_user = auth.uid() – anon hívónak false
   'public.vk_get_shared_preference_document(uuid)', // lejáró, visszavonható megosztási token (a DB-teszt külön ellenőrzi)
+  'public.vk_launch_mode()',                   // F39 (2026-12-30 átnézve): csak az üzemmód neve; health endpoint / orchestrator olvassa
 ])
 test('anon: nem kap INSERT/UPDATE/DELETE/ALL jogot; függvényt csak az átnézett kivétellistáról hajthat végre', () => {
   const bad: string[] = []

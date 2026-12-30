@@ -128,3 +128,60 @@ export function releaseReadiness(checks) {
   const skipped = Object.entries(checks).filter(([, c]) => c == null || c.skipped).map(([k]) => k)
   return { ok: failed.length === 0 && skipped.length === 0, failed, skipped, verdict: failed.length ? 'NEM KÉSZ' : skipped.length ? 'RÉSZLEGES (kihagyott ellenőrzés)' : 'technikai ellenőrzések rendben' }
 }
+
+// ─── F43 (W1) – üzemmód-kapu, migrációs SHA-drift, diagnosztikai maszkolás ────────────────────────────────
+export const LAUNCH_MODES = ['CLOSED', 'PUBLIC_INFORMATION', 'PUBLIC_BROWSE', 'LIMITED_PILOT', 'PUBLIC_LAUNCH', 'EMERGENCY_RESTRICTED']
+/** production-profilban megengedett DB-üzemmódok (a tágabbak semmit nem nyitnak zárt vk_settings mellett, de eltérésnek számítanak) */
+export const PRODUCTION_ALLOWED_MODES = ['CLOSED', 'PUBLIC_INFORMATION', 'PUBLIC_BROWSE', 'EMERGENCY_RESTRICTED']
+
+/**
+ * Üzemmód-kapu értékelése. mode: a vk_launch_mode() eredménye (null: a függvény hiányzik), effective: vk_setting_enabled kulcsonként.
+ * production-profil: minden hatályos kapu zárt ÉS a mód legfeljebb PUBLIC_BROWSE (vagy vészmód).
+ */
+export function evaluateLaunchMode(mode, effective = {}, profile = 'production') {
+  const issues = []
+  if (mode == null) issues.push({ severity: 'warn', msg: 'vk_launch_mode() nem elérhető (F39 migráció hiányzik) – a régi kapcsolók döntenek' })
+  else if (!LAUNCH_MODES.includes(mode)) issues.push({ severity: 'critical', msg: `ismeretlen üzemmód: ${mode}` })
+  if (profile === 'production') {
+    if (mode != null && LAUNCH_MODES.includes(mode) && !PRODUCTION_ALLOWED_MODES.includes(mode)) issues.push({ severity: 'critical', msg: `production-profilban nem megengedett üzemmód: ${mode}` })
+    for (const [k, v] of Object.entries(effective)) if (v === true) issues.push({ severity: 'critical', msg: `hatályos kapu nyitva productionben: ${k}` })
+  }
+  return { mode, effective, profile, issues, ok: !issues.some((i) => i.severity === 'critical') }
+}
+
+/**
+ * Migrációs SHA-drift: repó fájlok (version → sha256) vs. a napló (supabase_migrations.schema_migrations.statements).
+ * A napló tartalma akkor ellenőrizhető, ha a statements egyetlen elem (a teljes fájl – így írja az apply-db / Supabase CLI
+ * egyfájlos módja). Több elem vagy üres → 'unverifiable' (nem hamis PASS).
+ */
+export function compareMigrationShas(repo, logRows, sha256) {
+  const byVersion = new Map(logRows.map((r) => [String(r.version), r]))
+  const out = { match: [], mismatch: [], unverifiable: [], not_in_log: [], log_only: [] }
+  for (const f of repo) {
+    const row = byVersion.get(f.version)
+    if (!row) { out.not_in_log.push(f.file); continue }
+    const st = Array.isArray(row.statements) ? row.statements : []
+    if (st.length !== 1 || typeof st[0] !== 'string' || !st[0].length) { out.unverifiable.push(f.file); continue }
+    ;(sha256(st[0]) === f.sha256 ? out.match : out.mismatch).push(f.file)
+  }
+  const repoVersions = new Set(repo.map((f) => f.version))
+  for (const r of logRows) if (!repoVersions.has(String(r.version))) out.log_only.push(String(r.version))
+  return { ...out, counts: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.length])), ok: out.mismatch.length === 0 }
+}
+
+/** Diagnosztikai összefoglaló maszkolása: kulcsnév alapján titok, szöveges értékben e-mail/UUID/token/JWT. */
+export function maskDiagnostics(obj, depth = 0) {
+  if (depth > 8) return '[mély]'
+  if (Array.isArray(obj)) return obj.map((v) => maskDiagnostics(v, depth + 1))
+  if (obj && typeof obj === 'object') {
+    return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, /KEY|SECRET|TOKEN|PASSWORD|DB_URL|HMAC|AUTHORIZATION|COOKIE/i.test(k) && typeof v === 'string' ? maskValue(k, v) : maskDiagnostics(v, depth + 1)]))
+  }
+  if (typeof obj === 'string') {
+    return redact(obj)
+      .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '[jwt]')
+      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
+      .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '[uuid]')
+      .replace(/\b[0-9a-f]{40,}\b/gi, '[token]')
+  }
+  return obj
+}

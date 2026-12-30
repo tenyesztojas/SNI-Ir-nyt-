@@ -16,6 +16,9 @@
  *   backup      mentési bizonyíték ellenőrzése (--backup-manifest=…: kor + sha256)
  *   migrations  migrációs állapot: repó vs. adatbázis (supabase_migrations, ha van; különben kulcsobjektumok)
  *   drift       konfigurációs eltérés: környezeti változók, vercel.json cronok, funkciókapuk
+ *   launch-mode F39 központi üzemmód (vk_launch_mode) és a hatályos kapuk (vk_setting_enabled) a profilhoz képest
+ *   migration-drift  migrációs fájlok SHA256-ja vs. a migrációs napló tartalma (supabase_migrations.statements)
+ *   diagnose    maszkolt diagnosztikai összefoglaló (health + launch-mode + migration-drift + expired), sorszintű adat nélkül
  *   readiness   az összes fenti ellenőrzés összesítése
  * Biztonság: production / tiltólistás célt elutasít (_guard.mjs + lib.classifyTarget), minden DB-munkamenet READ ONLY,
  * --apply/--force kapcsolót elutasít. A Védett Útvonal cronjaihoz és a Védett Család automatizációihoz nem nyúl.
@@ -26,7 +29,8 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assertKarrierTestTarget } from '../vk-test-env/_guard.mjs'
-import { assertDryRunOnly, checkCrons, classifyTarget, compareMigrations, detectConfigDrift, evaluateBackupEvidence, evaluateGates, releaseReadiness, summarizeErrors, redact } from './lib.mjs'
+import { assertDryRunOnly, checkCrons, classifyTarget, compareMigrations, detectConfigDrift, evaluateBackupEvidence, evaluateGates, releaseReadiness, summarizeErrors, redact,
+  evaluateLaunchMode, compareMigrationShas, maskDiagnostics } from './lib.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const env = process.env
@@ -62,7 +66,17 @@ const CHECKS = {
       try { const r = await fetch(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(10000) }); out.targets.push({ name, status: r.status, ms: Math.round(performance.now() - t) }); if (r.status >= 500) out.ok = false }
       catch (e) { out.targets.push({ name, error: redact(e.message) }); out.ok = false }
     }
-    if (app) { await probe('alkalmazás /vedett-karrier', `${app}/vedett-karrier`); await probe('alkalmazás /vedett-karrier/lehetosegek', `${app}/vedett-karrier/lehetosegek`) }
+    if (app) {
+      await probe('alkalmazás /vedett-karrier', `${app}/vedett-karrier`); await probe('alkalmazás /vedett-karrier/lehetosegek', `${app}/vedett-karrier/lehetosegek`)
+      // F43: a Karrier health endpoint (titok nélküli JSON: ok, commit, mode, db)
+      try {
+        const r = await fetch(`${app}/api/vedett-karrier/health`, { redirect: 'manual', signal: AbortSignal.timeout(10000) })
+        const j = r.headers.get('content-type')?.includes('json') ? await r.json() : null
+        out.karrier_health = j ? { status: r.status, ok: j.ok, mode: j.mode, server_mode: j.server_mode, db: j.db, commit: j.commit, cache_control: r.headers.get('cache-control') } : { status: r.status }
+        if (r.status === 404) out.karrier_health.note = 'a health endpoint ebben a buildben még nincs'
+        else if (!j?.ok) out.ok = false
+      } catch (e) { out.karrier_health = { error: redact(e.message) }; out.ok = false }
+    }
     if (api && env.VK_TEST_ANON_KEY) { await probe('Supabase Auth health', `${api}/auth/v1/health`, { apikey: env.VK_TEST_ANON_KEY }); await probe('PostgREST (vkmm_dimensions)', `${api}/rest/v1/vkmm_dimensions?select=code&limit=1`, { apikey: env.VK_TEST_ANON_KEY }) }
     const t = performance.now(); await q('select 1'); out.targets.push({ name: 'adatbázis select 1', ms: Math.round(performance.now() - t) })
     if (!app) out.note = 'E2E_BASE_URL nincs megadva – az alkalmazás-ellenőrzés kimaradt'
@@ -106,8 +120,16 @@ const CHECKS = {
     const opps = (await q(`select count(*) filter (where status='active' and valid_until < current_date)::int active_but_expired,
         count(*) filter (where valid_until < (now() - interval '90 days')::date)::int retention_due_90d from vk_opportunities`))[0]
     const roles = (await q(`select count(*) filter (where status='active' and expires_at <= now())::int active_but_expired from vk_job_roles`))[0]
+    // F43: lejárt, fel nem használt pilot-meghívók és lejárt (vissza nem vont) hash-alapú megosztási linkek – csak darabszám
+    const invitations = (await has('public.vk_pilot_invitations')) ? (await q(`select count(*) filter (where used_at is null and revoked_at is null and expires_at <= now())::int expired_unused,
+        count(*) filter (where used_at is null and revoked_at is null and expires_at <= now() - interval '30 days')::int expired_over_30d,
+        count(*) filter (where used_at is null and revoked_at is null and expires_at > now())::int open_valid from vk_pilot_invitations`))[0] : null
+    const shareLinks = (await has('public.vk_pref_share_links')) ? (await q(`select count(*) filter (where revoked_at is null and expires_at <= now())::int expired_not_revoked,
+        count(*) filter (where expires_at <= now() - interval '30 days')::int expired_over_30d from vk_pref_share_links`))[0] : null
     return { ok: shares.shared_without_expiry === 0, dry_run: true, note: 'csak jelentés – a lejárt megosztás az RPC-ben már nem olvasható; a takarítás külön, jóváhagyott lépés',
-      shares, opportunities: opps, job_roles: roles, would_close: { opportunities: opps.active_but_expired, job_roles: roles.active_but_expired, share_tokens: shares.expired_tokens } }
+      shares, opportunities: opps, job_roles: roles, pilot_invitations: invitations, share_links: shareLinks,
+      would_close: { opportunities: opps.active_but_expired, job_roles: roles.active_but_expired, share_tokens: shares.expired_tokens,
+        pilot_invitations_over_30d: invitations?.expired_over_30d ?? null, share_links_over_30d: shareLinks?.expired_over_30d ?? null } }
   },
   async retention() {
     if (!(await q(`select 1 from pg_proc where proname='vk_retention_cleanup'`)).length) return { ok: false, issue: 'vk_retention_cleanup hiányzik' }
@@ -158,10 +180,41 @@ const CHECKS = {
     const appEnvVsDb = profile !== 'production' && env.VK_PERSONAL_FEATURES_OPEN !== undefined && appOpen !== dbOpen ? [{ key: 'personal_features', msg: `alkalmazás-kapu (${appOpen}) és DB-kapu (${dbOpen}) eltér` }] : []
     return { ok: crons.ok && envDrift.ok && g.ok && appEnvVsDb.length === 0, profile, crons, env: envDrift, gates: g.issues, app_vs_db: appEnvVsDb }
   },
+  async 'launch-mode'() {
+    const fn = (await q(`select to_regprocedure('public.vk_launch_mode()') is not null ok`))[0].ok
+    const mode = fn ? (await q('select public.vk_launch_mode() m'))[0].m : null
+    const effective = (await has('public.vk_settings'))
+      ? Object.fromEntries((await q(`select k, public.vk_setting_enabled(k) v from unnest(array['personal_features_enabled','employer_registration_enabled','pilot_enabled']) k`)).map((r) => [r.k, r.v])) : {}
+    const meta = fn && (await has('public.vk_launch_mode_state')) ? (await q(`select updated_at, updated_by_label from vk_launch_mode_state where id`))[0] ?? null : null
+    const r = evaluateLaunchMode(mode, effective, profile === 'production' ? 'production' : 'local')
+    r.last_change = meta
+    r.app_env = { VK_LAUNCH_MODE: env.VK_LAUNCH_MODE ?? null, VERCEL_ENV: env.VERCEL_ENV ?? null }
+    return r
+  },
+  async 'migration-drift'() {
+    const dir = join(ROOT, 'supabase/migrations')
+    const repo = readdirSync(dir).filter((f) => /^\d{14}_.*\.sql$/.test(f) && /vedett_karrier|vedettmunka/.test(f)).sort()
+      .map((f) => ({ file: f, version: f.slice(0, 14), sha256: createHash('sha256').update(readFileSync(join(dir, f))).digest('hex') }))
+    if (!(await has('supabase_migrations.schema_migrations'))) return { ok: profile !== 'production', note: 'nincs migrációs napló', repo: repo.length }
+    const rows = await q(`select version, statements from supabase_migrations.schema_migrations where version = any($1)`, [repo.map((f) => f.version)])
+    const r = compareMigrationShas(repo, rows, (s) => createHash('sha256').update(s).digest('hex'))
+    r.note = 'match/mismatch csak egyelemű (teljes fájlt tartalmazó) naplósornál értelmezett; az unverifiable NEM PASS'
+    if (profile === 'production' && r.not_in_log.length) r.ok = false
+    return r
+  },
+  async diagnose() {
+    const res = {}
+    for (const k of ['health', 'launch-mode', 'migration-drift', 'expired']) {
+      try { res[k] = await CHECKS[k]() } catch (e) { res[k] = { ok: false, error: redact(e.message) } }
+    }
+    const env_summary = Object.fromEntries(['VERCEL_ENV', 'VK_LAUNCH_MODE', 'VK_PERSONAL_FEATURES_OPEN', 'VK_EMPLOYER_REGISTRATION_OPEN', 'RATE_LIMIT_ENV', 'VK_TEST_DB_URL', 'VK_TEST_SERVICE_ROLE_KEY']
+      .map((k) => [k, env[k] ?? null]))
+    return maskDiagnostics({ ok: Object.values(res).every((r) => r?.ok !== false), env: env_summary, checks: res })
+  },
 }
 CHECKS.readiness = async () => {
   const res = {}
-  for (const k of ['health', 'db', 'gates', 'reference', 'expired', 'retention', 'errors', 'backup', 'migrations', 'drift']) {
+  for (const k of ['health', 'db', 'gates', 'launch-mode', 'reference', 'expired', 'retention', 'errors', 'backup', 'migrations', 'migration-drift', 'drift']) {
     try { res[k] = await CHECKS[k]() } catch (e) { res[k] = { ok: false, error: redact(e.message) } }
   }
   let state = null

@@ -9,6 +9,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import type { CompatibilityResult } from '../types/index'
+import { vkLogError } from '@/lib/vedett-karrier/log/safe-log'
 
 export const COMPATIBILITY_ENGINE_VERSION = '1.0.0'
 
@@ -46,7 +47,7 @@ export async function loadCompatibilityResult(
     .maybeSingle()
 
   if (error) {
-    console.error('[VK] loadCompatibilityResult error:', error.message)
+    vkLogError('loadCompatibilityResult error', error)
     return null
   }
   if (!data) return null
@@ -104,7 +105,7 @@ export async function upsertCompatibilityResult(input: {
     )
 
   if (error) {
-    console.error('[VK] upsertCompatibilityResult error:', error.message)
+    vkLogError('upsertCompatibilityResult error', error)
     return { error: 'Mentési hiba. Kérjük, próbáld újra.' }
   }
   return { error: null }

@@ -33,6 +33,7 @@ import type { CompatibilityResult } from '../../../../lib/vedett-karrier/types'
 import { requireKarrierPersonalization } from '@/lib/vedett-karrier/legal/consent'
 import { KarrierFlowNav, KarrierNextStep } from '@/components/vedett-karrier/KarrierFlowNav'
 import ExplainedSummary from '../../../../components/vedett-karrier/compatibility/ExplainedSummary'
+import { vkLogError } from '@/lib/vedett-karrier/log/safe-log'
 
 interface Props {
   params: Promise<{ jobRoleId: string }>
@@ -204,7 +205,7 @@ export default async function KompatibilitasPage(props: Props) {
       wasRecomputed = true
     } catch (err) {
       computeError = 'A kompatibilitás kiszámítása nem sikerült. Kérjük, próbáld újra.'
-      console.error('[VK] computeCompatibility page error:', err instanceof Error ? err.message : 'unknown')
+      vkLogError('computeCompatibility page error', err instanceof Error ? err : 'unknown')
     }
   }
 

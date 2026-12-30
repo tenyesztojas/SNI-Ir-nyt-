@@ -4,7 +4,7 @@
 import { cache } from 'react'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { isKarrierPersonalOpen } from './gate'
+import { isKarrierOwnDataAccessOpen, isKarrierPersonalOpen } from './gate'
 
 export interface KarrierConsentStatus { open: boolean; access: boolean; personalization: boolean }
 
@@ -33,4 +33,16 @@ export const isKarrierPersonalizationActive = cache(async (userId: string): Prom
 /** Személyre szabott oldal elején: hozzájárulás nélkül a hozzájárulási oldalra irányít (fail-closed). */
 export async function requireKarrierPersonalization(userId: string, next: string): Promise<void> {
   if (!(await isKarrierPersonalizationActive(userId))) redirect(`/vedett-karrier/hozzajarulas?next=${encodeURIComponent(next)}`)
+}
+
+/**
+ * F39 – vészhelyzeti módban (EMERGENCY_RESTRICTED) a személyes funkciók zártak, de a jogosult a meglévő adatait
+ * továbbra is kezelheti (hozzájárulás visszavonása = törlés). Csak akkor true, ha az own_data_access képesség nyitott
+ * ÉS a DB szerint van élő személyre szabás (a DB az RLS-ben ugyanígy dönt).
+ */
+export async function hasKarrierOwnDataToManage(userId: string): Promise<boolean> {
+  if (!isKarrierOwnDataAccessOpen()) return false
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('vk_personalization_active', { p_user: userId })
+  return !error && data === true
 }

@@ -110,6 +110,7 @@ export const AUDIT_ACTION_HU: Record<string, string> = {
   'expert.updated': 'Szakértői kompetenciák módosítva',
   'moderation.hold': 'Moderálási zárolás',
   'moderation.release': 'Moderálási zárolás feloldva',
+  'launch_mode.changed': 'Üzemmód módosítva (F39)',
 }
 export const auditActionHu = (a: string) => AUDIT_ACTION_HU[a] ?? a
 
@@ -124,6 +125,8 @@ export const EXPERT_COMPETENCE_HU: Record<(typeof EXPERT_COMPETENCES)[number], s
 
 const ADMIN_ERROR_MAP: [RegExp, string][] = [
   [/moderálás alatt/, 'Az elem moderálás alatt áll.'],
+  [/vk_launch_mode: ismeretlen üzemmód/, 'Ismeretlen üzemmód.'],
+  [/vk_launch_mode: indoklás/, 'Adj meg 10–500 karakteres indoklást.'],
   [/legalább 10 karakteres indoklás/, `Adj meg legalább ${MIN_MODERATION_REASON} karakteres indoklást.`],
   [/ismeretlen elem|ismeretlen szakértő/, 'A keresett elem nem található.'],
   [/nincs ilyen regisztrált felhasználó/, 'Nincs ilyen e-mail-címmel regisztrált felhasználó.'],

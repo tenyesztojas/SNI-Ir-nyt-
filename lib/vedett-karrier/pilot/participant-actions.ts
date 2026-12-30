@@ -9,14 +9,14 @@
 import { z } from 'zod'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '../../supabase/server'
-import { isKarrierPersonalOpen, KARRIER_PERSONAL_CLOSED_MESSAGE } from '../legal/gate'
+import { isKarrierPersonalOpen, isKarrierPilotOpen, KARRIER_PERSONAL_CLOSED_MESSAGE } from '../legal/gate'
 import { BugReportSchema, FeedbackSchema, RedeemSchema, mapPilotError } from './model'
 
 type Result = { ok: true; message: string } | { ok: false; error: string }
 const PATH = '/vedett-karrier/pilot'
 
 async function authed() {
-  if (!isKarrierPersonalOpen()) return { error: KARRIER_PERSONAL_CLOSED_MESSAGE } as const
+  if (!isKarrierPersonalOpen() || !isKarrierPilotOpen()) return { error: KARRIER_PERSONAL_CLOSED_MESSAGE } as const
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'A művelethez be kell jelentkezned.' } as const

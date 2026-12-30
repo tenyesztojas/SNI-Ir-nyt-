@@ -110,3 +110,15 @@ export async function getPilotSummary(programId: string, minCell: number): Promi
   return data as PilotSummary
 }
 
+
+/** F39 – központi üzemmód-kapu adatbázis-állapota (admin-only RPC; titkot nem tartalmaz). Hiány esetén null (régi séma). */
+export interface LaunchModeStatus {
+  mode: string; stored_mode: string | null; updated_at: string | null; updated_by_label: string | null; reason: string | null
+  capabilities: Record<string, boolean>; settings_raw: Record<string, boolean>; settings_effective: Record<string, boolean>
+}
+export async function getLaunchModeStatus(): Promise<LaunchModeStatus | null> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('vk_launch_mode_admin_status')
+  if (error) return null
+  return data as LaunchModeStatus
+}

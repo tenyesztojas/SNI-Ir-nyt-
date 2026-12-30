@@ -14,6 +14,7 @@ import { isCurrentUserAdmin } from './employers'
 import { EXPERT_COMPETENCES, MIN_MODERATION_REASON, MODERATION_TARGETS, mapAdminError } from './model'
 import { PILOT_ROLES, PILOT_TARGET_STATUSES, PilotCreateSchema, PilotUpdateSchema, dayBoundsUtc, mapPilotError } from '../pilot/model'
 import { PILOT_BOUNDS } from '../pilot/config'
+import { LAUNCH_MODES, LAUNCH_MODE_HU, LAUNCH_MODE_REASON_MAX, LAUNCH_MODE_REASON_MIN } from '../gates/launch-gate.ts'
 
 const uuid = z.string().uuid()
 const Request = z.discriminatedUnion('kind', [
@@ -27,6 +28,7 @@ const Request = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('moderation_release'), target: z.enum(MODERATION_TARGETS), targetId: uuid }).strict(),
   z.object({ kind: z.literal('expert_grant'), email: z.string().trim().email().max(320), competences: z.array(z.enum(EXPERT_COMPETENCES)).min(1).max(5), note: z.string().trim().max(500).optional() }).strict(),
   z.object({ kind: z.literal('expert_active'), userId: uuid, active: z.boolean() }).strict(),
+  z.object({ kind: z.literal('launch_mode'), mode: z.enum(LAUNCH_MODES), reason: z.string().trim().min(LAUNCH_MODE_REASON_MIN).max(LAUNCH_MODE_REASON_MAX) }).strict(),
 ])
 export type VkAdminRequest = z.infer<typeof Request>
 export type VkAdminResult = { ok: true; changed: boolean; message?: string; id?: string; token?: string } | { ok: false; error: string }
@@ -118,6 +120,13 @@ export async function vkAdminAction(raw: unknown): Promise<VkAdminResult> {
       if (error) return { ok: false, error: mapAdminError(error.message) }
       revalidatePath(`${BASE}/szakertok`)
       return { ok: true, changed: data === true, message: data === true ? (req.active ? 'Újraaktiválva.' : 'Visszavonva.') : 'Nem történt változás.' }
+    }
+    case 'launch_mode': {
+      // F39: a DB újraellenőrzi (is_admin, ismert mód, indoklás) és auditnaplóba ír; a mód csak szűkíti a vk_settings kapcsolókat
+      const { data, error } = await supabase.rpc('vk_admin_set_launch_mode', { p_mode: req.mode, p_reason: req.reason })
+      if (error) return { ok: false, error: mapAdminError(error.message) }
+      revalidatePath(BASE)
+      return { ok: true, changed: true, message: `Az adatbázis-üzemmód: ${LAUNCH_MODE_HU[(data as typeof req.mode) ?? req.mode] ?? req.mode}.` }
     }
   }
 }

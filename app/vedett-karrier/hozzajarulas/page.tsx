@@ -5,7 +5,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getKarrierConsentStatus } from '@/lib/vedett-karrier/legal/consent'
+import { getKarrierConsentStatus, hasKarrierOwnDataToManage } from '@/lib/vedett-karrier/legal/consent'
 import { KARRIER_PERSONAL_CLOSED_MESSAGE } from '@/lib/vedett-karrier/legal/gate'
 import { sanitizeReturnTo } from '@/lib/vedett-karrier/returnTo'
 import { TermsForm, PersonalizationForm, WithdrawForm } from './ConsentForms'
@@ -46,8 +46,18 @@ export default async function HozzajarulasPage(props: { searchParams: Promise<{ 
 
 async function ConsentState({ userId, next }: { userId: string; next: string }) {
   const s = await getKarrierConsentStatus(userId)
+  // F39: zárt személyes funkciók mellett (pl. vészhelyzeti mód) a meglévő adatok törlése elérhető marad
+  const ownData = !s.open && (await hasKarrierOwnDataToManage(userId))
   return !s.open ? (
-    <p className="text-sm text-gray-700">{KARRIER_PERSONAL_CLOSED_MESSAGE}</p>
+    <>
+      <p className="text-sm text-gray-700">{KARRIER_PERSONAL_CLOSED_MESSAGE}</p>
+      {ownData && (
+        <>
+          <p className="text-sm text-gray-700">A korábban megadott adataidat továbbra is törölheted a hozzájárulás visszavonásával.</p>
+          <WithdrawForm />
+        </>
+      )}
+    </>
   ) : !s.access ? (
     <TermsForm next={next} />
   ) : !s.personalization ? (

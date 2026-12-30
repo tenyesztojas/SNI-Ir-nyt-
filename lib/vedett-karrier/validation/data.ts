@@ -3,6 +3,7 @@
  * Nincs service_role: ha a hívó nem szakértő és nem admin, az RLS üres eredményt ad (fail-closed).
  */
 import { createClient } from '../../supabase/server'
+import { isKarrierCapabilityOpen } from '../gates/launch-gate.ts'
 import type { ValidationItem, CurrentDecision, Decision, ImportRowJson, Filter, Progress } from './model'
 
 export interface ValidationAccess { userId: string | null; isExpert: boolean; isAdmin: boolean }
@@ -15,7 +16,8 @@ export async function getValidationAccess(): Promise<ValidationAccess> {
     supabase.rpc('vk_is_validation_expert'),
     supabase.from('profiles').select('role').eq('id', user.id).maybeSingle(),
   ])
-  return { userId: user.id, isExpert: ex === true, isAdmin: prof?.role === 'admin' }
+  // F39: a szakértői felület vészhelyzeti módban zárt (központi kapu); az admin olvasása megmarad
+  return { userId: user.id, isExpert: ex === true && isKarrierCapabilityOpen('expert_workspace'), isAdmin: prof?.role === 'admin' }
 }
 
 export interface BatchRow { id: string; code: string; title_hu: string; dataset_id: string; dataset_version: string; package_sha256: string; status: 'open' | 'closed'; created_at: string }
