@@ -91,7 +91,11 @@ if [ "$PARITY" = 1 ]; then
   step "release-paritás (PG 17.6, nem superuser, valódi release-fájl)" node scripts/vk-test-env/release-parity-test.mjs; need_pass
 fi
 export VK_TEST_LEGACY_USER_ID=$(node -p 'require("./.vk-test-env/credentials.local.json").E2E_LEGACY_ID')
-step "legacy fixture + F1 atomi + F2" node scripts/vk-test-env/apply-db.mjs --apply --with-fixture; need_pass
+step "legacy fixture + F1 atomi + F2 (A szakasz)" node scripts/vk-test-env/apply-db.mjs --apply --with-fixture --stop-before=f9-expert-validation; need_pass
+# F45: a nyilvános indulás DB-deltája a production A szakasz állapotán (valódi generált fájl, ROLLBACK, negatív próbák)
+step "indulási delta naprakész" node scripts/vk-release/build-launch-delta-tx.mjs --check; need_pass
+step "indulási delta próbafuttatás (A szakasz állapotán)" node scripts/vk-test-env/launch-delta-rehearsal.mjs; need_pass
+step "Karrier delta migrációk (F9–)" node scripts/vk-test-env/apply-db.mjs --apply --with-fixture; need_pass
 step "B munkáltató" node scripts/vk-test-env/create-test-users.mjs --confirm-emails --register-b
 VK_EXPECT_F2=1 step "PostgREST/RLS (valódi API)" node scripts/vk-test-env/postgrest-rls-test.mjs
 step "referencia-import (szintetikus)" node scripts/vk-test-env/reference-import-test.mjs

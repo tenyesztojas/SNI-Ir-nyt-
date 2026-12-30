@@ -257,7 +257,10 @@ try {
     if ($env:VK_TEST_LEGACY_USER_ID -notmatch '^[0-9a-f-]{36}$') { throw 'E2E_LEGACY_ID hiányzik' }
     $true
   }
-  Resumable 'legacy fixture + F1 atomi + F2 (apply-db)' { Run-Step 'legacy fixture + F1 atomi + F2 (apply-db)' 'node scripts/vk-test-env/apply-db.mjs --apply --with-fixture' }
+  Resumable 'legacy fixture + F1 atomi + F2 (apply-db, A szakasz)' { Run-Step 'legacy fixture + F1 atomi + F2 (apply-db, A szakasz)' 'node scripts/vk-test-env/apply-db.mjs --apply --with-fixture --stop-before=f9-expert-validation' }
+  # F45: indulási DB-delta a production A szakasz állapotán (valódi generált fájl, ROLLBACK, negatív próbák)
+  Resumable 'indulási delta próbafuttatás' { (Run-Step 'indulási delta naprakész' 'node scripts/vk-release/build-launch-delta-tx.mjs --check') -and (Run-Step 'indulási delta próbafuttatás' 'node scripts/vk-test-env/launch-delta-rehearsal.mjs') }
+  Resumable 'Karrier delta migrációk (apply-db)' { Run-Step 'Karrier delta migrációk (apply-db)' 'node scripts/vk-test-env/apply-db.mjs --apply --with-fixture' }
   Resumable 'B munkaltato (helyi GoTrue)' { Run-Step 'B munkaltato (helyi GoTrue)' 'node scripts/vk-test-env/create-test-users.mjs --confirm-emails --register-b' }
   Resumable 'PostgREST/RLS (valodi API, F2)' {
     $env:VK_EXPECT_F2 = '1'
