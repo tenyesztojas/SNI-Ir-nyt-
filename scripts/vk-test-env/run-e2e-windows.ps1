@@ -429,6 +429,8 @@ try {
     @('F28–F30 kezdőlap + onboarding + Iránytű E2E', 'node scripts/vk-test-env/w2-onboarding-e2e.mjs', ''),
     @('F34 megosztási token biztonsági teszt', 'node scripts/vk-test-env/w3-share-security-test.mjs', ''),
     @('F32/F34 böngészés + bejelentés + megosztás E2E', 'node scripts/vk-test-env/w3-browse-share-e2e.mjs', ''),
+    @('F35/F36/F37 munkáltatói életciklus E2E', 'node scripts/vk-test-env/w4-employer-e2e.mjs', ''),
+    @('F38 admin mobil E2E (375 px)', 'node scripts/vk-test-env/w4-admin-mobile-e2e.mjs', ''),
     @('F11/F16/F19 fejlec + preferencialap E2E (PDF is)', 'node scripts/vk-test-env/c1-header-pref-e2e.mjs', ''),
     @('F16 utvonal-leltar (zsakutca, hiba-/betoltesi allapot)', 'node scripts/vk-test-env/f16-route-inventory.mjs', ''),
     @('F16 teljes felhasznaloi folyamat E2E (desktop + mobil 320/375, axe)', 'node scripts/vk-test-env/f16-flow-e2e.mjs', ''),

@@ -205,6 +205,8 @@ step "F39 üzemmód böngészős smoke" node scripts/vk-test-env/w1-launch-mode-
 step "F28–F30 kezdőlap + onboarding + Iránytű E2E" node scripts/vk-test-env/w2-onboarding-e2e.mjs
 step "F34 megosztási token biztonsági teszt" env VK_W3_BASE=http://localhost:3000 VK_W3_SERVER_LOG="${SRVLOG:-}" node scripts/vk-test-env/w3-share-security-test.mjs
 step "F32/F34 böngészés + bejelentés + megosztás E2E" node scripts/vk-test-env/w3-browse-share-e2e.mjs
+step "F35/F36/F37 munkáltatói életciklus E2E" node scripts/vk-test-env/w4-employer-e2e.mjs
+step "F38 admin mobil E2E (375 px)" node scripts/vk-test-env/w4-admin-mobile-e2e.mjs
 step "F11/F16/F19 fejléc + preferencialap E2E" node scripts/vk-test-env/c1-header-pref-e2e.mjs
 step "F16 útvonal-leltár (zsákutca, hiba-/betöltési állapot)" node scripts/vk-test-env/f16-route-inventory.mjs
 step "F16 teljes felhasználói folyamat E2E (desktop+mobil 320/375, axe)" node scripts/vk-test-env/f16-flow-e2e.mjs
