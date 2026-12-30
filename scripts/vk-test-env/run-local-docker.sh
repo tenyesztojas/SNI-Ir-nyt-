@@ -198,6 +198,7 @@ step "F9 munkafelület E2E" node scripts/vk-test-env/validation-workspace-e2e-f9
 step "W2 F12 profilszerkesztés + F9 tömeges további vizsgálat E2E" node scripts/vk-test-env/w2-f12-f9-browser-e2e.mjs
 step "F17/F18 E2E" node scripts/vk-test-env/discovery-browser-e2e.mjs
 step "F13/F20 admin E2E" node scripts/vk-test-env/admin-pilot-browser-e2e.mjs
+step "F40 akadálymentességi söprés (7 nézet)" node scripts/vk-test-env/a11y-sweep-f40.mjs
 step "F11/F16/F19 fejléc + preferencialap E2E" node scripts/vk-test-env/c1-header-pref-e2e.mjs
 step "F16 útvonal-leltár (zsákutca, hiba-/betöltési állapot)" node scripts/vk-test-env/f16-route-inventory.mjs
 step "F16 teljes felhasználói folyamat E2E (desktop+mobil 320/375, axe)" node scripts/vk-test-env/f16-flow-e2e.mjs

@@ -422,6 +422,7 @@ try {
     @('W2 F12 profilszerkesztes + F9 tomeges E2E', 'node scripts/vk-test-env/w2-f12-f9-browser-e2e.mjs', ''),
     @('F17/F18 E2E', 'node scripts/vk-test-env/discovery-browser-e2e.mjs', ''),
     @('F13/F20 admin E2E', 'node scripts/vk-test-env/admin-pilot-browser-e2e.mjs', ''),
+    @('F40 akadálymentességi söprés (7 nézet)', 'node scripts/vk-test-env/a11y-sweep-f40.mjs', ''),
     @('F11/F16/F19 fejlec + preferencialap E2E (PDF is)', 'node scripts/vk-test-env/c1-header-pref-e2e.mjs', ''),
     @('F16 utvonal-leltar (zsakutca, hiba-/betoltesi allapot)', 'node scripts/vk-test-env/f16-route-inventory.mjs', ''),
     @('F16 teljes felhasznaloi folyamat E2E (desktop + mobil 320/375, axe)', 'node scripts/vk-test-env/f16-flow-e2e.mjs', ''),
