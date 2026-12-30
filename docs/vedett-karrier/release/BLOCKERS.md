@@ -1,20 +1,14 @@
-# Blokkolók (2026-12-29, F25 – fejlesztési blokkoló nincs; az új RC natív Windows-futása hátravan)
+# Blokkolók (2026-12-30, PUBLIC LAUNCH 1.0 RC – fejlesztési blokkoló nincs)
 
-| ID | Blokkoló | Típus | Feloldás / állapot |
+| ID | Blokkoló | Típus | Állapot |
 |---|---|---|---|
-| B-01 | Nincs natív **helyi Windows-Docker** bizonyíték az F25 RC-n (master runner + böngészős E2E + UAT). Az f8f16f7 futás: TECHNICAL NO-GO (3 FAIL, 1 BLOCKED) – a hibák F25-ben javítva, LINUX-LOCAL igazolva; a Windows-diagnosztikai ZIP nem érkezett meg ebbe a munkamenetbe | tulajdonosi gép | Egyetlen futás az F25 RC-n (indítóblokk). Korábbi Windows-PASS nem örökölhető automatikusan. |
-| B-02 | **Valódi v0.6 referenciaadat**: a hivatalos O*NET 31.0 most elérhető és kompatibilis (F25.1: stabil Element ID, teljes preflight, valódi fájlon 17/17); a **privát v0.5 csomag** ebben a környezetben nincs | külső (privát) forrás | A Windows master runner a felderített v0.5-tel + `-FetchOnet`-tel építi, importálja és ellenőrzi; addig valódi v0.6 nincs igazolva. |
-| B-03 | Hosztolt Supabase-bizonyíték | infrastruktúra (0 Ft feltétel) | A kapu NOT_SATISFIED marad; a helyi és a CI-bizonyíték nem helyettesíti. |
-| ~~B-04~~ | ~~Windows CI~~ | – | **LEZÁRVA:** aktív a fejlesztési ágon (D1), d6ee558: zöld. Linux CI integrációs regresszió: `vk-linux-ci.yml`. |
-| B-05 | Jogi kapuk (B/C, DPIA, retention-ütemezés, pilot visszajelzési csatorna) | jogi | Nem része a munkának. |
-| ~~B-06~~ | ~~Összevont F21 negatív teszt~~ | – | **LEZÁRVA (LINUX-LOCAL):** security-negative-f21 359/0, nyitott és zárt alkalmazás-kapuval. |
-| ~~B-07~~ | ~~Visszafelé-kompatibilitás~~ | – | **LEZÁRVA (LINUX-LOCAL):** a 0a57e17 production kód a teljes új sémán (20261229*, 20261230*): RLS 30/30, munkáltatói E2E 17/17 asztali és mobil. |
-| ~~B-08~~ | ~~Fennmaradó fejlesztés (F16, F12 profil, F9 #418, F8 alternatívák, F23)~~ | – | **LEZÁRVA:** W1–W3 integrálva, F23 igazolva. |
-| ~~B-09~~ | ~~Memória-növekedés~~ | – | **LEZÁRVA:** integrált ágon újramérve (911b377 build, LINUX-LOCAL, 5×1000 kérés): teljes GC utáni heap 136–145 MB, nyugalomban RSS 727 MB, folyamatos növekedés nincs (`release/evidence/memory-profile-integrated.json`); korábban: két 5×1000 kéréses futás, élő heap terhelés után visszaáll (~121 MB); szivárgás nincs, a növekedés egyszeri cache-felépülés. |
-| ~~B-10~~ | ~~Közös fejléc 200%~~ | – | **LEZÁRVA (D2):** csak megjelenítés; Család/Útvonal/Karrier fejléce mérve, kontraszt javítva. |
-| B-11 | Adminisztratív naplókban fióktörlés után megmarad a törölt fiók azonosítója (vk_employer_status_events.actor_user_id, vk_employers.status_changed_by, vk_admin_audit_events.target_id) | jogi / DPIA | Megőrzési döntés; a negatív csomag WARN-ként jelzi. |
-| ~~B-12~~ | ~~/belepes akadálymentesség~~ | – | **LEZÁRVA (tulajdonosi döntés 2026-12-29, csak megjelenítés):** a címkék htmlFor/id-vel kötve, a szövegek kontrasztja javítva. axe 4.14: 24/24 oldal; munkáltatói E2E asztali és mobil 17/17. |
-| ~~B-13~~ | ~~TRUNCATE-jog a Karrier tábláin~~ | – | **LEZÁRVA a Karrier hatókörében (LINUX-LOCAL):** `20261230000200_vedett_karrier_truncate_hardening.sql` (additív, idempotens, csak jogelvétel) – anon/authenticated TRUNCATE visszavonva mind a 42 Karrier-táblán; F21 A7 negatív ellenőrzés PASS. A közös `profiles` táblát (platform) szándékosan nem érinti – az más modul hatásköre, tulajdonosi döntés. A 0a57e17 production kód TRUNCATE-et nem használ (F23-kompatibilis). |
-| B-14 | Egyszeri React #418 a c1 E2E-ben (CI 8f2b316); helyben 6 futásban (CPU- és hálózati lassítással is) nem reprodukálható | időszakos (W2: RSC-újrajátszási verseny) | Nyitott megfigyelés: 194036b óta a hibaüzenet az oldal URL-jét is rögzíti; a teszt nem lazult. Ha újra jelentkezik, a W2-módszer (tartalék nélküli Suspense a kapuk után) célzottan alkalmazandó az érintett oldalon – szerverművelet-űrlapot tartalmazó oldalon nem (F16). F25: új bizonyíték nincs, NEM javítottként jelölve. |
+| B-01 | Natív Windows-Docker futás (master runner + böngészős E2E) és tulajdonosi UAT az új RC-n | tulajdonosi futás | NYITOTT. Az előző RC (2c00413) futása az admin mobil tesztnél leállt; a gyökérok-javítás (F27: watchdog, korlátos leállítás, QuickEdit-tiltás) Linuxon igazolt, Windowson nem. A diag-ZIP nem érkezett meg. |
+| B-02 | Valódi v0.6 referenciaadat és független szakértői validáció | szakmai | NYITOTT. A helyi Iránytű-E2E 2 SKIP-je ebből ered. Az eszközök elkészültek (F31). |
+| B-03 | Hosztolt Supabase-bizonyíték | infrastruktúra (0 Ft) | NYITOTT; a helyi és a CI-bizonyíték nem helyettesíti. |
+| B-05 | Jogi kapuk: ÁSZF, adatkezelés, munkáltatói feltételek, DPIA, munkaközvetítési értékelés | jogi | NYITOTT (D4: kimarad). LIMITED_PILOT és PUBLIC_LAUNCH ezek nélkül a kódban is zárt (production-plafon). |
+| B-11 | A fióktörlés után adminisztratív naplókban megmarad az álnév (3 WARN) | dokumentált kivétel | Jogi döntés (megőrzési idő). |
+| ~~B-14~~ | ~~Egyszeri React #418~~ | – | **LEZÁRVA (megfigyelés):** a 3 friss teljes futásban és a CI-ben 0 előfordulás. Újra előfordulás esetén újranyitandó. |
+| B-15 | F12 Windows-hiba (GoTrue 504) gyökéroka | megerősítés | IDEIGLENES marad: a Linux-futások és a CI zöldek, de Windows-diagnosztika nem érkezett. |
+| B-16 | Production telepítés | tulajdonosi jóváhagyás | Az orchestrátor kész (18 lépés), a jóváhagyási szöveget az orchestrátor írja ki. |
 
-| B-15 | F12 munkáltatói forgatókönyvek Windows-hibájának gyökéroka (GoTrue 504) csak **ideiglenes**: rekonstrukció + helyi reprodukció; a Windows-diagnosztika hiányzik | megerősítés | A korlátos, diagnosztizált újrapróba és az infra-pillanatkép az F25 RC Windows-futásán megerősíti vagy cáfolja (diag ZIP: e2e-internal/f12, containers.txt). |
+Lezárva korábban: B-04, B-06–B-10, B-12, B-13 (lásd a git-előzményben).

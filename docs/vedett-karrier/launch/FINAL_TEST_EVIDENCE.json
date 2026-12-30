@@ -1,0 +1,387 @@
+{
+ "schema": "vk-final-test-evidence/1",
+ "generated_at": "2026-12-30T10:44:25.514Z",
+ "tested_commit": "2786818",
+ "rc_note": "a 2786818 utáni commitok kizárólag dokumentációt módosítanak (git diff --stat ellenőrizhető)",
+ "production_main": "0a57e17a65cead2ac80b9f82a557ed6786d29d18",
+ "production_untouched": true,
+ "evidence": {
+  "linux_full_fresh_regression": {
+   "category": "LINUX-LOCAL",
+   "parity": "PG 17.6.1.127, nem superuser",
+   "started": "2026-12-30T10:18Z",
+   "finished": "2026-12-30T10:43Z",
+   "internal_total": {
+    "pass": 2655,
+    "fail": 0,
+    "skip": 2,
+    "blocked": 0,
+    "na": 50,
+    "warn": 3
+   },
+   "groups_count": 59,
+   "groups": [
+    {
+     "group": "helyi Supabase (Docker)",
+     "result": "PASS",
+     "sec": 21
+    },
+    {
+     "group": "manifest és hash",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "F1 atomi fájl naprakész",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "alap + VK + hotfix",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "tesztfiókok",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "hotfix önállóan: Auth+PostgREST",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "release-paritás (PG 17.6, nem superuser, valódi release-fájl)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "legacy fixture + F1 atomi + F2 (A szakasz)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "indulási delta naprakész",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "indulási delta próbafuttatás (A szakasz állapotán)",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "Karrier delta migrációk (F9–)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "B munkáltató",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "PostgREST/RLS (valódi API)",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "referencia-import (szintetikus)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "megőrzési cleanup (dry-run, helyi)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "SQL-jogosultsági tesztek",
+     "result": "PASS",
+     "sec": 30
+    },
+    {
+     "group": "Karrier + biztonsági egységtesztek",
+     "result": "PASS",
+     "sec": 6
+    },
+    {
+     "group": "typecheck",
+     "result": "PASS",
+     "sec": 3
+    },
+    {
+     "group": "lint",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "next build",
+     "result": "PASS",
+     "sec": 29
+    },
+    {
+     "group": "next build (E2E, helyi stack)",
+     "result": "PASS",
+     "sec": 29
+    },
+    {
+     "group": "E2E asztali",
+     "result": "PASS",
+     "sec": 23
+    },
+    {
+     "group": "E2E mobil",
+     "result": "PASS",
+     "sec": 60
+    },
+    {
+     "group": "F2 régi URL-ek (HTTP)",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "Karrieriránytű E2E (asztali+mobil)",
+     "result": "PASS",
+     "sec": 37
+    },
+    {
+     "group": "preferencia-fixture (valódi trigger)",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "F8 szintetikus v0.6 csomag",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "F25.1 O*NET 31.0 forráskompatibilitás (valódi fájl)",
+     "result": "PASS",
+     "sec": 2
+    },
+    {
+     "group": "F8 lefedettség v0.5→v0.6 (szintetikus bemenet, SZINTETIKUS jelöléssel)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "F8 alternatív jelöltek: import → validációs köteg → tételek (DB/RLS, tranzakcióban izolált)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "F11–F13 DB/RLS",
+     "result": "PASS",
+     "sec": 5
+    },
+    {
+     "group": "F9 validáció DB/RLS",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "F9 munkafelület DB/RLS",
+     "result": "PASS",
+     "sec": 2
+    },
+    {
+     "group": "W2 F12 profil + F9 DB-oldali szűrés/tömeges DB/RLS",
+     "result": "PASS",
+     "sec": 2
+    },
+    {
+     "group": "F17/F18 DB/RLS",
+     "result": "PASS",
+     "sec": 2
+    },
+    {
+     "group": "F13/F20 admin DB/RLS",
+     "result": "PASS",
+     "sec": 3
+    },
+    {
+     "group": "F19 preferencialap v2 DB/RLS",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "F21 negatív biztonsági csomag (nyitott kapu)",
+     "result": "PASS",
+     "sec": 9
+    },
+    {
+     "group": "Karrier böngészős E2E (valódi CSS)",
+     "result": "PASS",
+     "sec": 73
+    },
+    {
+     "group": "F9 munkafelület E2E",
+     "result": "PASS",
+     "sec": 77
+    },
+    {
+     "group": "W2 F12 profilszerkesztés + F9 tömeges további vizsgálat E2E",
+     "result": "PASS",
+     "sec": 36
+    },
+    {
+     "group": "F17/F18 E2E",
+     "result": "PASS",
+     "sec": 33
+    },
+    {
+     "group": "F13/F20 admin E2E",
+     "result": "PASS",
+     "sec": 83
+    },
+    {
+     "group": "F40 akadálymentességi söprés (7 nézet)",
+     "result": "PASS",
+     "sec": 171
+    },
+    {
+     "group": "F39 üzemmód DB-teszt",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "F41 RLS-/jogosultsági audit",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "F39 üzemmód böngészős smoke",
+     "result": "PASS",
+     "sec": 2
+    },
+    {
+     "group": "F28–F30 kezdőlap + onboarding + Iránytű E2E",
+     "result": "PASS",
+     "sec": 52
+    },
+    {
+     "group": "F34 megosztási token biztonsági teszt",
+     "result": "PASS",
+     "sec": 2
+    },
+    {
+     "group": "F32/F34 böngészés + bejelentés + megosztás E2E",
+     "result": "PASS",
+     "sec": 36
+    },
+    {
+     "group": "F35/F36/F37 munkáltatói életciklus E2E",
+     "result": "PASS",
+     "sec": 28
+    },
+    {
+     "group": "F38 admin mobil E2E (375 px)",
+     "result": "PASS",
+     "sec": 16
+    },
+    {
+     "group": "F11/F16/F19 fejléc + preferencialap E2E",
+     "result": "PASS",
+     "sec": 112
+    },
+    {
+     "group": "F16 útvonal-leltár (zsákutca, hiba-/betöltési állapot)",
+     "result": "PASS",
+     "sec": 0
+    },
+    {
+     "group": "F16 teljes felhasználói folyamat E2E (desktop+mobil 320/375, axe)",
+     "result": "PASS",
+     "sec": 43
+    },
+    {
+     "group": "F12 12 munkáltatói forgatókönyv E2E",
+     "result": "PASS",
+     "sec": 443
+    },
+    {
+     "group": "CSP-smoke",
+     "result": "PASS",
+     "sec": 4
+    },
+    {
+     "group": "UAT-fiókok (szintetikus)",
+     "result": "PASS",
+     "sec": 1
+    },
+    {
+     "group": "UAT-füstpróba",
+     "result": "PASS",
+     "sec": 18
+    }
+   ],
+   "skips": [
+    "Karrieriránytű: magyar képességleírás nincs importálva (asztali + mobil) – valódi referenciaadat hiányzik (B-02), nem jelölt sikeresnek"
+   ],
+   "warns": [
+    "3× L adminisztratív audit-álnév megmarad (dokumentált kivétel, B-11)"
+   ]
+  },
+  "unit": {
+   "category": "LINUX-LOCAL",
+   "tests": 1030,
+   "pass": 1030,
+   "fail": 0,
+   "files": 76
+  },
+  "typecheck": "PASS",
+  "lint": "PASS",
+  "build": "PASS (a regresszió része)",
+  "f40_a11y_sweep": {
+   "result": "PASS",
+   "cases": "175/175",
+   "viewports": [
+    "320",
+    "375",
+    "390",
+    "768",
+    "1024",
+    "1440",
+    "200% zoom"
+   ],
+   "note": "automatizált rész; teljes WCAG 2.2 AA megfeleléshez kézi ellenőrzés szükséges; 2.5.8 megállapítások kézi megítélésre"
+  },
+  "f21_security_negative": {
+   "open_gate": "436 PASS, 0 FAIL, 3 WARN (dokumentált)",
+   "new_targeted": "16 P-eset a W4 moderációs táblákra"
+  },
+  "launch_delta_rehearsal": {
+   "category": "ALT-DOCKER-PARITY",
+   "at": "2026-12-30T10:19:05.180Z",
+   "delta_sha256": "e8952321755da003b2cd71c8018aea4321f04797a3eb6345b1c4749a1c69fcbf",
+   "migrations": 16,
+   "result": "PASS",
+   "compatibility_violations": [],
+   "note": "helyi Docker-Supabase, a production A szakasz állapotán; NEM production, NEM hosztolt"
+  },
+  "other_modules_unit": {
+   "family": "32/32",
+   "hooks": "5/5",
+   "rest_points": "27/27",
+   "security": "20/20",
+   "vedett_route": "3146/3154 – a 8 hiba soronként azonos a production 0a57e17-tel (alaphiba)"
+  },
+  "react_418_occurrences": 0,
+  "ci": {
+   "windows": "vk-windows-ci zöld (44d4ccb) – unit és statikus ellenőrzés; NEM natív Docker-futás",
+   "linux": "vk-linux-ci zöld (44d4ccb) – teljes friss integrált regresszió a CI-ben"
+  },
+  "native_windows": "NINCS – a tulajdonosi gépen kell lefuttatni (B-01)",
+  "hosted_supabase": "NINCS – B-03, helyi bizonyíték nem helyettesíti"
+ },
+ "open_critical_items": [],
+ "external_blockers": [
+  "B-01 natív Windows futás + UAT",
+  "B-02 valódi v0.6 referenciaadat és szakértői validáció",
+  "B-03 hosztolt Supabase-bizonyíték",
+  "B-05 jogi kapuk (ÁSZF, adatkezelés, DPIA, munkaközvetítési értékelés)",
+  "production telepítési tulajdonosi jóváhagyás"
+ ]
+}
