@@ -27,7 +27,7 @@ import { KarrierFlowNav, KarrierNextStep } from '@/components/vedett-karrier/Kar
 export const dynamic = 'force-dynamic'
 export const metadata = karrierPublicMetadata({
   title: 'Munkalehetőségek',
-  description: 'Munkáltatók által feltöltött munkalehetőségek a Védett Karrierben, a munkakörnyezet valódi körülményeivel. Nincs rangsor és pontszám.',
+  description: 'Munkáltatók által feltöltött munkalehetőségek a Védett Karrierben, a munkakörnyezet valódi körülményeivel. Nincs rangsorolás, sem összesített értékelés.',
   path: '/vedett-karrier/lehetosegek',
 })
 

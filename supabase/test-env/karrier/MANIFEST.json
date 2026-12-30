@@ -287,6 +287,60 @@
     },
     {
       "order": 27,
+      "id": "f39-launch-mode",
+      "path": "supabase/migrations/20261231000000_vedett_karrier_launch_mode.sql",
+      "kind": "F39 központi üzemmód (CLOSED alapérték, csak szűkít; admin/orchestrátor váltás naplózva, additív)",
+      "depends_on": [
+        "f5-legal-consent",
+        "f13-f20-admin-pilot"
+      ],
+      "sha256": "0d35d079ad58697ab049d62f5755d18634ce8b3c5f86b78729b51efd8bc2f84d"
+    },
+    {
+      "order": 28,
+      "id": "f41-w1-security-hardening",
+      "path": "supabase/migrations/20261231000010_vedett_karrier_w1_security_hardening.sql",
+      "kind": "F41 jogosultság-szigorítás (search_path, TRUNCATE nézeteken, anon írásjog visszavonása; csak jogelvétel)",
+      "depends_on": [
+        "f39-launch-mode",
+        "f21-truncate-hardening"
+      ],
+      "sha256": "2ff9c8de680e95fdee1c93f631826cc39cf65038cd1428bb485fbe664b78975f"
+    },
+    {
+      "order": 29,
+      "id": "f34-share-token-hash",
+      "path": "supabase/migrations/20261231000200_vedett_karrier_w3_share_token_hash.sql",
+      "kind": "F34 megosztási token csak lenyomatként, kötelező lejárat (1/3/7 nap), 410/404 állapot (additív)",
+      "depends_on": [
+        "f19-preferencialap-v2",
+        "f39-launch-mode"
+      ],
+      "sha256": "4d58f6fd721649a67b9502e5be43cc444af9c9c4ce26a3412fcf2c076ef328a2"
+    },
+    {
+      "order": 30,
+      "id": "f32-opportunity-reports",
+      "path": "supabase/migrations/20261231000210_vedett_karrier_w3_opportunity_reports.sql",
+      "kind": "F32 hirdetés-bejelentés (duplikáció- és napi korlát, admin moderáció, additív)",
+      "depends_on": [
+        "f13-f20-admin-pilot"
+      ],
+      "sha256": "9e2bdb0fa09632d72878c39cd15fc24d77f587a3f34b6694efc89e322eacdfc5"
+    },
+    {
+      "order": 31,
+      "id": "f35-moderation-review",
+      "path": "supabase/migrations/20261231000300_vedett_karrier_w4_moderation_review.sql",
+      "kind": "F35/F38 visszaküldés javításra, újraküldés moderációra, szerveroldali admin lapozás (additív)",
+      "depends_on": [
+        "f13-f20-admin-pilot",
+        "f21-truncate-hardening"
+      ],
+      "sha256": "b8d88d7d090c885cb95b6c638bd6746c16613d30a8e2310567136ae9d18f9ee2"
+    },
+    {
+      "order": 32,
       "id": "test-feature-flags",
       "path": "supabase/test-env/karrier/95_local_feature_flags.sql",
       "kind": "csak helyi teszt: funkciókapcsolók nyitása (productionben tilos)",
@@ -296,7 +350,7 @@
       "sha256": "703f60c15885a2c9ab31e0cbe77c2810d0179ddb5f1bb12a2dc9da6ff3872e91"
     },
     {
-      "order": 28,
+      "order": 33,
       "id": "test-platform-home",
       "path": "supabase/test-env/karrier/96_local_platform_home_minimal.sql",
       "kind": "csak helyi teszt: a platform kezdőoldalának (/) üres technikai táblái (categories, places, programs – a repó production-definíciói)",
@@ -304,6 +358,17 @@
         "base"
       ],
       "sha256": "972c2372f79f631c97dacce78bc4c7649d4a189ae06bf84f7276af55e0aa4c23"
+    },
+    {
+      "order": 34,
+      "id": "test-launch-mode",
+      "path": "supabase/test-env/karrier/97_local_launch_mode.sql",
+      "kind": "csak helyi teszt: üzemmód PUBLIC_LAUNCH, hogy a régi kapcsolók érvényesüljenek (productionben tilos)",
+      "depends_on": [
+        "f39-launch-mode",
+        "test-feature-flags"
+      ],
+      "sha256": "1c7d392bbec5688b35b8f29ebb5f69c2c296eacc7a01610efdf6b672b98cfc1e"
     }
   ],
   "included_in_atomic": [

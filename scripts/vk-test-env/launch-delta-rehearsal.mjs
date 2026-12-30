@@ -59,8 +59,17 @@ export function compatibilityViolations(sql) {
   const objs = new Set([...src.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|VIEW|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)\s+public\.(\w+)/gi)].map(m => m[1].toLowerCase()))
   for (const m of src.matchAll(/^\s*REVOKE\s+[A-Z, ]+?\s+ON\s+(?:FUNCTION\s+)?([^;]+?)\s+FROM\b/gim))
     for (const t of m[1].matchAll(/public\.(\w+)/gi)) if (!objs.has(t[1].toLowerCase())) out.push(`REVOKE meglévő objektumon: ${t[1]}`)
-  for (const [code, re] of [['DROP TABLE', /\bDROP\s+TABLE\b/i], ['DROP COLUMN', /\bDROP\s+COLUMN\b/i], ['DROP VIEW', /\bDROP\s+VIEW\b/i],
-    ['DROP FUNCTION', /\bDROP\s+FUNCTION\b/i], ['RENAME', /\bRENAME\s+(?:COLUMN\s+|TO\b)/i], ['típusváltás', /\bALTER\s+COLUMN\s+\w+\s+(?:SET\s+DATA\s+)?TYPE\b/i],
+  // DROP FUNCTION csak akkor, ha ugyanazon a néven újra létrejön, és a régi (nevesített) hívás továbbra is feloldható:
+  // az új paraméterlista a régi argumentumszámig egyezik típusban, a többlet paraméterek mind DEFAULT-osak
+  const fnDefs = [...sql.replace(/--[^\n]*/g, '').matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(\w+)\s*\(([^)]*)\)/gi)].map(m => ({ name: m[1].toLowerCase(), params: m[2].trim() ? m[2].split(',').map(x => x.trim()) : [] }))
+  const typeOf = p => p.replace(/\bDEFAULT\b.*$/i, '').replace(/=.*$/, '').trim().split(/\s+/).slice(-1)[0].toLowerCase()
+  for (const m of src.matchAll(/DROP\s+FUNCTION\s+(?:IF\s+EXISTS\s+)?public\.(\w+)\s*\(([^)]*)\)/gi)) {
+    const name = m[1].toLowerCase(), old = m[2].trim() ? m[2].split(',').map(x => x.trim().toLowerCase()) : []
+    const okRe = fnDefs.some(d => d.name === name && d.params.length >= old.length && old.every((t, i) => typeOf(d.params[i]) === t.split(/\s+/).slice(-1)[0])
+      && d.params.slice(old.length).every(p => /\bDEFAULT\b|=/i.test(p)))
+    if (!okRe) out.push(`DROP FUNCTION kompatibilis újralétrehozás nélkül: ${name}(${old.join(', ')})`)
+  }
+  for (const [code, re] of [['DROP TABLE', /\bDROP\s+TABLE\b/i], ['DROP COLUMN', /\bDROP\s+COLUMN\b/i], ['DROP VIEW', /\bDROP\s+VIEW\b/i], ['RENAME', /\bRENAME\s+(?:COLUMN\s+|TO\b)/i], ['típusváltás', /\bALTER\s+COLUMN\s+\w+\s+(?:SET\s+DATA\s+)?TYPE\b/i],
     ['SET NOT NULL', /\bSET\s+NOT\s+NULL\b/i], ['adat-törlés', /^\s*(?:TRUNCATE|DELETE\s+FROM)\b/im]]) if (re.test(src)) out.push(code)
   return out
 }

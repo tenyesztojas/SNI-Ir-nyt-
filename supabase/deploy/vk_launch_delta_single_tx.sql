@@ -1,6 +1,6 @@
 -- ============================================================================
 -- GENERÁLT FÁJL – ne szerkeszd kézzel. Forrás: scripts/vk-release/build-launch-delta-tx.mjs
--- Védett Karrier 1.0 nyilvános indulás – DB-delta (11 migráció, 20261223000000…20261230000200) EGYETLEN tranzakcióban.
+-- Védett Karrier 1.0 nyilvános indulás – DB-delta (16 migráció, 20261223000000…20261231000300) EGYETLEN tranzakcióban.
 -- Alap: production A szakasz (utolsó verzió 20261215000000). Additív; a régi (0a57e17) kód a deltával kompatibilis
 -- (bizonyíték: rollback-kompatibilitási teszt, docs/vedett-karrier/launch/PRODUCTION_ROLLBACK_PLAN.md).
 --   supabase/migrations/20261223000000_vedett_karrier_expert_validation.sql  sha256=357f51b2a744d33274bc3e0e7e29f63435dd69f3b8968a75e171d2542ddf363f
@@ -14,6 +14,11 @@
 --   supabase/migrations/20261230000000_vedett_karrier_employer_profile_edit.sql  sha256=38976f18927a42e6538989e6e08bfe43b1d69be9116f4f57d2d4cb1e0ed6551e
 --   supabase/migrations/20261230000001_vedett_karrier_validation_search_bulk.sql  sha256=bd9917b8000ebc6ce9e07f66bdda31cd7af92f4cf4d8f1853b62710b8a1634b2
 --   supabase/migrations/20261230000200_vedett_karrier_truncate_hardening.sql  sha256=1fa7761ea5f015b60cac1e6bf5a47af36920b0ff844031aa66c73a4fb80f0d61
+--   supabase/migrations/20261231000000_vedett_karrier_launch_mode.sql  sha256=0d35d079ad58697ab049d62f5755d18634ce8b3c5f86b78729b51efd8bc2f84d
+--   supabase/migrations/20261231000010_vedett_karrier_w1_security_hardening.sql  sha256=2ff9c8de680e95fdee1c93f631826cc39cf65038cd1428bb485fbe664b78975f
+--   supabase/migrations/20261231000200_vedett_karrier_w3_share_token_hash.sql  sha256=4d58f6fd721649a67b9502e5be43cc444af9c9c4ce26a3412fcf2c076ef328a2
+--   supabase/migrations/20261231000210_vedett_karrier_w3_opportunity_reports.sql  sha256=9e2bdb0fa09632d72878c39cd15fc24d77f587a3f34b6694efc89e322eacdfc5
+--   supabase/migrations/20261231000300_vedett_karrier_w4_moderation_review.sql  sha256=b8d88d7d090c885cb95b6c638bd6746c16613d30a8e2310567136ae9d18f9ee2
 -- ============================================================================
 \set ON_ERROR_STOP 1
 BEGIN;
@@ -24,7 +29,7 @@ BEGIN
   SELECT count(*) INTO v_missing FROM unnest(ARRAY['20261211000000','20261211000050','20261211000060','20261212000000','20261212000100','20261212000200','20261213000000','20261214000000','20261215000000']) x(v)
    WHERE NOT EXISTS (SELECT 1 FROM supabase_migrations.schema_migrations m WHERE m.version = x.v);
   IF v_missing > 0 THEN RAISE EXCEPTION 'precheck: az A szakasz % verziója hiányzik – nem a várt production alap', v_missing; END IF;
-  SELECT string_agg(m.version, ',') INTO v_present FROM supabase_migrations.schema_migrations m WHERE m.version = ANY(ARRAY['20261223000000','20261223000100','20261223000200','20261229000000','20261229000200','20261229000300','20261229000400','20261229000500','20261230000000','20261230000001','20261230000200']);
+  SELECT string_agg(m.version, ',') INTO v_present FROM supabase_migrations.schema_migrations m WHERE m.version = ANY(ARRAY['20261223000000','20261223000100','20261223000200','20261229000000','20261229000200','20261229000300','20261229000400','20261229000500','20261230000000','20261230000001','20261230000200','20261231000000','20261231000010','20261231000200','20261231000210','20261231000300']);
   IF v_present IS NOT NULL THEN RAISE EXCEPTION 'precheck: a delta részben már telepítve (%): ismételt futtatás tilos, külön folytatási döntés kell', v_present; END IF;
   SELECT count(*) INTO v_open FROM public.vk_settings WHERE enabled;
   IF v_open > 0 THEN RAISE EXCEPTION 'precheck: % funkciókapcsoló nyitva – a delta csak zárt kapukkal telepíthető', v_open; END IF;
@@ -2283,6 +2288,727 @@ DO $$ BEGIN
 END $$;
 
 
+-- >>>>> supabase/migrations/20261231000000_vedett_karrier_launch_mode.sql
+-- =============================================================================
+-- F39 – Védett Karrier központi üzemmód-kapu (ADDITÍV, IDEMPOTENS, CSAK SZŰKÍT)
+--
+-- Szerveroldali pár: lib/vedett-karrier/gates/launch-gate.ts (ugyanaz a mód×képesség mátrix; tesztelve).
+--
+--  • vk_launch_mode_state  – egysoros üzemmód-beállítás, alapérték 'CLOSED'; kliensről nem olvasható/írható
+--  • vk_launch_mode_allows(mode, capability)   – a mátrix (ismeretlen/NULL mód → CLOSED, ismeretlen képesség → false)
+--  • vk_launch_mode()                          – az aktuális mód (hiányzó/érvénytelen sor → 'CLOSED')
+--  • vk_launch_capability_allowed(capability)  – mátrix az aktuális módra
+--  • vk_admin_set_launch_mode(p_mode, p_reason) – admin (is_admin) vagy közvetlen postgres-munkamenet
+--                                                 (release-orchestrator); indoklás 10–500 karakter; auditnapló
+--  • vk_launch_emergency_close(p_reason)        – EMERGENCY_RESTRICTED; admin vagy postgres; idempotens; soha nem
+--                                                 bukik el rövid indoklás miatt
+--  • vk_launch_mode_admin_status()              – admin olvasó összesítő (mód, régi kapcsolók, hatályos kapuk)
+--
+-- A meglévő kapuk viselkedése NEM lazul:
+--  • vk_setting_enabled(key) = régi vk_settings-érték ÉS a mód engedi a kulcs képességét (AND). A production
+--    jelenlegi állapota (minden vk_settings-kapcsoló zárt) így változatlanul zárt, bármi is a mód.
+--  • vk__personalization_active (RLS USING – olvasás/törlés): régi kapcsoló ÉS own_data_access. Az own_data_access
+--    a LIMITED_PILOT, PUBLIC_LAUNCH és EMERGENCY_RESTRICTED módban él: vészmódban a jogosult a saját meglévő adatait
+--    továbbra is olvashatja/törölheti, de új írás (WITH CHECK → vk__personalization_ok → vk_setting_enabled) nincs.
+--    Más felhasználó adatára (pl. tokenes megosztás anonként, ahol p_user ≠ auth.uid()) a seeker_personal képesség
+--    kell, így vészmódban a megosztott preferencialap sem olvasható – a megosztó függvényt (vk_get_shared_preference_document,
+--    amelyet más munkafolyamat is átírhat) ez a migráció NEM definiálja újra, a szűkítés a közös belső kapun át hat.
+-- Nem módosul: Védett Család, Védett Útvonal, Tenyésztojás; a vk_settings sorai.
+-- =============================================================================
+
+-- ─── 1. állapot ───────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.vk_launch_mode_state (
+  id               boolean     PRIMARY KEY DEFAULT true CHECK (id),
+  mode             text        NOT NULL DEFAULT 'CLOSED'
+                               CHECK (mode IN ('CLOSED','PUBLIC_INFORMATION','PUBLIC_BROWSE','LIMITED_PILOT','PUBLIC_LAUNCH','EMERGENCY_RESTRICTED')),
+  reason           text        CHECK (reason IS NULL OR length(reason) <= 500),
+  updated_by       uuid,
+  updated_by_label text        CHECK (updated_by_label IS NULL OR updated_by_label IN ('admin', 'release-orchestrator', 'migration')),
+  updated_at       timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO public.vk_launch_mode_state (id, mode, reason, updated_by_label)
+VALUES (true, 'CLOSED', 'alapérték (F39 migráció)', 'migration')
+ON CONFLICT (id) DO NOTHING;   -- újrafuttatáskor a beállított módot NEM írja felül
+
+ALTER TABLE public.vk_launch_mode_state ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.vk_launch_mode_state FROM PUBLIC, anon, authenticated;   -- TRUNCATE is
+
+-- ─── 2. mátrix (tiszta függvény; a TS CAPABILITY_MATRIX-szal azonos) ─────────
+CREATE OR REPLACE FUNCTION public.vk_launch_mode_allows(p_mode text, p_capability text)
+RETURNS boolean LANGUAGE plpgsql IMMUTABLE SET search_path = public, pg_temp AS $$
+DECLARE m text := CASE WHEN p_mode IN ('CLOSED','PUBLIC_INFORMATION','PUBLIC_BROWSE','LIMITED_PILOT','PUBLIC_LAUNCH','EMERGENCY_RESTRICTED')
+                       THEN p_mode ELSE 'CLOSED' END;
+BEGIN
+  RETURN coalesce(CASE p_capability
+    WHEN 'public_information'    THEN m IN ('PUBLIC_INFORMATION','PUBLIC_BROWSE','LIMITED_PILOT','PUBLIC_LAUNCH','EMERGENCY_RESTRICTED')
+    WHEN 'public_browse'         THEN m IN ('PUBLIC_BROWSE','LIMITED_PILOT','PUBLIC_LAUNCH')
+    WHEN 'seeker_personal'       THEN m IN ('LIMITED_PILOT','PUBLIC_LAUNCH')
+    WHEN 'preference_sharing'    THEN m IN ('LIMITED_PILOT','PUBLIC_LAUNCH')
+    WHEN 'own_data_access'       THEN m IN ('LIMITED_PILOT','PUBLIC_LAUNCH','EMERGENCY_RESTRICTED')
+    WHEN 'employer_registration' THEN m IN ('PUBLIC_LAUNCH')
+    WHEN 'employer_posting'      THEN m IN ('LIMITED_PILOT','PUBLIC_LAUNCH')
+    WHEN 'expert_workspace'      THEN m IN ('CLOSED','PUBLIC_INFORMATION','PUBLIC_BROWSE','LIMITED_PILOT','PUBLIC_LAUNCH')
+    WHEN 'pilot'                 THEN m IN ('LIMITED_PILOT','PUBLIC_LAUNCH')
+    WHEN 'admin'                 THEN true
+    ELSE false END, false);
+END $$;
+
+-- ─── 3. olvasók ──────────────────────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.vk_launch_mode()
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT coalesce((SELECT s.mode FROM vk_launch_mode_state s
+                    WHERE s.id AND s.mode IN ('CLOSED','PUBLIC_INFORMATION','PUBLIC_BROWSE','LIMITED_PILOT','PUBLIC_LAUNCH','EMERGENCY_RESTRICTED')),
+                  'CLOSED')
+$$;
+
+CREATE OR REPLACE FUNCTION public.vk_launch_capability_allowed(p_capability text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT vk_launch_mode_allows(vk_launch_mode(), p_capability)
+$$;
+
+-- ─── 4. meglévő kapuk: a mód CSAK szűkít (AND) ───────────────────────────────
+CREATE OR REPLACE FUNCTION public.vk_setting_enabled(p_key text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT coalesce((SELECT enabled FROM vk_settings WHERE key = p_key), false)
+     AND vk_launch_capability_allowed(CASE p_key
+           WHEN 'personal_features_enabled'     THEN 'seeker_personal'
+           WHEN 'employer_registration_enabled' THEN 'employer_registration'
+           WHEN 'pilot_enabled'                 THEN 'pilot'
+           ELSE NULL END)
+$$;
+
+-- Olvasási (RLS USING) változat: régi kapcsoló ÉS own_data_access (vészmódban is olvasható/törölhető a saját adat).
+-- Korábban: vk_setting_enabled('personal_features_enabled') = régi kapcsoló. Az új feltétel ennél SOHA nem tágabb.
+CREATE OR REPLACE FUNCTION public.vk__personalization_active(p_user uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT p_user IS NOT NULL AND vk__access_ok(p_user)
+    AND coalesce((SELECT enabled FROM vk_settings WHERE key = 'personal_features_enabled'), false)
+    -- a tulajdonos saját adatára own_data_access; bárki másnak (tokenes megosztás anonként, service/admin kontextus)
+    -- a személyes funkciók képessége kell → vészmódban a megosztott link sem olvasható
+    AND CASE WHEN p_user = auth.uid() THEN vk_launch_capability_allowed('own_data_access')
+             ELSE vk_launch_capability_allowed('seeker_personal') END
+    AND coalesce((SELECT personalization FROM vk_consent_state WHERE user_id = p_user), false)
+    AND coalesce((SELECT event_type = 'personalization_consent_given' AND document_version = vk_current_legal_version('VK-PRIV')
+          FROM vk_legal_events WHERE user_id = p_user
+            AND event_type IN ('personalization_consent_given', 'personalization_consent_withdrawn')
+          ORDER BY created_at DESC, id DESC LIMIT 1), false)
+$$;
+
+-- ─── 5. adminnapló: új célfajta ('launch_mode') – a meglévő listát bővíti, nem írja felül ─────────────
+DO $$
+DECLARE def text; vals text[];
+BEGIN
+  SELECT pg_get_constraintdef(c.oid) INTO def FROM pg_constraint c
+   WHERE c.conrelid = 'public.vk_admin_audit_events'::regclass AND c.contype = 'c' AND pg_get_constraintdef(c.oid) LIKE '%target_kind%'
+   LIMIT 1;
+  IF def IS NULL OR def ~ '\mlaunch_mode\M' THEN RETURN; END IF;
+  -- az értékek mindkét kiírási formában ('x'::text, ... illetve '{x,y}'::text[]) kisbetűs azonosítók
+  SELECT array_agg(DISTINCT m[1]) INTO vals FROM regexp_matches(def, '([a-z][a-z_]+)', 'g') AS m
+   WHERE m[1] NOT IN ('target_kind', 'text');
+  IF vals IS NULL OR cardinality(vals) = 0 THEN RAISE EXCEPTION 'vk_launch_mode: az adminnapló célfajta-listája nem olvasható'; END IF;
+  vals := array_append(vals, 'launch_mode');
+  EXECUTE (SELECT format('ALTER TABLE public.vk_admin_audit_events DROP CONSTRAINT %I', c.conname) FROM pg_constraint c
+            WHERE c.conrelid = 'public.vk_admin_audit_events'::regclass AND c.contype = 'c' AND pg_get_constraintdef(c.oid) = def LIMIT 1);
+  EXECUTE format('ALTER TABLE public.vk_admin_audit_events ADD CONSTRAINT vk_admin_audit_events_target_kind_check CHECK (target_kind = ANY (%L::text[]))', vals);
+END $$;
+
+-- ─── 6. írók ─────────────────────────────────────────────────────────────────
+-- Hívó: admin (is_admin) VAGY közvetlen postgres/supabase_admin munkamenet JWT nélkül (release-orchestrator).
+-- PostgREST alatt a session_user 'authenticator', a role 'anon'/'authenticated'/'service_role' → ott csak az admin.
+CREATE OR REPLACE FUNCTION public.vk__launch_mode_actor() RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF auth.uid() IS NOT NULL AND is_admin() THEN RETURN 'admin'; END IF;
+  IF auth.uid() IS NULL AND session_user IN ('postgres', 'supabase_admin')
+     AND coalesce(nullif(current_setting('role', true), ''), 'none') NOT IN ('anon', 'authenticated', 'service_role') THEN
+    RETURN 'release-orchestrator';
+  END IF;
+  RETURN NULL;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.vk__launch_mode_write(p_mode text, p_reason text, p_actor text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE old text;
+BEGIN
+  INSERT INTO vk_launch_mode_state (id) VALUES (true) ON CONFLICT (id) DO NOTHING;   -- hiányzó sor → CLOSED-ból indul
+  SELECT mode INTO old FROM vk_launch_mode_state WHERE id FOR UPDATE;
+  IF old = p_mode THEN RETURN p_mode; END IF;   -- idempotens: nincs változás, nincs naplósor
+  UPDATE vk_launch_mode_state SET mode = p_mode, reason = p_reason, updated_by = auth.uid(), updated_by_label = p_actor, updated_at = now()
+   WHERE id;
+  PERFORM vk_admin_audit('launch_mode.changed', 'launch_mode', 'singleton',
+    jsonb_build_object('from', old, 'to', p_mode, 'reason', p_reason, 'actor_label', p_actor));
+  RETURN p_mode;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.vk_admin_set_launch_mode(p_mode text, p_reason text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE actor text := vk__launch_mode_actor(); r text := btrim(coalesce(p_reason, ''));
+BEGIN
+  IF actor IS NULL THEN RAISE EXCEPTION 'vk_launch_mode: csak admin' USING ERRCODE = '42501'; END IF;
+  IF p_mode IS NULL OR p_mode NOT IN ('CLOSED','PUBLIC_INFORMATION','PUBLIC_BROWSE','LIMITED_PILOT','PUBLIC_LAUNCH','EMERGENCY_RESTRICTED') THEN
+    RAISE EXCEPTION 'vk_launch_mode: ismeretlen üzemmód' USING ERRCODE = '22023';
+  END IF;
+  IF length(r) < 10 OR length(r) > 500 THEN RAISE EXCEPTION 'vk_launch_mode: indoklás 10–500 karakter' USING ERRCODE = '22023'; END IF;
+  RETURN vk__launch_mode_write(p_mode, r, actor);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.vk_launch_emergency_close(p_reason text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE actor text := vk__launch_mode_actor(); r text := left(btrim(coalesce(p_reason, '')), 500);
+BEGIN
+  IF actor IS NULL THEN RAISE EXCEPTION 'vk_launch_mode: csak admin' USING ERRCODE = '42501'; END IF;
+  IF length(r) < 10 THEN r := 'vészzárás (indoklás nélkül): ' || coalesce(nullif(r, ''), '-'); END IF;   -- a vészzárás nem bukhat el
+  RETURN vk__launch_mode_write('EMERGENCY_RESTRICTED', r, actor);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.vk_launch_mode_admin_status() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE s record; caps text[] := ARRAY['public_information','public_browse','seeker_personal','preference_sharing','own_data_access',
+                                       'employer_registration','employer_posting','expert_workspace','pilot','admin'];
+BEGIN
+  IF vk__launch_mode_actor() IS NULL THEN RAISE EXCEPTION 'vk_launch_mode: csak admin' USING ERRCODE = '42501'; END IF;
+  SELECT * INTO s FROM vk_launch_mode_state WHERE id;
+  RETURN jsonb_build_object(
+    'mode', vk_launch_mode(), 'stored_mode', s.mode, 'updated_at', s.updated_at, 'updated_by_label', s.updated_by_label, 'reason', s.reason,
+    'capabilities', (SELECT jsonb_object_agg(c, vk_launch_capability_allowed(c)) FROM unnest(caps) c),
+    'settings_raw', (SELECT coalesce(jsonb_object_agg(key, enabled), '{}'::jsonb) FROM vk_settings),
+    'settings_effective', (SELECT jsonb_object_agg(k, vk_setting_enabled(k))
+                             FROM unnest(ARRAY['personal_features_enabled','employer_registration_enabled','pilot_enabled']) k));
+END $$;
+
+-- ─── 7. jogosultságok ────────────────────────────────────────────────────────
+REVOKE ALL ON FUNCTION public.vk_launch_mode_allows(text, text), public.vk_launch_mode(), public.vk_launch_capability_allowed(text),
+  public.vk__launch_mode_actor(), public.vk__launch_mode_write(text, text, text), public.vk_admin_set_launch_mode(text, text),
+  public.vk_launch_emergency_close(text), public.vk_launch_mode_admin_status() FROM PUBLIC, anon, authenticated;
+-- vk_launch_mode(): szerződés szerint anon+authenticated (csak a mód neve, személyes adat nélkül – health endpoint, orchestrator)
+GRANT EXECUTE ON FUNCTION public.vk_launch_mode() TO anon, authenticated, service_role;
+-- a mátrix és a képesség-lekérdezés belső: a definer-kapufüggvények tulajdonosként hívják, kliensnek nem kell
+GRANT EXECUTE ON FUNCTION public.vk_launch_mode_allows(text, text), public.vk_launch_capability_allowed(text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.vk_admin_set_launch_mode(text, text), public.vk_launch_emergency_close(text), public.vk_launch_mode_admin_status()
+  TO authenticated;   -- a függvény belül ellenőriz (admin); anon nem hívhatja
+-- a vk_setting_enabled / vk__personalization_active jogai változatlanok (CREATE OR REPLACE megtartja)
+
+
+
+-- >>>>> supabase/migrations/20261231000010_vedett_karrier_w1_security_hardening.sql
+-- =============================================================================
+-- F41 – Védett Karrier biztonsági keményítés a W1 RLS-audit alapján (ADDITÍV, IDEMPOTENS; csak jogot vesz el,
+-- illetve keresési útvonalat zár; adatot és üzleti logikát nem módosít).
+-- Bizonyíték: scripts/vk-test-env/w1-rls-audit.mjs (előtte P1 = 6, utána P1 = 0), docs/vedett-karrier/launch/SECURITY_EVIDENCE.md
+--
+--  1. SECURITY DEFINER függvények search_path-e 'public, pg_temp' (eddig 'public': a pg_temp implicit ELŐRE kerül,
+--     így egy ideiglenes tábla elfedhetné a sémabeli táblát): vk_is_validation_expert, vk_validation_decision_guard,
+--     vk_validation_decision_log.
+--  2. TRUNCATE / REFERENCES / TRIGGER visszavonása anon/authenticated-től a Karrier NÉZETEIN is (a 20261230000200
+--     csak a táblákat fedte): vk_public_job_role_env_values, vk_validation_current_decisions, és minden vk_ nézet.
+--  3. anon írási jog (INSERT/UPDATE/DELETE) visszavonása a Karrier tábláin: az alkalmazás anonként sosem ír, a
+--     meglévő policyk anonnál teljesíthetetlenek (auth.uid() / service_role) – a visszavonás védelmi mélység.
+--     A REFERENCES/TRIGGER jogok anon/authenticated-től is visszavonva (PostgREST nem használja).
+-- Közös platformtáblát (profiles stb.) és más modult NEM érint.
+-- =============================================================================
+DO $$
+DECLARE f text; t record;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['public.vk_is_validation_expert()', 'public.vk_validation_decision_guard()', 'public.vk_validation_decision_log()'] LOOP
+    IF to_regprocedure(f) IS NOT NULL THEN
+      EXECUTE format('ALTER FUNCTION %s SET search_path = public, pg_temp', f);
+    END IF;
+  END LOOP;
+
+  FOR t IN SELECT c.relname, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm')
+              AND (c.relname ~ '^(vk_|vkmm_)' OR c.relname IN ('career_profiles', 'career_profile_dimensions', 'career_interests', 'user_skills',
+                   'work_preference_documents', 'job_role_env_values', 'job_families', 'job_family_env_profile', 'job_family_skills', 'skills', 'industries')) LOOP
+    EXECUTE format('REVOKE TRUNCATE, REFERENCES, TRIGGER ON public.%I FROM anon, authenticated', t.relname);
+    IF t.relkind IN ('r', 'p', 'v') THEN
+      EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON public.%I FROM anon', t.relname);
+    END IF;
+  END LOOP;
+END $$;
+
+
+-- >>>>> supabase/migrations/20261231000200_vedett_karrier_w3_share_token_hash.sql
+-- =============================================================================
+-- Védett Karrier – W3/F34: a preferencialap megosztási tokenje CSAK lenyomatként (SHA-256) tárolódik.
+--
+-- ADDITÍV, IDEMPOTENS. Függés: 20261215000000_vedett_karrier_legal_consent (vk_get_shared_preference_document,
+-- vk__personalization_active, vk_legal_events), 20261229000200_vedett_karrier_preferencialap_v2 (guard, RPC-k).
+--
+-- 1) Új tábla: vk_pref_share_links – linkenként a token lenyomata, lejárat (kötelező, legfeljebb 7 nap), visszavonás oka.
+--    Kliensszerepkör semmilyen jogot nem kap rá; csak a SECURITY DEFINER RPC-k érik el.
+-- 2) work_preference_documents.share_token ezentúl mindig NULL (CHECK) – a nyers token sehol nincs tárolva.
+--    A meglévő, élő linkek lenyomata átkerül (a már kiküldött linkek tovább működnek a lejáratukig).
+-- 3) vk_share_preference_document(p_document_id, p_days DEFAULT 7): lejárat 1–7 nap (alapértelmezés 7, maximum 7).
+--    A token továbbra is UUID-formátumú (122 bit véletlen) – a 0a57e17 production kód útvonal-ellenőrzésével kompatibilis.
+-- 4) vk_get_shared_preference_document(uuid): változatlan aláírás és kimenet, de lenyomat alapján keres.
+-- 5) vk_shared_preference_status(uuid): 'active' | 'gone' (létezett, de lejárt/visszavont) | 'unknown' – a 410-es válaszhoz.
+--    Tartalmat, tulajdonost, dátumot NEM ad vissza.
+-- 6) A tartalom módosítása (guard) és a visszavonás a link-sort is visszavonja; 90 napnál régebbi inaktív link-sor törlődik.
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS public.vk_pref_share_links (
+  id            uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  document_id   uuid        NOT NULL REFERENCES public.work_preference_documents(id) ON DELETE CASCADE,
+  user_id       uuid        NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  token_hash    text        NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  expires_at    timestamptz NOT NULL,
+  revoked_at    timestamptz,
+  revoke_reason text        CHECK (revoke_reason IS NULL OR revoke_reason IN ('owner', 'rotated', 'content_changed')),
+  CONSTRAINT vk_pref_share_links_expiry CHECK (expires_at > created_at AND expires_at <= created_at + interval '7 days'),
+  CONSTRAINT vk_pref_share_links_revoked CHECK ((revoked_at IS NULL) = (revoke_reason IS NULL))
+);
+CREATE INDEX IF NOT EXISTS vk_pref_share_links_doc_active_idx ON public.vk_pref_share_links (document_id) WHERE revoked_at IS NULL;
+CREATE INDEX IF NOT EXISTS vk_pref_share_links_user_idx ON public.vk_pref_share_links (user_id, created_at DESC);
+
+ALTER TABLE public.vk_pref_share_links ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.vk_pref_share_links FROM PUBLIC, anon, authenticated;
+
+-- belső: token → lenyomat (kliens nem hívhatja)
+CREATE OR REPLACE FUNCTION public.vk__pref_share_hash(p_token text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp AS $$
+  SELECT encode(extensions.digest(lower(btrim(coalesce(p_token, ''))), 'sha256'), 'hex')
+$$;
+REVOKE ALL ON FUNCTION public.vk__pref_share_hash(text) FROM PUBLIC, anon, authenticated;
+
+-- meglévő élő linkek átvétele lenyomatként (lejárat legfeljebb 7 nap mostantól), majd a nyers token törlése
+INSERT INTO public.vk_pref_share_links (document_id, user_id, token_hash, created_at, expires_at)
+SELECT d.id, d.user_id, public.vk__pref_share_hash(d.share_token::text),
+       least(d.share_expires_at, now() + interval '7 days') - interval '7 days',
+       least(d.share_expires_at, now() + interval '7 days')
+  FROM public.work_preference_documents d
+ WHERE d.share_token IS NOT NULL AND d.is_shared AND d.share_expires_at IS NOT NULL AND d.share_expires_at > now()
+ON CONFLICT (token_hash) DO NOTHING;
+
+UPDATE public.work_preference_documents
+   SET share_token = NULL,
+       share_expires_at = CASE WHEN share_expires_at IS NULL THEN NULL ELSE least(share_expires_at, now() + interval '7 days') END
+ WHERE share_token IS NOT NULL;
+
+ALTER TABLE public.work_preference_documents DROP CONSTRAINT IF EXISTS work_pref_docs_share_token_hash_only;
+ALTER TABLE public.work_preference_documents ADD CONSTRAINT work_pref_docs_share_token_hash_only CHECK (share_token IS NULL);
+
+-- guard: változatlan szabályok + a tartalom módosítása a link-sort is visszavonja
+CREATE OR REPLACE FUNCTION public.vk_pref_doc_share_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  client boolean := coalesce(current_setting('role', true), 'none') IN ('anon', 'authenticated');
+  via_rpc boolean := coalesce(current_setting('vk.pref_share_rpc', true), '') = 'on';
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM career_profiles p WHERE p.id = NEW.career_profile_id AND p.user_id = NEW.user_id) THEN
+    RAISE EXCEPTION 'career_profile_owner_mismatch' USING ERRCODE = '42501';
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    IF client AND NOT via_rpc AND (NEW.is_shared OR NEW.share_token IS NOT NULL OR NEW.share_expires_at IS NOT NULL) THEN
+      RAISE EXCEPTION 'share_fields_rpc_only' USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF client AND NOT via_rpc AND (NEW.is_shared IS DISTINCT FROM OLD.is_shared
+      OR NEW.share_token IS DISTINCT FROM OLD.share_token OR NEW.share_expires_at IS DISTINCT FROM OLD.share_expires_at) THEN
+    RAISE EXCEPTION 'share_fields_rpc_only' USING ERRCODE = '42501';
+  END IF;
+  IF NOT via_rpc AND OLD.is_shared
+     AND (NEW.title_hu, NEW.generated_text_hu, NEW.selected_dimension_codes, NEW.share_items, NEW.own_texts)
+         IS DISTINCT FROM (OLD.title_hu, OLD.generated_text_hu, OLD.selected_dimension_codes, OLD.share_items, OLD.own_texts) THEN
+    NEW.is_shared := false; NEW.share_token := NULL; NEW.share_expires_at := NULL;
+    UPDATE vk_pref_share_links SET revoked_at = now(), revoke_reason = 'content_changed' WHERE document_id = NEW.id AND revoked_at IS NULL;
+    INSERT INTO vk_legal_events (user_id, subject_ref, event_type) VALUES (NEW.user_id, vk__subject_ref(NEW.user_id), 'share_revoked');
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.vk_pref_doc_share_guard() FROM PUBLIC, anon, authenticated;
+
+-- megosztás: lejárat 1–7 nap (alapértelmezés 7); a régi link azonnal megszűnik (tokenrotáció)
+DROP FUNCTION IF EXISTS public.vk_share_preference_document(uuid);
+CREATE OR REPLACE FUNCTION public.vk_share_preference_document(p_document_id uuid, p_days integer DEFAULT 7) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE uid uuid := auth.uid(); tok uuid := gen_random_uuid(); d integer := coalesce(p_days, 7); exp timestamptz;
+BEGIN
+  IF NOT vk_personalization_ok(uid) THEN RAISE EXCEPTION 'personalization_consent_required' USING ERRCODE = '42501'; END IF;
+  IF d < 1 OR d > 7 THEN RAISE EXCEPTION 'invalid_share_expiry' USING ERRCODE = '22023'; END IF;
+  exp := now() + make_interval(days => d);
+  PERFORM 1 FROM work_preference_documents WHERE id = p_document_id AND user_id = uid AND length(generated_text_hu) > 0 FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002'; END IF;
+  DELETE FROM vk_pref_share_links WHERE user_id = uid AND coalesce(revoked_at, expires_at) < now() - interval '90 days';
+  UPDATE vk_pref_share_links SET revoked_at = now(), revoke_reason = 'rotated' WHERE document_id = p_document_id AND revoked_at IS NULL;
+  INSERT INTO vk_pref_share_links (document_id, user_id, token_hash, expires_at) VALUES (p_document_id, uid, vk__pref_share_hash(tok::text), exp);
+  PERFORM set_config('vk.pref_share_rpc', 'on', true);
+  UPDATE work_preference_documents SET is_shared = true, share_token = NULL, share_expires_at = exp WHERE id = p_document_id AND user_id = uid;
+  PERFORM set_config('vk.pref_share_rpc', 'off', true);
+  INSERT INTO vk_legal_events (user_id, subject_ref, event_type, document_code, document_version)
+  VALUES (uid, vk__subject_ref(uid), 'share_consent_given', 'VK-PRIV', vk_current_legal_version('VK-PRIV'));
+  RETURN jsonb_build_object('share_token', tok, 'share_expires_at', exp);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.vk_revoke_preference_share(p_document_id uuid) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE uid uuid := auth.uid();
+BEGIN
+  IF uid IS NULL THEN RAISE EXCEPTION 'not_authenticated' USING ERRCODE = '42501'; END IF;
+  UPDATE vk_pref_share_links SET revoked_at = now(), revoke_reason = 'owner' WHERE document_id = p_document_id AND user_id = uid AND revoked_at IS NULL;
+  PERFORM set_config('vk.pref_share_rpc', 'on', true);
+  UPDATE work_preference_documents SET is_shared = false, share_token = NULL, share_expires_at = NULL
+   WHERE id = p_document_id AND user_id = uid;
+  PERFORM set_config('vk.pref_share_rpc', 'off', true);
+  INSERT INTO vk_legal_events (user_id, subject_ref, event_type)
+  VALUES (uid, vk__subject_ref(uid), 'share_revoked');
+END $$;
+
+REVOKE ALL ON FUNCTION public.vk_share_preference_document(uuid, integer), public.vk_revoke_preference_share(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.vk_share_preference_document(uuid, integer), public.vk_revoke_preference_share(uuid) TO authenticated;
+
+-- megosztott tartalom: lenyomat alapján, élő link + élő megosztás + élő hozzájárulás mellett (aláírás és kimenet változatlan)
+CREATE OR REPLACE FUNCTION public.vk_get_shared_preference_document(p_token uuid)
+RETURNS TABLE (title_hu text, generated_text_hu text, selected_dimension_codes jsonb, updated_at timestamptz, share_expires_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT d.title_hu, d.generated_text_hu, d.selected_dimension_codes, d.updated_at, least(l.expires_at, d.share_expires_at)
+    FROM vk_pref_share_links l
+    JOIN work_preference_documents d ON d.id = l.document_id AND d.user_id = l.user_id
+   WHERE p_token IS NOT NULL AND l.token_hash = vk__pref_share_hash(p_token::text)
+     AND l.revoked_at IS NULL AND l.expires_at > now()
+     AND d.is_shared AND d.share_expires_at IS NOT NULL AND d.share_expires_at > now()
+     AND vk__personalization_active(d.user_id)
+$$;
+REVOKE ALL ON FUNCTION public.vk_get_shared_preference_document(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.vk_get_shared_preference_document(uuid) TO anon, authenticated;
+
+-- link állapota a 404/410 megkülönböztetéséhez: csak az kap 'gone'-t, aki a (valaha érvényes) tokent birtokolja
+CREATE OR REPLACE FUNCTION public.vk_shared_preference_status(p_token uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT CASE
+    WHEN p_token IS NULL THEN 'unknown'
+    WHEN EXISTS (SELECT 1 FROM vk_get_shared_preference_document(p_token)) THEN 'active'
+    WHEN EXISTS (SELECT 1 FROM vk_pref_share_links l WHERE l.token_hash = vk__pref_share_hash(p_token::text)) THEN 'gone'
+    ELSE 'unknown' END
+$$;
+REVOKE ALL ON FUNCTION public.vk_shared_preference_status(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.vk_shared_preference_status(uuid) TO anon, authenticated;
+
+
+
+-- >>>>> supabase/migrations/20261231000210_vedett_karrier_w3_opportunity_reports.sql
+-- =============================================================================
+-- Védett Karrier – W3/F32: munkalehetőség bejelentése (moderációs jelzés) + admin moderációs lista.
+--
+-- ADDITÍV, IDEMPOTENS. Függés: vk_opportunities (Sprint 6 / F1 cutover), 20261229000400_vedett_karrier_admin_pilot
+-- (is_admin, vk_admin_audit, vk_admin_audit_events: target_kind 'opportunity').
+--
+-- - Bejelenteni csak bejelentkezve, csak aktív (nyilvános) lehetőséget lehet; a bejelentő személye a munkáltatónak
+--   SOHA, az adminnak sem jelenik meg (az admin lista nem adja vissza). Fióktörléskor a bejelentés megmarad, azonosító nélkül.
+-- - Duplikáció-védelem: felhasználónként és lehetőségenként egy nyitott bejelentés (részleges egyedi index) → 'duplicate'.
+-- - Sebességkorlát: felhasználónként legfeljebb 5 bejelentés / 24 óra (tranzakciós tanácsadó zárral sorosítva) → 'rate_limited'.
+-- - A bejelentés NEM zárol automatikusan semmit: a döntés az adminé (meglévő moderálási zárolás), naplózottan.
+-- - Kliensszerepkör a táblához közvetlenül nem fér hozzá; csak a SECURITY DEFINER RPC-k.
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS public.vk_opportunity_reports (
+  id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  opportunity_id   uuid        NOT NULL REFERENCES public.vk_opportunities(id) ON DELETE CASCADE,
+  reporter_user_id uuid        REFERENCES auth.users(id) ON DELETE SET NULL,
+  reason           text        NOT NULL CHECK (reason IN ('misleading', 'discriminatory', 'expired', 'scam', 'personal_data', 'other')),
+  details_hu       text        CHECK (details_hu IS NULL OR length(details_hu) <= 1000),
+  status           text        NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'dismissed', 'actioned')),
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  resolved_at      timestamptz,
+  resolved_by      uuid        REFERENCES auth.users(id) ON DELETE SET NULL,
+  resolution_note  text        CHECK (resolution_note IS NULL OR length(resolution_note) <= 500),
+  CONSTRAINT vk_opportunity_reports_resolution CHECK ((status = 'open') = (resolved_at IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS vk_opportunity_reports_open_once ON public.vk_opportunity_reports (opportunity_id, reporter_user_id) WHERE status = 'open';
+CREATE INDEX IF NOT EXISTS vk_opportunity_reports_reporter_idx ON public.vk_opportunity_reports (reporter_user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS vk_opportunity_reports_status_idx ON public.vk_opportunity_reports (status, created_at DESC);
+
+ALTER TABLE public.vk_opportunity_reports ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.vk_opportunity_reports FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.vk_report_opportunity(p_opportunity uuid, p_reason text, p_details text DEFAULT NULL) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE uid uuid := auth.uid(); n integer; det text := nullif(btrim(coalesce(p_details, '')), ''); rid uuid;
+BEGIN
+  IF uid IS NULL THEN RAISE EXCEPTION 'not_authenticated' USING ERRCODE = '42501'; END IF;
+  IF p_reason IS NULL OR p_reason NOT IN ('misleading', 'discriminatory', 'expired', 'scam', 'personal_data', 'other') THEN
+    RAISE EXCEPTION 'invalid_reason' USING ERRCODE = '22023';
+  END IF;
+  IF det IS NOT NULL AND length(det) > 1000 THEN RAISE EXCEPTION 'details_too_long' USING ERRCODE = '22023'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM vk_opportunities o WHERE o.id = p_opportunity AND o.status = 'active' AND o.legacy_archived_at IS NULL) THEN
+    RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('vk_opportunity_report:' || uid::text, 0));
+  IF EXISTS (SELECT 1 FROM vk_opportunity_reports r WHERE r.opportunity_id = p_opportunity AND r.reporter_user_id = uid AND r.status = 'open') THEN
+    RETURN 'duplicate';
+  END IF;
+  SELECT count(*) INTO n FROM vk_opportunity_reports r WHERE r.reporter_user_id = uid AND r.created_at > now() - interval '24 hours';
+  IF n >= 5 THEN RAISE EXCEPTION 'rate_limited' USING ERRCODE = 'P0001'; END IF;
+  INSERT INTO vk_opportunity_reports (opportunity_id, reporter_user_id, reason, details_hu)
+  VALUES (p_opportunity, uid, p_reason, det)
+  ON CONFLICT (opportunity_id, reporter_user_id) WHERE status = 'open' DO NOTHING
+  RETURNING id INTO rid;
+  RETURN CASE WHEN rid IS NULL THEN 'duplicate' ELSE 'created' END;
+END $$;
+
+-- admin: bejelentések listája (a bejelentő azonosítója szándékosan nincs benne)
+CREATE OR REPLACE FUNCTION public.vk_admin_opportunity_reports(p_status text DEFAULT 'open', p_limit integer DEFAULT 200)
+RETURNS TABLE (id uuid, opportunity_id uuid, opportunity_title text, opportunity_status text, reason text, details_hu text, status text,
+  created_at timestamptz, resolved_at timestamptz, resolution_note text, open_for_opportunity bigint)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF NOT is_admin() THEN RAISE EXCEPTION 'vk_admin: csak admin' USING ERRCODE = '42501'; END IF;
+  RETURN QUERY
+  SELECT r.id, r.opportunity_id, coalesce(o.title_override_hu, jr.title_hu), o.status, r.reason, r.details_hu, r.status,
+    r.created_at, r.resolved_at, r.resolution_note,
+    (SELECT count(*) FROM vk_opportunity_reports x WHERE x.opportunity_id = r.opportunity_id AND x.status = 'open')
+  FROM vk_opportunity_reports r JOIN vk_opportunities o ON o.id = r.opportunity_id LEFT JOIN vk_job_roles jr ON jr.id = o.job_role_id
+  WHERE (p_status IS NULL OR p_status = 'all' OR r.status = p_status)
+  ORDER BY (r.status = 'open') DESC, r.created_at DESC, r.id
+  LIMIT least(greatest(coalesce(p_limit, 200), 1), 500);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.vk_admin_resolve_opportunity_report(p_report uuid, p_status text, p_note text DEFAULT NULL) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE cur record;
+BEGIN
+  IF NOT is_admin() THEN RAISE EXCEPTION 'vk_admin: csak admin' USING ERRCODE = '42501'; END IF;
+  IF p_status IS NULL OR p_status NOT IN ('dismissed', 'actioned') THEN RAISE EXCEPTION 'vk_admin: érvénytelen állapot' USING ERRCODE = 'P0001'; END IF;
+  IF p_note IS NOT NULL AND length(p_note) > 500 THEN RAISE EXCEPTION 'vk_admin: túl hosszú megjegyzés' USING ERRCODE = 'P0001'; END IF;
+  SELECT r.id, r.status, r.opportunity_id INTO cur FROM vk_opportunity_reports r WHERE r.id = p_report FOR UPDATE;
+  IF cur.id IS NULL THEN RAISE EXCEPTION 'vk_admin: ismeretlen elem' USING ERRCODE = 'P0001'; END IF;
+  IF cur.status <> 'open' THEN RETURN false; END IF;
+  UPDATE vk_opportunity_reports SET status = p_status, resolved_at = now(), resolved_by = auth.uid(),
+    resolution_note = nullif(btrim(coalesce(p_note, '')), '') WHERE id = p_report;
+  PERFORM vk_admin_audit('report.resolved', 'opportunity', cur.opportunity_id::text, jsonb_build_object('report', p_report, 'status', p_status));
+  RETURN true;
+END $$;
+
+REVOKE ALL ON FUNCTION public.vk_report_opportunity(uuid, text, text), public.vk_admin_opportunity_reports(text, integer),
+  public.vk_admin_resolve_opportunity_report(uuid, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.vk_report_opportunity(uuid, text, text), public.vk_admin_opportunity_reports(text, integer),
+  public.vk_admin_resolve_opportunity_report(uuid, text, text) TO authenticated;
+
+
+
+-- >>>>> supabase/migrations/20261231000300_vedett_karrier_w4_moderation_review.sql
+-- Védett Karrier – W4 / F35: munkáltatói közzétételi folyamat – moderációs visszaküldés, újrabeküldés, előzmények.
+-- ADDITÍV, IDEMPOTENS. Függ: 20261229000400_vedett_karrier_admin_pilot.sql (vk_admin_moderation_holds, vk_admin_audit, is_admin),
+-- 20261212000000_vedett_karrier_vk_employers.sql (vk_employers, vk_opportunities.vk_employer_id).
+--
+-- A meglévő utólagos moderációs modell (F20: admin zárolás indoklással → a nyilvános elem piszkozatba kerül, a zárolás alatt
+-- nem tehető közzé) nem változik. Új elemek:
+--   • vk_opportunities.first_published_at – a „piszkozat” és a „szüneteltetett” (korábban már közzétett) állapot megkülönböztetése;
+--     csak trigger írja, a kliens nem állíthatja (az első közzétételkor rögzül, utána változatlan).
+--   • vk_moderation_review_requests – a munkáltató a visszaküldött (zárolt) elemét javítás után újra moderációra küldi
+--     („moderációra vár”). Csak SECURITY DEFINER függvény írja (tulajdonos + jóváhagyott munkáltató + létező zárolás).
+--   • vk_moderation_events – a munkáltató és az admin által látható moderációs előzmény (zárolás, újrabeküldés, visszaküldés,
+--     feloldás); az admin személye NEM kerül bele (csak a szerep). Csak trigger/függvény írja (append-only).
+--   • vk_admin_moderation_return – admin: visszaküldés javításra új indoklással (a függő újrabeküldés lezárul).
+--   • vk_admin_opportunity_review_page – szerveroldali szűrés + lapozás (legfeljebb 100 sor/oldal) a mobil adminnézethez.
+-- Nem módosul: Védett Család, Védett Útvonal, Tenyésztojás, Védett Helyek; a vk_settings kapuk; a közös profiles tábla.
+
+-- ─── 1. első közzététel időpontja ──────────────────────────────────────────────
+ALTER TABLE public.vk_opportunities ADD COLUMN IF NOT EXISTS first_published_at timestamptz;
+
+CREATE OR REPLACE FUNCTION public.vk_opportunity_first_published()
+RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND OLD.first_published_at IS NOT NULL THEN
+    NEW.first_published_at := OLD.first_published_at;          -- egyszer rögzül, utána nem írható
+  ELSIF NEW.status = 'active' THEN
+    NEW.first_published_at := coalesce(CASE WHEN TG_OP = 'UPDATE' THEN OLD.first_published_at END, now());
+  ELSE
+    NEW.first_published_at := NULL;                              -- kliens nem állíthat be hamis közzétételi időt
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.vk_opportunity_first_published() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_vk_opportunities_first_published ON public.vk_opportunities;
+CREATE TRIGGER trg_vk_opportunities_first_published BEFORE INSERT OR UPDATE ON public.vk_opportunities
+  FOR EACH ROW EXECUTE FUNCTION public.vk_opportunity_first_published();
+
+-- visszamenőleg: a jelenleg aktív lehetőség biztosan közzétett (a korábbi, nem aktív sorokról nem tudjuk – ismeretlen marad: NULL)
+UPDATE public.vk_opportunities SET first_published_at = coalesce(updated_at, created_at, now())
+ WHERE status = 'active' AND first_published_at IS NULL;
+
+-- ─── 2. újrabeküldési kérelmek ─────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.vk_moderation_review_requests (
+  target_kind  text        NOT NULL CHECK (target_kind IN ('job_role', 'opportunity')),
+  target_id    uuid        NOT NULL,
+  note         text        CHECK (note IS NULL OR length(note) <= 500),
+  requested_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL,
+  requested_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (target_kind, target_id)
+);
+ALTER TABLE public.vk_moderation_review_requests ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.vk_moderation_review_requests FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.vk_moderation_review_requests TO authenticated;
+DROP POLICY IF EXISTS vk_mod_review_admin_read ON public.vk_moderation_review_requests;
+CREATE POLICY vk_mod_review_admin_read ON public.vk_moderation_review_requests FOR SELECT TO authenticated USING (public.is_admin());
+DROP POLICY IF EXISTS vk_mod_review_owner_read ON public.vk_moderation_review_requests;
+CREATE POLICY vk_mod_review_owner_read ON public.vk_moderation_review_requests FOR SELECT TO authenticated USING (
+  (target_kind = 'job_role' AND target_id IN (SELECT jr.id FROM public.vk_job_roles jr JOIN public.vk_employers e ON e.id = jr.vk_employer_id WHERE e.owner_user_id = (SELECT auth.uid())))
+  OR (target_kind = 'opportunity' AND target_id IN (SELECT o.id FROM public.vk_opportunities o JOIN public.vk_employers e ON e.id = o.vk_employer_id WHERE e.owner_user_id = (SELECT auth.uid()))));
+
+-- ─── 3. moderációs előzmények (append-only) ────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.vk_moderation_events (
+  id          bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  target_kind text        NOT NULL CHECK (target_kind IN ('job_role', 'opportunity')),
+  target_id   uuid        NOT NULL,
+  event       text        NOT NULL CHECK (event IN ('hold', 'review_requested', 'returned', 'released')),
+  actor_role  text        NOT NULL CHECK (actor_role IN ('admin', 'employer', 'system')),
+  reason      text        CHECK (reason IS NULL OR length(reason) <= 1000),
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS vk_moderation_events_target_idx ON public.vk_moderation_events (target_kind, target_id, created_at DESC);
+ALTER TABLE public.vk_moderation_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.vk_moderation_events FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.vk_moderation_events TO authenticated;
+DROP POLICY IF EXISTS vk_mod_events_admin_read ON public.vk_moderation_events;
+CREATE POLICY vk_mod_events_admin_read ON public.vk_moderation_events FOR SELECT TO authenticated USING (public.is_admin());
+DROP POLICY IF EXISTS vk_mod_events_owner_read ON public.vk_moderation_events;
+CREATE POLICY vk_mod_events_owner_read ON public.vk_moderation_events FOR SELECT TO authenticated USING (
+  (target_kind = 'job_role' AND target_id IN (SELECT jr.id FROM public.vk_job_roles jr JOIN public.vk_employers e ON e.id = jr.vk_employer_id WHERE e.owner_user_id = (SELECT auth.uid())))
+  OR (target_kind = 'opportunity' AND target_id IN (SELECT o.id FROM public.vk_opportunities o JOIN public.vk_employers e ON e.id = o.vk_employer_id WHERE e.owner_user_id = (SELECT auth.uid()))));
+
+CREATE OR REPLACE FUNCTION public.vk_moderation_events_append_only()
+RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN RAISE EXCEPTION 'vk_moderation_events: az előzmény append-only' USING ERRCODE = '42501'; END $$;
+REVOKE ALL ON FUNCTION public.vk_moderation_events_append_only() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_vk_moderation_events_append_only ON public.vk_moderation_events;
+CREATE TRIGGER trg_vk_moderation_events_append_only BEFORE UPDATE ON public.vk_moderation_events
+  FOR EACH ROW EXECUTE FUNCTION public.vk_moderation_events_append_only();
+
+-- zárolás → előzmény; feloldás → a függő újrabeküldés is lezárul
+CREATE OR REPLACE FUNCTION public.vk_moderation_hold_events()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    INSERT INTO vk_moderation_events (target_kind, target_id, event, actor_role, reason) VALUES (NEW.target_kind, NEW.target_id, 'hold', 'admin', NEW.reason);
+    RETURN NEW;
+  ELSIF TG_OP = 'UPDATE' THEN
+    IF NEW.reason IS DISTINCT FROM OLD.reason THEN
+      INSERT INTO vk_moderation_events (target_kind, target_id, event, actor_role, reason) VALUES (NEW.target_kind, NEW.target_id, 'returned', 'admin', NEW.reason);
+    END IF;
+    RETURN NEW;
+  END IF;
+  DELETE FROM vk_moderation_review_requests WHERE target_kind = OLD.target_kind AND target_id = OLD.target_id;
+  INSERT INTO vk_moderation_events (target_kind, target_id, event, actor_role) VALUES (OLD.target_kind, OLD.target_id, 'released', 'admin');
+  RETURN OLD;
+END $$;
+REVOKE ALL ON FUNCTION public.vk_moderation_hold_events() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_vk_moderation_hold_events ON public.vk_admin_moderation_holds;
+CREATE TRIGGER trg_vk_moderation_hold_events AFTER INSERT OR UPDATE OR DELETE ON public.vk_admin_moderation_holds
+  FOR EACH ROW EXECUTE FUNCTION public.vk_moderation_hold_events();
+
+-- törölt munkakör / lehetőség: a hozzá tartozó kérelem és előzmény is törlődik (adattakarékosság, megőrzési futás)
+CREATE OR REPLACE FUNCTION public.vk_moderation_target_cleanup()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE k text := CASE WHEN TG_TABLE_NAME = 'vk_job_roles' THEN 'job_role' ELSE 'opportunity' END;
+BEGIN
+  DELETE FROM vk_moderation_review_requests WHERE target_kind = k AND target_id = OLD.id;
+  DELETE FROM vk_moderation_events WHERE target_kind = k AND target_id = OLD.id;
+  RETURN OLD;
+END $$;
+REVOKE ALL ON FUNCTION public.vk_moderation_target_cleanup() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_vk_job_roles_moderation_cleanup ON public.vk_job_roles;
+CREATE TRIGGER trg_vk_job_roles_moderation_cleanup AFTER DELETE ON public.vk_job_roles
+  FOR EACH ROW EXECUTE FUNCTION public.vk_moderation_target_cleanup();
+DROP TRIGGER IF EXISTS trg_vk_opportunities_moderation_cleanup ON public.vk_opportunities;
+CREATE TRIGGER trg_vk_opportunities_moderation_cleanup AFTER DELETE ON public.vk_opportunities
+  FOR EACH ROW EXECUTE FUNCTION public.vk_moderation_target_cleanup();
+
+-- ─── 4. munkáltató: újrabeküldés moderációra ───────────────────────────────────
+CREATE OR REPLACE FUNCTION public.vk_employer_request_moderation_review(p_kind text, p_target uuid, p_note text DEFAULT NULL)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE emp uuid; st text; n int; note text := nullif(btrim(coalesce(p_note, '')), '');
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'vk_moderation_review: not_authenticated' USING ERRCODE = '42501'; END IF;
+  IF p_kind NOT IN ('job_role', 'opportunity') THEN RAISE EXCEPTION 'vk_moderation_review: invalid_kind' USING ERRCODE = 'P0001'; END IF;
+  IF note IS NOT NULL AND length(note) > 500 THEN RAISE EXCEPTION 'vk_moderation_review: note_too_long' USING ERRCODE = 'P0001'; END IF;
+  IF p_kind = 'job_role' THEN
+    SELECT jr.vk_employer_id, jr.status INTO emp, st FROM vk_job_roles jr WHERE jr.id = p_target FOR UPDATE;
+  ELSE
+    SELECT o.vk_employer_id, o.status INTO emp, st FROM vk_opportunities o WHERE o.id = p_target FOR UPDATE;
+  END IF;
+  -- nem létező és idegen elem ugyanazt a hibát adja (nem szivárogtat létezést)
+  IF emp IS NULL OR NOT EXISTS (SELECT 1 FROM vk_employers e WHERE e.id = emp AND e.owner_user_id = auth.uid() AND e.status = 'approved') THEN
+    RAISE EXCEPTION 'vk_moderation_review: not_owner' USING ERRCODE = '42501';
+  END IF;
+  IF st IN ('archived', 'closed') THEN RAISE EXCEPTION 'vk_moderation_review: archived' USING ERRCODE = 'P0001'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM vk_admin_moderation_holds h WHERE h.target_kind = p_kind AND h.target_id = p_target) THEN
+    RAISE EXCEPTION 'vk_moderation_review: not_held' USING ERRCODE = 'P0001';
+  END IF;
+  INSERT INTO vk_moderation_review_requests (target_kind, target_id, note, requested_by) VALUES (p_kind, p_target, note, auth.uid())
+  ON CONFLICT (target_kind, target_id) DO NOTHING;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n = 0 THEN RETURN false; END IF;
+  INSERT INTO vk_moderation_events (target_kind, target_id, event, actor_role, reason) VALUES (p_kind, p_target, 'review_requested', 'employer', note);
+  PERFORM vk_admin_audit('moderation.review_requested', p_kind, p_target::text, jsonb_build_object('has_note', note IS NOT NULL));
+  RETURN true;
+END $$;
+
+-- ─── 5. admin: visszaküldés javításra (új indoklás) ────────────────────────────
+CREATE OR REPLACE FUNCTION public.vk_admin_moderation_return(p_kind text, p_target uuid, p_reason text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE n int;
+BEGIN
+  IF NOT is_admin() THEN RAISE EXCEPTION 'vk_moderation: csak admin' USING ERRCODE = '42501'; END IF;
+  IF p_kind NOT IN ('job_role', 'opportunity') THEN RAISE EXCEPTION 'vk_moderation: ismeretlen elemtípus' USING ERRCODE = 'P0001'; END IF;
+  IF p_reason IS NULL OR length(btrim(p_reason)) < 10 THEN RAISE EXCEPTION 'vk_moderation: legalább 10 karakteres indoklás szükséges' USING ERRCODE = 'P0001'; END IF;
+  IF length(btrim(p_reason)) > 1000 THEN RAISE EXCEPTION 'vk_moderation: az indoklás túl hosszú' USING ERRCODE = 'P0001'; END IF;
+  UPDATE vk_admin_moderation_holds SET reason = btrim(p_reason), created_by = auth.uid(), created_at = now()
+   WHERE target_kind = p_kind AND target_id = p_target;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n = 0 THEN RAISE EXCEPTION 'vk_moderation: az elem nincs zárolva' USING ERRCODE = 'P0001'; END IF;
+  DELETE FROM vk_moderation_review_requests WHERE target_kind = p_kind AND target_id = p_target;
+  PERFORM vk_admin_audit('moderation.return', p_kind, p_target::text, jsonb_build_object('reason', btrim(p_reason)));
+  RETURN true;
+END $$;
+
+-- ─── 6. admin: lapozott, szerveroldalon szűrt lehetőség-moderálási nézet ───────
+-- p_filter: 'moderalando' (aktív vagy zárolt – alapértelmezés), 'varakozo' (újrabeküldve, moderációra vár), 'mind'
+CREATE OR REPLACE FUNCTION public.vk_admin_opportunity_review_page(p_filter text DEFAULT 'moderalando', p_limit int DEFAULT 25, p_offset int DEFAULT 0)
+RETURNS TABLE (id uuid, title text, status text, employer_name text, employer_status text, job_role_status text, description_hu text, requirements_hu text,
+  application_method text, valid_from date, valid_until date, created_at timestamptz, updated_at timestamptz, hold_reason text, job_role_held boolean,
+  review_requested_at timestamptz, review_note text, total_count bigint)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF NOT is_admin() THEN RAISE EXCEPTION 'vk_admin: csak admin' USING ERRCODE = '42501'; END IF;
+  RETURN QUERY
+  WITH base AS (
+    SELECT o.id, coalesce(o.title_override_hu, jr.title_hu) AS title, o.status, e.organization_name, e.status AS est, jr.status AS jst,
+      o.description_hu, o.requirements_hu, o.application_method, o.valid_from, o.valid_until, o.created_at, o.updated_at,
+      h.reason AS hold_reason,
+      EXISTS (SELECT 1 FROM vk_admin_moderation_holds hj WHERE hj.target_kind = 'job_role' AND hj.target_id = o.job_role_id) AS job_role_held,
+      rr.requested_at, rr.note
+    FROM vk_opportunities o
+    JOIN vk_employers e ON e.id = o.vk_employer_id
+    JOIN vk_job_roles jr ON jr.id = o.job_role_id
+    LEFT JOIN vk_admin_moderation_holds h ON h.target_kind = 'opportunity' AND h.target_id = o.id
+    LEFT JOIN vk_moderation_review_requests rr ON rr.target_kind = 'opportunity' AND rr.target_id = o.id
+    WHERE o.legacy_archived_at IS NULL
+      AND CASE coalesce(p_filter, 'moderalando')
+            WHEN 'mind' THEN true
+            WHEN 'varakozo' THEN rr.requested_at IS NOT NULL
+            ELSE (o.status = 'active' OR h.reason IS NOT NULL)
+          END
+  )
+  SELECT b.id, b.title, b.status, b.organization_name, b.est, b.jst, b.description_hu, b.requirements_hu, b.application_method, b.valid_from, b.valid_until,
+    b.created_at, b.updated_at, b.hold_reason, b.job_role_held, b.requested_at, b.note, count(*) OVER ()
+  FROM base b
+  ORDER BY (b.requested_at IS NOT NULL) DESC, (b.status = 'active') DESC, b.updated_at DESC, b.id
+  LIMIT least(greatest(coalesce(p_limit, 25), 1), 100) OFFSET greatest(coalesce(p_offset, 0), 0);
+END $$;
+
+-- ─── 7. jogok ───────────────────────────────────────────────────────────────────
+REVOKE ALL ON FUNCTION public.vk_employer_request_moderation_review(text, uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.vk_admin_moderation_return(text, uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.vk_admin_opportunity_review_page(text, int, int) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.vk_employer_request_moderation_review(text, uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.vk_admin_moderation_return(text, uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.vk_admin_opportunity_review_page(text, int, int) TO authenticated;
+REVOKE TRUNCATE ON public.vk_moderation_review_requests FROM anon, authenticated;
+REVOKE TRUNCATE ON public.vk_moderation_events FROM anon, authenticated;
+
+
 -- >>>>> migrációs napló (névvel)
 INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES
   ('20261223000000', 'vedett_karrier_expert_validation'),
@@ -2295,13 +3021,18 @@ INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES
   ('20261229000500', 'vedett_karrier_f21_security_hardening'),
   ('20261230000000', 'vedett_karrier_employer_profile_edit'),
   ('20261230000001', 'vedett_karrier_validation_search_bulk'),
-  ('20261230000200', 'vedett_karrier_truncate_hardening');
+  ('20261230000200', 'vedett_karrier_truncate_hardening'),
+  ('20261231000000', 'vedett_karrier_launch_mode'),
+  ('20261231000010', 'vedett_karrier_w1_security_hardening'),
+  ('20261231000200', 'vedett_karrier_w3_share_token_hash'),
+  ('20261231000210', 'vedett_karrier_w3_opportunity_reports'),
+  ('20261231000300', 'vedett_karrier_w4_moderation_review');
 
 -- >>>>> beépített utóellenőrzés: bármely eltérés esetén a teljes tranzakció visszagörget
 DO $vkpost$
 DECLARE v_missing int; v_norls text; v_open int; v_mode text;
 BEGIN
-  SELECT count(*) INTO v_missing FROM unnest(ARRAY['20261223000000','20261223000100','20261223000200','20261229000000','20261229000200','20261229000300','20261229000400','20261229000500','20261230000000','20261230000001','20261230000200']) x(v)
+  SELECT count(*) INTO v_missing FROM unnest(ARRAY['20261223000000','20261223000100','20261223000200','20261229000000','20261229000200','20261229000300','20261229000400','20261229000500','20261230000000','20261230000001','20261230000200','20261231000000','20261231000010','20261231000200','20261231000210','20261231000300']) x(v)
    WHERE NOT EXISTS (SELECT 1 FROM supabase_migrations.schema_migrations m WHERE m.version = x.v AND coalesce(m.name, '') <> '');
   IF v_missing > 0 THEN RAISE EXCEPTION 'postcheck: % delta-verzió hiányzik a naplóból', v_missing; END IF;
   SELECT string_agg(c.relname, ',') INTO v_norls FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace

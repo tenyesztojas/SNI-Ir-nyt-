@@ -83,9 +83,13 @@ test('F36 + motor: a munkáltatói „nem tudom” ismeretlen marad (nincs ért�
   const res = computeCompatibility(pref as any, [] as any, [sub])
   assert.equal(res[0].status, 'UNKNOWN')
   assert.equal(categorize(res[0]), 'UNKNOWN_CONDITION')
-  // ha valaki tévesen nullát tárolna, az a legkisebb terhelésként (nem ismeretlenként) jelenne meg – ezért a nullát a motor nem kaphatja
-  const withZero = computeCompatibility(pref as any, [{ id: 'x', job_role_id: 'jr', sub_dimension_code: 'env_noise', ordinal_value: 0, categorical_value: null, boolean_value: null, frequency_value: null, data_source: 'SELF_REPORTED' }] as any, [sub])
-  assert.notEqual(withZero[0].status, 'UNKNOWN', 'kontroll: a nulla NEM ismeretlen – ezért kell az értéksort törölni')
+  // kontroll: egy tárolt (tartományon belüli) érték valódi összevetést ad, nem ismeretlent – ezért a „Nem tudjuk” az értéksort törli,
+  // nem helyettesítő értéket ír (a tartományon kívüli 0-t a motor a W3/F33 javítás óta szintén ismeretlennek veszi)
+  const storedRow = { id: 'x', job_role_id: 'jr', sub_dimension_code: 'env_noise', ordinal_value: 4, categorical_value: null, boolean_value: null, frequency_value: null, data_source: 'SELF_REPORTED' }
+  const stored = computeCompatibility(pref as any, [storedRow] as any, [sub])
+  assert.notEqual(stored[0].status, 'UNKNOWN', 'kontroll: tárolt érték esetén van összevetés – ezért kell az értéksort törölni')
+  const outOfRange = computeCompatibility(pref as any, [{ ...(storedRow as any), ordinal_value: 0 }] as any, [sub])
+  assert.equal(outOfRange[0].status, 'UNKNOWN', 'tartományon kívüli 0 → ismeretlen, soha nem a legkisebb terhelés')
   const ov = explainAll(res, [sub], { source: 'employer', employerUnknown: new Map([['env_noise', 'dont_know']]) } as any)
   const f = ov.findings.find(x => x.subDimensionCode === 'env_noise')!
   assert.ok(f, 'a megállapítás létezik')

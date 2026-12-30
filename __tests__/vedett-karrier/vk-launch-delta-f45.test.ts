@@ -40,6 +40,10 @@ test('visszafelé-kompatibilitás: a valódi delta tiszta; a kapu megfogja a rom
   for (const bad of ['ALTER TABLE public.t DROP COLUMN x;', 'DROP TABLE public.t;', 'ALTER TABLE t RENAME COLUMN a TO b;', 'ALTER TABLE t ALTER COLUMN a TYPE int;', 'ALTER TABLE t ALTER COLUMN a SET NOT NULL;', 'DELETE FROM public.t;'])
     assert.ok(compatibilityViolations(bad).length > 0, bad)
   assert.deepEqual(compatibilityViolations('CREATE FUNCTION f() RETURNS void AS $$ BEGIN DELETE FROM t; END $$ LANGUAGE plpgsql;'), [], 'függvénytörzs nem telepítéskori törlés')
+  assert.deepEqual(compatibilityViolations('DROP FUNCTION IF EXISTS public.f(uuid); CREATE OR REPLACE FUNCTION public.f(p_id uuid, p_days integer DEFAULT 7) RETURNS int AS $$ SELECT 1 $$ LANGUAGE sql;'), [], 'DEFAULT-os bővítés kompatibilis')
+  assert.match(compatibilityViolations('DROP FUNCTION IF EXISTS public.f(uuid); CREATE FUNCTION public.f(p_id uuid, p_days integer) RETURNS int AS $$ SELECT 1 $$ LANGUAGE sql;').join(), /kompatibilis újralétrehozás nélkül/)
+  assert.match(compatibilityViolations('DROP FUNCTION public.f(uuid);').join(), /kompatibilis újralétrehozás nélkül/)
+  assert.match(compatibilityViolations('DROP FUNCTION public.f(uuid); CREATE FUNCTION public.f(p_id text) RETURNS int AS $$ SELECT 1 $$ LANGUAGE sql;').join(), /kompatibilis/)
 })
 
 test('futtatók: Linux és Windows is az A szakasz állapotán próbálja a deltát, utána telepíti a migrációkat', () => {
