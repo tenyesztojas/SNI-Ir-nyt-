@@ -6,7 +6,7 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import { isKarrierPersonalOpen, KARRIER_PERSONAL_CLOSED_MESSAGE } from '@/lib/vedett-karrier/legal/gate'
+import { isKarrierPersonalOpen, isKarrierPilotOpen, KARRIER_PERSONAL_CLOSED_MESSAGE } from '@/lib/vedett-karrier/legal/gate'
 import { PILOT_ROLE_HU, PILOT_STATUS_HU, type PilotRole, type PilotStatus } from '@/lib/vedett-karrier/pilot/model'
 import { VkPilotFeedbackForm, VkPilotLeaveButton, VkPilotRedeemForm } from '@/components/vedett-karrier/pilot/VkPilotParticipant'
 
@@ -23,7 +23,7 @@ export default async function VkPilotPage({ searchParams }: { searchParams: Prom
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(`/belepes?next=${encodeURIComponent('/vedett-karrier/pilot' + (token ? `?meghivo=${token}` : ''))}`)
 
-  if (!isKarrierPersonalOpen()) {
+  if (!isKarrierPersonalOpen() || !isKarrierPilotOpen()) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-8 space-y-4">
         <h1 className="text-2xl font-bold text-gray-900">Védett Karrier pilot</h1>

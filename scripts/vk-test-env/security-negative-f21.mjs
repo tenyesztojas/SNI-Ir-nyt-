@@ -96,6 +96,8 @@ const REGISTRY = {
   // F16–F24 (integráció): célzott esetek a C és N szakaszban
   vk_development_steps: 'personal', vk_saved_opportunities: 'personal', vk_admin_audit_events: 'admin', vk_admin_moderation_holds: 'admin',
   vk_employer_profile_requests: 'employer', vk_employer_profile_events: 'employer',
+  // F39 (W1): üzemmód-állapot – kliensről nem olvasható/írható; célzott esetek: scripts/vk-test-env/w1-launch-mode-db-test.mjs
+  vk_launch_mode_state: 'admin',
   employers: 'legacy',
 }
 const KNOWN_NON_PREFIX = Object.keys(REGISTRY).filter((t) => !/^(vk_|vkmm_)/.test(t))
@@ -109,6 +111,7 @@ const REVIEWED_ANON_DEFINER = {
   vk_get_shared_preference_document: 'lejáró, visszavonható token; hozzájárulás-visszavonás után üres',
   vk_share_preference_document: 'anon hívónál personalization_consent_required (42501) – M3/G-ellenőrzés',
   vk_revoke_preference_share: 'anon hívónál not_authenticated (42501) – G-ellenőrzés',
+  vk_launch_mode: 'F39: csak az üzemmód neve (nyilvános health/orchestrator); írás csak vk_admin_set_launch_mode-dal (w1-launch-mode-db-test)',
 }
 
 let seekerA, seekerB, stranger, seekerNC, seekerW, empA, empB, empP, empS, expert, adm, delU, delEmp, delExp

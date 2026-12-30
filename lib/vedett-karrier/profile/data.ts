@@ -11,6 +11,7 @@ import type { SavedDimensionRow } from './types'
 import { computeCompletionPct } from './completion'
 import { computeProfileVersionHash } from './hash.server'
 import { VKMM_SEED } from '../seed/vkmm-seed'
+import { vkLogError } from '@/lib/vedett-karrier/log/safe-log'
 
 const TOTAL_SUB_DIM_COUNT = VKMM_SEED.subDimensions.length // 51
 
@@ -52,7 +53,7 @@ export async function getOrCreateCareerProfile(userId: string): Promise<{
     .single()
 
   if (error || !created) {
-    console.error('[VK] career_profile creation failed:', error?.message)
+    vkLogError('career_profile creation failed', error)
     return null
   }
 
@@ -90,7 +91,7 @@ export async function loadSavedDimensions(careerProfileId: string): Promise<Save
     .eq('career_profile_id', careerProfileId)
 
   if (error) {
-    console.error('[VK] loadSavedDimensions error:', error.message)
+    vkLogError('loadSavedDimensions error', error)
     return []
   }
 
@@ -172,7 +173,7 @@ export async function upsertDimensionPreference(input: UpsertDimensionInput): Pr
     )
 
   if (error) {
-    console.error('[VK] upsertDimensionPreference error:', error.message)
+    vkLogError('upsertDimensionPreference error', error)
     // DB trigger error (validation) – return user-friendly message, not raw SQL
     if (error.message.includes('validate_career_profile')) {
       return { error: 'A megadott értékek nem érvényesek erre a dimenzióra.' }

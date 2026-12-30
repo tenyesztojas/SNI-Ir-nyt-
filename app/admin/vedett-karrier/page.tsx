@@ -5,11 +5,14 @@
  */
 import Link from 'next/link'
 import { requireVkAdmin } from '../../../lib/vedett-karrier/admin/guard'
-import { getKarrierOverview } from '../../../lib/vedett-karrier/admin/data'
+import { getKarrierOverview, getLaunchModeStatus } from '../../../lib/vedett-karrier/admin/data'
 import { ANOMALY_HU, SETTING_HU } from '../../../lib/vedett-karrier/admin/model'
 import { employerStatusLabelHu } from '../../../lib/vedett-karrier/employer/status'
 import { PILOT_STATUS_HU, isPilotStatus } from '../../../lib/vedett-karrier/pilot/model'
 import { isKarrierPersonalOpen } from '../../../lib/vedett-karrier/legal/gate'
+import { isEmployerRegistrationOpen } from '../../../lib/vedett-karrier/employer/registration-gate'
+import { CAPABILITIES, CAPABILITY_HU, LAUNCH_MODES, LAUNCH_MODE_HU, LAUNCH_MODE_REASON_MIN, getServerLaunchState, isLaunchMode } from '../../../lib/vedett-karrier/gates/launch-gate'
+import VkAdminActionButton from '../../../components/vedett-karrier/admin/VkAdminActionButton'
 import VkAdminShell, { Stat, formatDateHu } from '../../../components/vedett-karrier/admin/VkAdminShell'
 
 export const dynamic = 'force-dynamic'
@@ -20,11 +23,13 @@ const JOB_HU: Record<string, string> = { draft: 'piszkozat', active: 'aktív', a
 
 export default async function AdminVkHomePage() {
   await requireVkAdmin()
-  const o = await getKarrierOverview()
+  const [o, lm] = await Promise.all([getKarrierOverview(), getLaunchModeStatus()])
+  const srv = getServerLaunchState()
+  const modeHu = (m: string | null | undefined) => (m && isLaunchMode(m) ? LAUNCH_MODE_HU[m] : 'ismeretlen (zártnak számít)')
   const anomalies = Object.entries(o.anomalies ?? {}).filter(([, n]) => Number(n) > 0)
   const envGates = [
     { label: 'Személyes funkciók (alkalmazásszintű kapu)', on: isKarrierPersonalOpen() },
-    { label: 'Munkáltatói regisztráció (alkalmazásszintű kapu)', on: process.env.VERCEL_ENV !== 'production' && process.env.VK_EMPLOYER_REGISTRATION_OPEN === 'true' },
+    { label: 'Munkáltatói regisztráció (alkalmazásszintű kapu)', on: isEmployerRegistrationOpen() },
   ]
 
   return (
@@ -92,6 +97,55 @@ export default async function AdminVkHomePage() {
           {Object.entries(o.pilots ?? {}).length === 0 ? 'Nincs pilot.' : Object.entries(o.pilots).map(([s, n]) => `${isPilotStatus(s) ? PILOT_STATUS_HU[s] : s}: ${n}`).join(' · ')}
         </p>
         <p className="text-sm"><Link className="underline" href="/admin/vedett-karrier/pilotok">Pilotok kezelése</Link></p>
+      </section>
+
+      <section aria-labelledby="h-mode" className="space-y-3" data-testid="vk-admin-launch-mode">
+        <h2 id="h-mode" className="text-lg font-bold text-gray-900">Üzemmód (központi funkciókapu)</h2>
+        <p className="text-sm text-gray-800">
+          Adatbázis-üzemmód: <strong data-testid="vk-launch-mode-db">{lm ? modeHu(lm.mode) : 'nem elérhető (zártnak számít)'}</strong>
+          {' · '}Alkalmazás-üzemmód: <strong data-testid="vk-launch-mode-server">{modeHu(srv.configured)}</strong>
+          {srv.production && <> (production: legfeljebb {modeHu(srv.ceiling)})</>}
+        </p>
+        <p className="text-xs text-gray-700">
+          Az üzemmód csak szűkíthet: egy funkció akkor él, ha a régi kapcsoló, az alkalmazás-üzemmód ÉS az adatbázis-üzemmód is engedi.
+          {lm?.updated_at && <> Utolsó módosítás: {formatDateHu(lm.updated_at)}{lm.updated_by_label ? ` (${lm.updated_by_label})` : ''}.</>}
+        </p>
+        <table className="w-full text-sm">
+          <caption className="sr-only">Funkciók az üzemmód szerint</caption>
+          <thead><tr className="text-left text-xs text-gray-700"><th scope="col" className="py-1 pr-3">Funkció</th><th scope="col" className="py-1 pr-3">Alkalmazás</th><th scope="col" className="py-1">Adatbázis-üzemmód</th></tr></thead>
+          <tbody>
+            {CAPABILITIES.map(c => (
+              <tr key={c} className="border-t border-gray-100">
+                <td className="py-1 pr-3">{CAPABILITY_HU[c]}</td>
+                <td className="py-1 pr-3" data-testid={`vk-cap-server-${c}`}>{srv.capabilities[c] ? 'nyitva' : 'zárva'}</td>
+                <td className="py-1" data-testid={`vk-cap-db-${c}`}>{lm ? (lm.capabilities?.[c] ? 'engedi' : 'zárva') : '–'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {lm && (
+          <details className="rounded-xl border border-gray-200 bg-white p-3">
+            <summary className="cursor-pointer text-sm font-semibold text-gray-900">Adatbázis-üzemmód módosítása</summary>
+            <p className="mt-2 text-xs text-gray-700">
+              A váltás naplózódik. A szigorúbb üzemmód és a vészhelyzeti korlátozás azonnal szűkít; tágabb üzemmód önmagában semmit nem nyit meg,
+              amíg a régi kapcsolók zártak (productionben zártak).
+            </p>
+            <ul className="mt-2 space-y-2">
+              {LAUNCH_MODES.filter(m => m !== lm.mode).map(m => (
+                <li key={m}>
+                  <VkAdminActionButton
+                    request={{ kind: 'launch_mode', mode: m, reason: '' }}
+                    label={`Váltás: ${LAUNCH_MODE_HU[m]}`}
+                    variant={m === 'EMERGENCY_RESTRICTED' ? 'danger' : 'neutral'}
+                    confirmText={`Biztosan „${LAUNCH_MODE_HU[m]}” üzemmódra váltasz? A művelet naplózódik.`}
+                    reason={{ field: 'reason', label: 'Indoklás (kötelező)', min: LAUNCH_MODE_REASON_MIN, max: 500 }}
+                    testId={`vk-launch-mode-to-${m}`}
+                  />
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </section>
 
       <section aria-labelledby="h-tech" className="space-y-3">

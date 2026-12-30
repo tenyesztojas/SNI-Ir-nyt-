@@ -11,11 +11,14 @@
  * A jogi fázis után ezt a modult kell bővíteni (feltételverzió + elfogadás rögzítése).
  */
 
+// F39: a döntést a központi kapu hozza (régi kapcsoló ÉS üzemmód ÉS production-plafon); API változatlan.
+import { isKarrierCapabilityOpen } from '../gates/launch-gate.ts'
+
 type Env = Record<string, string | undefined>
 
 export function isEmployerRegistrationOpen(env: Env = process.env): boolean {
-  if (env.VERCEL_ENV === 'production') return false
-  return env.VK_EMPLOYER_REGISTRATION_OPEN === 'true'
+  if (env.VERCEL_ENV === 'production') return false   // védelmi mélység: a központi kapu is zár, ez a sor kódszinten is rögzíti
+  return isKarrierCapabilityOpen('employer_registration', env)
 }
 
 export const EMPLOYER_REGISTRATION_CLOSED_MESSAGE =
