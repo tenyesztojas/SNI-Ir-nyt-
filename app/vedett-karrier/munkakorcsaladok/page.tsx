@@ -6,11 +6,16 @@
 
 import { getAllJobFamilies } from '@/lib/vedett-karrier/families/data'
 import Link from 'next/link'
+import { karrierPublicMetadata } from '@/lib/vedett-karrier/seo'
 import { Suspense } from 'react'
 import { KarrierFlowNav, KarrierNextStep, KarrierWhy } from '@/components/vedett-karrier/KarrierFlowNav'
 import { KarrierLoading } from '@/components/vedett-karrier/KarrierStatus'
 
-export const metadata = { title: 'Munkakörtípusok' }
+export const metadata = karrierPublicMetadata({
+  title: 'Munkakörtípusok',
+  description: 'Fedezd fel, milyen feladatok tartoznak a különböző munkakörtípusokhoz a Védett Karrierben. Bejelentkezés nélkül is böngészhető.',
+  path: '/vedett-karrier/munkakorcsaladok',
+})
 
 export const dynamic = 'force-dynamic'
 

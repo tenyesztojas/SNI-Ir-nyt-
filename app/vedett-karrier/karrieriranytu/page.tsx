@@ -105,7 +105,7 @@ async function CompassBody({ userId, view, hiba }: { userId: string; view: ViewK
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-700 mb-1">Képességek</h3>
             <p className="text-xs">{data.input.userSkills.length} képességet jelöltél.</p>
-            <Link href="/vedett-karrier/kepessegek" className="text-xs font-medium text-teal-800 underline">Képességtérkép</Link>
+            <Link href="/vedett-karrier/kepessegek" className="inline-flex min-h-6 items-center text-xs font-medium text-teal-800 underline">Képességtérkép</Link>
           </div>
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-700 mb-1">Munkakörnyezeti preferenciák</h3>
@@ -114,7 +114,7 @@ async function CompassBody({ userId, view, hiba }: { userId: string; view: ViewK
                 <li key={p.code}><strong className="font-semibold">{p.name}:</strong> {p.text}{p.important ? ' (fontos neked)' : ''}</li>
               ))}</ul>
             )}
-            <Link href="/vedett-karrier/munkaprofil" className="text-xs font-medium text-teal-800 underline">Munkaprofil</Link>
+            <Link href="/vedett-karrier/munkaprofil" className="inline-flex min-h-6 items-center text-xs font-medium text-teal-800 underline">Munkaprofil</Link>
           </div>
         </div>
       </section>

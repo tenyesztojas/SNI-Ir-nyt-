@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { useFormState, useFormStatus } from 'react-dom'
 import { acceptKarrierTerms, givePersonalizationConsent, withdrawPersonalizationConsent } from './actions'
+import { WITHDRAW_DELETES_HU, WITHDRAW_KEEPS_HU } from '@/lib/vedett-karrier/onboarding/progress'
 
 type State = { error: string } | null
 const BTN = 'mt-3 rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60'
@@ -54,12 +55,32 @@ export function PersonalizationForm({ next }: { next: string }) {
 export function WithdrawForm() {
   const [s, act] = useFormState(withdrawPersonalizationConsent, null)
   return (
-    <form action={act} className="rounded-xl border border-gray-200 bg-white p-5">
-      <p className="text-sm text-gray-700">
-        A visszavonással a munkaprofilod, képességeid, érdeklődésed, eredményeid és preferencialapjaid (a megosztási linkekkel együtt) törlődnek.
-      </p>
-      <Err s={s} />
-      <Submit label="Hozzájárulás visszavonása és adataim törlése" />
-    </form>
+    <section id="adataim-torlese" aria-labelledby="vk-withdraw-h" className="scroll-mt-20 rounded-xl border border-red-200 bg-white p-5">
+      <h2 id="vk-withdraw-h" className="text-base font-semibold text-gray-900">Hozzájárulás visszavonása és a Karrier-adataim törlése</h2>
+      <form action={act} className="mt-2">
+        <p className="text-sm text-gray-700">A visszavonással azonnal és véglegesen törlődik:</p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-gray-700">
+          {WITHDRAW_DELETES_HU.map(t => <li key={t}>{t}</li>)}
+        </ul>
+        <p className="mt-3 text-sm text-gray-700">Megmarad:</p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-gray-700">
+          {WITHDRAW_KEEPS_HU.map(t => <li key={t}>{t}</li>)}
+        </ul>
+        <p className="mt-3 text-sm text-gray-700">Később újra bekapcsolhatod a személyre szabást, de a törölt válaszokat nem tudjuk visszaállítani.</p>
+        <label className="mt-3 flex items-start gap-3 text-sm text-gray-800">
+          <input type="checkbox" name="confirm" value="1" required className="mt-1 h-5 w-5 shrink-0" />
+          <span>Értem, hogy a fenti Karrier-adataim véglegesen törlődnek.</span>
+        </label>
+        <Err s={s} />
+        <button type="submit" className="mt-3 rounded-full border-2 border-red-700 bg-white px-5 py-2 text-sm font-semibold text-red-800 hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800">
+          <WithdrawLabel />
+        </button>
+      </form>
+    </section>
   )
+}
+
+function WithdrawLabel() {
+  const { pending } = useFormStatus()
+  return <>{pending ? 'Törlés folyamatban…' : 'Hozzájárulás visszavonása és adataim törlése'}</>
 }

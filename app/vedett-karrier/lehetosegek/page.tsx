@@ -13,6 +13,7 @@
  */
 
 import Link from 'next/link'
+import { karrierPublicMetadata } from '@/lib/vedett-karrier/seo'
 import { loadOpportunityCatalog, loadOpportunityViewer } from '@/lib/vedett-karrier/discovery/opportunity-data'
 import {
   parseOpportunityFilters, searchOpportunities, hasActiveFilters, filtersToSearch, freshnessOf, formatDateHu, parsePage, paginateOutcome,
@@ -24,10 +25,11 @@ import SaveOpportunityForm from '@/components/vedett-karrier/discovery/SaveOppor
 import { KarrierFlowNav, KarrierNextStep } from '@/components/vedett-karrier/KarrierFlowNav'
 
 export const dynamic = 'force-dynamic'
-export const metadata = {
-  title: 'Munkalehetőségek – Védett Karrier',
-  description: 'Munkáltatók által feltöltött munkalehetőségek a Védett Karrierben.',
-}
+export const metadata = karrierPublicMetadata({
+  title: 'Munkalehetőségek',
+  description: 'Munkáltatók által feltöltött munkalehetőségek a Védett Karrierben, a munkakörnyezet valódi körülményeivel. Nincs rangsor és pontszám.',
+  path: '/vedett-karrier/lehetosegek',
+})
 
 const SUB = new Map(VKMM_SUB_DIMENSIONS.map(s => [s.code, s]))
 const locLabel = (v: string) => SUB.get('location_type')?.categorical_labels?.[v] ?? v

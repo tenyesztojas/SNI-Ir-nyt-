@@ -129,6 +129,10 @@ export interface WizardInitData {
   subDimensions: VkmmSubDimension[]
   savedRows: SavedDimensionRow[]
   completionPct: number
+  /** F29: melyik résznél nyíljon meg a varázsló (0-alapú; `?resz=` vagy az első megválaszolatlan rész). */
+  initialDimIdx?: number
+  /** F29: a varázsló a korábbi megszakítás helyén folytatódik (tájékoztató üzenethez). */
+  resumed?: boolean
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

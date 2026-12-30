@@ -13,7 +13,8 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { isKarrierPersonalizationActive } from '@/lib/vedett-karrier/legal/consent'
 import { sanitizeReturnTo } from '@/lib/vedett-karrier/returnTo'
-import { parsePlanStep, PLAN_STATUSES, UUID_RE, swapTarget, type PlanStatus } from './plan'
+import { parsePlanStep, parsePlanFilter, PLAN_STATUSES, UUID_RE, swapTarget, type PlanStatus } from './plan'
+import { loadOpportunitiesByIds } from './opportunity-data'
 
 const PLAN_PATH = '/vedett-karrier/karrieriranytu/fejlodesi-terv'
 const SAVED_PATH = '/vedett-karrier/karrieriranytu/mentett-lehetosegek'
@@ -28,6 +29,11 @@ async function requireOwner(next: string) {
 
 const str = (fd: FormData, k: string) => { const v = fd.get(k); return typeof v === 'string' ? v : '' }
 const back = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params).toString()}`
+/** F30: a terv állapotszűrője (`allapot`) megmarad a művelet utáni visszairányításkor. */
+const planBack = (fd: FormData, params: Record<string, string>) => {
+  const f = parsePlanFilter(str(fd, 'allapot'))
+  return back(PLAN_PATH, f === 'osszes' ? params : { ...params, allapot: f })
+}
 
 // ─── Fejlődési terv ───────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -55,10 +61,12 @@ export async function updatePlanStep(fd: FormData): Promise<void> {
   if (!parsed.ok) redirect(back(PLAN_PATH, { hiba: parsed.error }))
   const patch: Record<string, unknown> = { title_hu: parsed.data.title, note_hu: parsed.data.note ?? null }
   if (parsed.data.status) patch.status = parsed.data.status
+  // F30: a kapcsolódó munkatípus is szerkeszthető – csak ha az űrlap küldi a mezőt (különben változatlan marad)
+  if (fd.has('family')) patch.job_family_slug = parsed.data.family ?? null
   const { data, error } = await supabase.from('vk_development_steps').update(patch).eq('id', id).eq('user_id', user.id).select('id')
   if (error || !data?.length) redirect(back(PLAN_PATH, { hiba: 'A lépést nem sikerült módosítani.' }))
   revalidatePath(PLAN_PATH)
-  redirect(back(PLAN_PATH, { ok: 'modositva' }))
+  redirect(planBack(fd, { ok: 'modositva' }))
 }
 
 export async function setPlanStepStatus(fd: FormData): Promise<void> {
@@ -68,7 +76,7 @@ export async function setPlanStepStatus(fd: FormData): Promise<void> {
   const { data, error } = await supabase.from('vk_development_steps').update({ status }).eq('id', id).eq('user_id', user.id).select('id')
   if (error || !data?.length) redirect(back(PLAN_PATH, { hiba: 'Az állapotot nem sikerült menteni.' }))
   revalidatePath(PLAN_PATH)
-  redirect(back(PLAN_PATH, { ok: 'allapot' }))
+  redirect(planBack(fd, { ok: status === 'done' ? 'kesz' : 'allapot' }))
 }
 
 export async function movePlanStep(fd: FormData): Promise<void> {
@@ -85,7 +93,7 @@ export async function movePlanStep(fd: FormData): Promise<void> {
     await supabase.from('vk_development_steps').update({ position: pb }).eq('id', b.id).eq('user_id', user.id)
   }
   revalidatePath(PLAN_PATH)
-  redirect(back(PLAN_PATH, { ok: 'sorrend' }))
+  redirect(planBack(fd, { ok: 'sorrend' }))
 }
 
 export async function deletePlanStep(fd: FormData): Promise<void> {
@@ -94,7 +102,7 @@ export async function deletePlanStep(fd: FormData): Promise<void> {
   if (!UUID_RE.test(id)) redirect(back(PLAN_PATH, { hiba: 'Ismeretlen lépés.' }))
   await supabase.from('vk_development_steps').delete().eq('id', id).eq('user_id', user.id)
   revalidatePath(PLAN_PATH)
-  redirect(back(PLAN_PATH, { ok: 'torolve' }))
+  redirect(planBack(fd, { ok: 'torolve' }))
 }
 
 export async function clearPlan(fd: FormData): Promise<void> {
@@ -142,4 +150,21 @@ export async function updateSavedNote(fd: FormData): Promise<void> {
   await supabase.from('vk_saved_opportunities').update({ note_hu: note || null }).eq('opportunity_id', id).eq('user_id', user.id)
   revalidatePath(SAVED_PATH)
   redirect(back(SAVED_PATH, { ok: 'megjegyzes' }))
+}
+
+/**
+ * F30: a már nem elérhető (lezárt / visszavont) lehetőségek eltávolítása a mentettek közül egy lépésben.
+ * Csak a hívó saját mentéseit érinti (RLS + user_id szűrés); az elérhetőséget ugyanaz a nyilvános katalógus dönti el,
+ * amelyből a lista is épül – ami ott nem látszik, az kerül törlésre.
+ */
+export async function removeUnavailableSaved(fd: FormData): Promise<void> {
+  const { supabase, user } = await requireOwner(SAVED_PATH)
+  if (str(fd, 'confirm') !== '1') redirect(back(SAVED_PATH, { hiba: 'Az eltávolításhoz jelöld be a megerősítést.' }))
+  const { data } = await supabase.from('vk_saved_opportunities').select('opportunity_id').eq('user_id', user.id)
+  const ids = ((data ?? []) as { opportunity_id: string }[]).map(r => r.opportunity_id)
+  const visible = new Set((await loadOpportunitiesByIds(ids)).map(i => i.id))
+  const gone = ids.filter(id => !visible.has(id))
+  if (gone.length) await supabase.from('vk_saved_opportunities').delete().eq('user_id', user.id).in('opportunity_id', gone)
+  revalidatePath(SAVED_PATH)
+  redirect(back(SAVED_PATH, { ok: 'nem-elerhetok-torolve' }))
 }
