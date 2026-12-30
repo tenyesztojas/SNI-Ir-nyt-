@@ -17,7 +17,7 @@
   Viselkedési különbség a régi kóddal: a megosztási link token csak lenyomatként tárolódik, ezért a régi felület linket nem
   tud megjeleníteni. Productionben a megosztás zárt funkció, így ez felhasználót nem érint.
 - REVOKE: a delta saját új objektumai, továbbá (W1/F41) az anon szerep írásjoga (INSERT/UPDATE/DELETE/TRUNCATE) a meglévő vk_
-  táblákon és a meglévő vk_ táblák TRUNCATE-joga. A production kód anonként nem ír vk_ táblába és nem ad ki TRUNCATE-et
+  táblákon, valamint a meglévő vk_ táblák TRUNCATE-, REFERENCES- és TRIGGER-joga (anon, authenticated). A production kód anonként nem ír vk_ táblába, és egyiket sem használja
   (W1 RLS-audit, SECURITY_EVIDENCE.md).
 - Próbafuttatás (`launch-delta-rehearsal.mjs`): a valódi generált fájl a production A szakasz állapotán, negatív próbákkal.
 - Nyitott tétel: a régi kód **futásidejű** smoke-ja az új sémán productionben a telepítés 11. lépése (helyben nem futott
