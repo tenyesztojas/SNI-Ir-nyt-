@@ -27,8 +27,9 @@ type OppStatus = 'draft' | 'active' | 'closed'
 function canActivate(status: OppStatus): boolean {
   return status === 'draft'
 }
+// W4/F35: az archiválás (closed) piszkozatból is lehetséges (data.closeOpportunity: draft | active → closed)
 function canClose(status: OppStatus): boolean {
-  return status === 'active'
+  return status === 'active' || status === 'draft'
 }
 function canEdit(status: OppStatus): boolean {
   return status !== 'closed'
@@ -44,9 +45,9 @@ describe('Opportunity status lifecycle', () => {
     assert.equal(canActivate('closed'), false)
   })
 
-  it('csak active zárható le', () => {
+  it('aktív és piszkozat archiválható (lezárható), lezárt nem', () => {
     assert.equal(canClose('active'), true)
-    assert.equal(canClose('draft'),  false)
+    assert.equal(canClose('draft'),  true)
     assert.equal(canClose('closed'), false)
   })
 

@@ -68,7 +68,7 @@ export default async function VkEmployerRegistrationPage() {
         )}
 
         <p className="text-xs text-gray-500 text-center mt-6">
-          <Link href="/vedett-karrier" className="underline">Vissza a Védett Karrier főoldalára</Link>
+          <Link href="/vedett-karrier" className="underline inline-flex min-h-[24px] items-center">Vissza a Védett Karrier főoldalára</Link>
         </p>
       </div>
     </div>

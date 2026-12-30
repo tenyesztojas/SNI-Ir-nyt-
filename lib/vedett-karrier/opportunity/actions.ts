@@ -26,6 +26,7 @@ import {
   closeOpportunity as dbClose,
   getOpportunityByIdForEmployer,
 } from './data'
+import { contactDetailMissing } from '../employer/opportunity-lifecycle'
 import type {
   OpportunityActionResult,
   CreateOpportunityInput,
@@ -40,26 +41,28 @@ const ApplicationMethodSchema = z.enum(['EXTERNAL_URL', 'EMAIL', 'CONTACT_INSTRU
 
 const CreateOpportunitySchema = z.object({
   job_role_id:                 z.string().guid(),
-  title_override_hu:           z.string().max(300).nullish(),
-  description_hu:              z.string().min(10).max(5000),
-  requirements_hu:             z.string().max(3000).nullish(),
+  title_override_hu:           z.string().max(300, { message: 'A cím legfeljebb 300 karakter lehet.' }).nullish(),
+  description_hu:              z.string().trim().min(10, { message: 'A leírás legalább 10 karakter legyen.' }).max(5000, { message: 'A leírás legfeljebb 5000 karakter lehet.' }),
+  requirements_hu:             z.string().max(3000, { message: 'Az elvárások legfeljebb 3000 karakter lehetnek.' }).nullish(),
   application_method:          ApplicationMethodSchema,
-  application_url:             z.string().url().max(2000)
+  application_url:             z.string().url({ message: 'A jelentkezési oldal címe nem érvényes webcím (például https://pelda.hu/allas).' }).max(2000, { message: 'A webcím túl hosszú.' })
                                  .refine(
                                    u => u.startsWith('https://') || u.startsWith('http://'),
                                    { message: 'Az alkalmazási URL csak http:// vagy https:// protokollal kezdődhet.' }
                                  ).nullish(),
-  application_email:           z.string().email().max(300).nullish(),
+  application_email:           z.string().email({ message: 'Az e-mail-cím formátuma nem megfelelő (például allas@pelda.hu).' }).max(300).nullish(),
   application_instructions_hu: z.string().max(2000).nullish(),
   contact_person_name:         z.string().max(200).nullish(),
   contact_person_title:        z.string().max(200).nullish(),
-  valid_from:                  z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
-  valid_until:                 z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+  valid_from:                  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'A dátum formátuma: ÉÉÉÉ-HH-NN.' }).nullish(),
+  valid_until:                 z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'A dátum formátuma: ÉÉÉÉ-HH-NN.' }).nullish(),
 })
 
 const UpdateOpportunitySchema = CreateOpportunitySchema
   .omit({ job_role_id: true })
   .partial()
+
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -91,6 +94,9 @@ export async function createJobOpportunity(
     const msg = parsed.error.issues.map(e => e.message).join('; ')
     return { ok: false, error: `Érvénytelen adat: ${msg}` }
   }
+
+  const missingContact = contactDetailMissing(parsed.data)
+  if (missingContact) return { ok: false, error: `Érvénytelen adat: ${missingContact}` }
 
   // Ownership: a job role az employer-hez tartozik-e?
   const role = await getJobRoleByIdForEmployer(parsed.data.job_role_id, employer.id)
@@ -163,6 +169,8 @@ export async function activateJobOpportunity(
   // Aktiválás előtt: description_hu és application_method kötelező
   if (!existing.description_hu?.trim()) return { ok: false, error: 'A leírás kitöltése kötelező az aktiváláshoz.' }
   if (!existing.application_method) return { ok: false, error: 'A kapcsolatfelvétel módjának megadása kötelező az aktiváláshoz.' }
+  const missingContact = contactDetailMissing(existing)
+  if (missingContact) return { ok: false, error: missingContact }
 
   try {
     const data = await dbActivate(opportunityId, employer.id)
@@ -188,7 +196,7 @@ export async function closeJobOpportunity(
 
   const existing = await getOpportunityByIdForEmployer(opportunityId, employer.id)
   if (!existing) return { ok: false, error: 'A lehetőség nem található vagy nincs jogosultság.' }
-  if (existing.status !== 'active') return { ok: false, error: 'Csak aktív lehetőség zárható le.' }
+  if (existing.status === 'closed') return { ok: false, error: 'A lehetőség már archivált.' }
 
   try {
     const data = await dbClose(opportunityId, employer.id)

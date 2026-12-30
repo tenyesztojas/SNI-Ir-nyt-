@@ -57,7 +57,7 @@ function EmployerCard({ employer, adminUserId, history }: { employer: EmployerRo
         disabled={employer.owner_user_id === adminUserId}
       />
       <details className="text-sm">
-        <summary className="cursor-pointer text-gray-800">Státusztörténet ({history.length})</summary>
+        <summary className="cursor-pointer text-gray-800 min-h-[24px] py-1">Státusztörténet ({history.length})</summary>
         {history.length === 0 ? <p className="mt-1 text-gray-700">Nincs naplózott változás.</p> : (
           <ol className="mt-1 space-y-1">
             {history.map(ev => (

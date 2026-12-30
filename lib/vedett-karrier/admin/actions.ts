@@ -25,6 +25,7 @@ const Request = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('pilot_remove'), programId: uuid, pseudonym: z.string().regex(/^R-[0-9a-f]{10}$/) }).strict(),
   z.object({ kind: z.literal('moderation_hold'), target: z.enum(MODERATION_TARGETS), targetId: uuid, reason: z.string().trim().min(MIN_MODERATION_REASON).max(1000) }).strict(),
   z.object({ kind: z.literal('moderation_release'), target: z.enum(MODERATION_TARGETS), targetId: uuid }).strict(),
+  z.object({ kind: z.literal('moderation_return'), target: z.enum(MODERATION_TARGETS), targetId: uuid, reason: z.string().trim().min(MIN_MODERATION_REASON).max(1000) }).strict(),
   z.object({ kind: z.literal('expert_grant'), email: z.string().trim().email().max(320), competences: z.array(z.enum(EXPERT_COMPETENCES)).min(1).max(5), note: z.string().trim().max(500).optional() }).strict(),
   z.object({ kind: z.literal('expert_active'), userId: uuid, active: z.boolean() }).strict(),
 ])
@@ -106,6 +107,12 @@ export async function vkAdminAction(raw: unknown): Promise<VkAdminResult> {
       if (error) return { ok: false, error: mapAdminError(error.message) }
       revalidatePath(`${BASE}/munkakorok`); revalidatePath(`${BASE}/lehetosegek`)
       return { ok: true, changed: data === true, message: data === true ? 'A zárolás feloldva; a munkáltató újra közzéteheti.' : 'Az elem nem volt zárolva.' }
+    }
+    case 'moderation_return': {
+      const { error } = await supabase.rpc('vk_admin_moderation_return', { p_kind: req.target, p_target: req.targetId, p_reason: req.reason })
+      if (error) return { ok: false, error: mapAdminError(error.message) }
+      revalidatePath(`${BASE}/munkakorok`); revalidatePath(`${BASE}/lehetosegek`)
+      return { ok: true, changed: true, message: 'Visszaküldve javításra; a munkáltató látja az új indoklást.' }
     }
     case 'expert_grant': {
       const { error } = await supabase.rpc('vk_admin_grant_expert', { p_email: req.email, p_competences: req.competences, p_note: req.note || null })

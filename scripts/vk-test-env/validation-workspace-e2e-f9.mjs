@@ -126,6 +126,12 @@ try {
     ok((await body(page)).includes(`Tételek (${fixture.filter(f => f.sub === 'env_light').length})`), L('szabad szöveges keresés aldimenzió-névre, ékezet nélkül'))
     await page.goto(`${base}&status=all&source=__nincs&unc=low`, { waitUntil: 'networkidle' })
     ok((await body(page)).includes(`Tételek (${fixture.filter(f => f.src === null && f.unc === 'low').length})`), L('szűrés forrás (forrás nélkül) + bizonytalanság szerint'))
+    // W4/F37: munkaszám (tételazonosító) a listában és munkaszámra keresés
+    await page.goto(`${base}&status=all`, { waitUntil: 'networkidle' })
+    const wn = await page.getByTestId('vk-val-workno').allInnerTexts()
+    ok(wn.length > 0 && wn.every(x => /munkaszám: [0-9a-f]{6,}/.test(x)), L('W4: munkaszám minden listatételnél látható'), JSON.stringify(wn.slice(0, 2)))
+    await page.goto(`${base}&status=all&q=${encodeURIComponent(fixture[0].key)}`, { waitUntil: 'networkidle' })
+    ok((await body(page)).includes('Tételek (1)'), L('W4: keresés munkaszámra → pontosan 1 tétel'))
 
     // 3) csoportosítás
     for (const [g, heads] of [['family', FAMS.map(f => `Munkakörcsalád: ${f}`)], ['subdimension', ['Aldimenzió: Zajszint', 'Aldimenzió: Megvilágítás', 'Aldimenzió: Zsúfoltság', 'Aldimenzió: Hőmérséklet']], ['source', ['Forrás: onet', 'Forrás: esco-szint', 'Forrás: Forrás nélkül']]]) {
@@ -156,6 +162,12 @@ try {
     await page.locator('main select[name=proposedValue]').selectOption('2')
     await submitAndWait(page, page.getByRole('button', { name: 'Döntés mentése', exact: true }))
     ok(/indoklás/i.test(await page.locator('[role=alert]').first().innerText().catch(() => '')), L('módosítás indoklás nélkül → érthető hibaüzenet, nem mentődik'))
+    // W4/F37: elutasítás indoklás nélkül sem menthető (és automatikus döntés nem keletkezik)
+    await page.goto(`${base}&item=${i1.id}`, { waitUntil: 'networkidle' })
+    await page.getByRole('radio', { name: 'Elutasítom' }).check()
+    await submitAndWait(page, page.getByRole('button', { name: 'Döntés mentése', exact: true }))
+    const rejNo = Number((await db.query('select count(*) from vk_validation_decisions where expert_user_id=$1', [expert.id])).rows[0].count)
+    ok(/indoklás/i.test(await page.locator('main [role=alert]').first().innerText().catch(() => '')) && rejNo === 0, L('W4: elutasítás indoklás nélkül → hibaüzenet, semmi nem mentődik (0 döntés)'), String(rejNo))
     await page.goto(`${base}&item=${i1.id}`, { waitUntil: 'networkidle' })
     await page.getByRole('radio', { name: 'Módosítom' }).check()
     await page.locator('main select[name=proposedValue]').selectOption('2')

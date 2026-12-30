@@ -50,6 +50,27 @@ export async function listOpportunityReview(limit = 200): Promise<OpportunityRev
   return (data ?? []) as OpportunityReviewRow[]
 }
 
+/** W4/F38: szerveroldali szűrés + lapozás (a mobil adminnézet nem tölt be több száz tételt egyszerre). */
+export const OPPORTUNITY_REVIEW_FILTERS = ['moderalando', 'varakozo', 'mind'] as const
+export type OpportunityReviewFilter = (typeof OPPORTUNITY_REVIEW_FILTERS)[number]
+export const OPPORTUNITY_REVIEW_PAGE_SIZE = 25
+export interface OpportunityReviewPageRow extends OpportunityReviewRow { review_requested_at: string | null; review_note: string | null; total_count: number }
+export async function listOpportunityReviewPage(filter: OpportunityReviewFilter, page: number, pageSize = OPPORTUNITY_REVIEW_PAGE_SIZE): Promise<{ rows: OpportunityReviewPageRow[]; total: number }> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('vk_admin_opportunity_review_page', { p_filter: filter, p_limit: pageSize, p_offset: Math.max(0, page) * pageSize })
+  if (error) throw new Error(`listOpportunityReviewPage: ${error.message}`)
+  const rows = (data ?? []) as OpportunityReviewPageRow[]
+  return { rows, total: rows.length ? Number(rows[0].total_count) : 0 }
+}
+
+/** W4/F35: függő újrabeküldések (admin RLS) – a munkakör-listán a „moderációra vár” jelzéshez. */
+export async function listPendingReviewRequests(kind: 'job_role' | 'opportunity'): Promise<Map<string, { requested_at: string; note: string | null }>> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.from('vk_moderation_review_requests').select('target_id, requested_at, note').eq('target_kind', kind).limit(500)
+  if (error) throw new Error(`listPendingReviewRequests: ${error.message}`)
+  return new Map((data ?? []).map(r => [r.target_id as string, { requested_at: r.requested_at as string, note: (r.note as string | null) ?? null }]))
+}
+
 export interface ExpertRow { user_id: string; email: string; competences: string[]; is_active: boolean; granted_at: string; note: string | null; decisions_n: number; last_decision_at: string | null }
 export async function listExperts(): Promise<ExpertRow[]> {
   const supabase = await createClient()

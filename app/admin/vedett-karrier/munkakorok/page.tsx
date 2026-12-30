@@ -6,7 +6,7 @@
  */
 import Link from 'next/link'
 import { requireVkAdmin } from '../../../../lib/vedett-karrier/admin/guard'
-import { listJobRoleReview } from '../../../../lib/vedett-karrier/admin/data'
+import { listJobRoleReview, listPendingReviewRequests } from '../../../../lib/vedett-karrier/admin/data'
 import { JOB_ROLE_ISSUE_HU, reviewJobRole, sortForReview } from '../../../../lib/vedett-karrier/admin/model'
 import { QUALITY_LEVEL_HU } from '../../../../lib/vedett-karrier/employer/quality'
 import { employerStatusLabelHu } from '../../../../lib/vedett-karrier/employer/status'
@@ -21,16 +21,19 @@ const STATUS_HU: Record<string, string> = { draft: 'Piszkozat', active: 'Aktív'
 export default async function AdminVkJobRolesPage({ searchParams }: { searchParams: Promise<{ szuro?: string }> }) {
   await requireVkAdmin()
   const { szuro } = await searchParams
-  const rows = sortForReview((await listJobRoleReview(300)).map(r => ({ ...r, ...reviewJobRole(r) })))
-  const shown = szuro === 'mind' ? rows : rows.filter(r => r.issues.length > 0)
+  const [raw, pending] = await Promise.all([listJobRoleReview(300), listPendingReviewRequests('job_role')])
+  // W4/F35: a munkáltató által újraküldött (moderációra váró) munkakör mindig a lista elején, szűrőtől függetlenül
+  const rows = sortForReview(raw.map(r => ({ ...r, ...reviewJobRole(r) })))
+  const ordered = [...rows.filter(r => pending.has(r.id)), ...rows.filter(r => !pending.has(r.id))]
+  const shown = szuro === 'mind' ? ordered : ordered.filter(r => r.issues.length > 0 || pending.has(r.id))
 
   return (
     <VkAdminShell current="/admin/vedett-karrier/munkakorok" title="Munkakörök minőségellenőrzése"
       intro="Teendőlista: a kritikus problémák elöl. A jelzések a leírás teljességére vonatkoznak, nem a munkahely minőségére.">
       <p className="text-sm">
         {szuro === 'mind'
-          ? <Link className="underline" href="/admin/vedett-karrier/munkakorok">Csak a jelzéssel rendelkezők ({rows.filter(r => r.issues.length).length})</Link>
-          : <Link className="underline" href="/admin/vedett-karrier/munkakorok?szuro=mind">Összes munkakör ({rows.length})</Link>}
+          ? <Link className="underline inline-flex min-h-[44px] items-center" href="/admin/vedett-karrier/munkakorok">Csak a jelzéssel rendelkezők ({rows.filter(r => r.issues.length).length})</Link>
+          : <Link className="underline inline-flex min-h-[44px] items-center" href="/admin/vedett-karrier/munkakorok?szuro=mind">Összes munkakör ({rows.length})</Link>}
       </p>
       {shown.length === 0 ? <p className="text-sm text-gray-700">Nincs teendő.</p> : (
         <ul className="space-y-3" data-testid="vk-admin-jobroles">
@@ -53,11 +56,22 @@ export default async function AdminVkJobRolesPage({ searchParams }: { searchPara
                   ))}
                 </ul>
               )}
+              {pending.has(r.id) && (
+                <p className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-950 break-words" data-testid="vk-jr-review-pending">
+                  <strong>Moderációra vár</strong> – a munkáltató újraküldte: {formatDateHu(pending.get(r.id)!.requested_at)}
+                  {pending.get(r.id)!.note ? <> · megjegyzése: „{pending.get(r.id)!.note}”</> : null}
+                </p>
+              )}
               {r.hold_reason ? (
                 <>
-                  <p className="text-sm text-gray-800">Zárolás oka: {r.hold_reason}</p>
-                  <VkAdminActionButton request={{ kind: 'moderation_release', target: 'job_role', targetId: r.id }} label="Zárolás feloldása"
-                    confirmText="A munkáltató ezután újra közzéteheti a munkakört (automatikusan nem lesz aktív)." />
+                  <p className="text-sm text-gray-800 break-words">Visszaküldés (zárolás) oka: {r.hold_reason}</p>
+                  <div className="flex flex-wrap gap-3">
+                    <VkAdminActionButton request={{ kind: 'moderation_release', target: 'job_role', targetId: r.id }} label="Zárolás feloldása"
+                      confirmText="Jóváhagyás: a munkáltató ezután újra közzéteheti a munkakört (automatikusan nem lesz aktív)." />
+                    <VkAdminActionButton request={{ kind: 'moderation_return', target: 'job_role', targetId: r.id, reason: '' }} label="Visszaküldés javításra" variant="danger"
+                      confirmText="A munkakör zárolva marad; a munkáltató az új indoklást látja."
+                      reason={{ field: 'reason', label: 'Új indoklás (a munkáltató látja)', min: 10 }} />
+                  </div>
                 </>
               ) : (
                 <VkAdminActionButton request={{ kind: 'moderation_hold', target: 'job_role', targetId: r.id, reason: '' }} label="Moderálás (zárolás)" variant="danger"

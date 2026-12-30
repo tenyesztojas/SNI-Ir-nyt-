@@ -97,7 +97,7 @@ export default async function VkEmployerProfilePage() {
           )}
         </section>
 
-        <p className="text-sm"><Link href="/vedett-karrier/munkaltato" className="underline text-blue-700">← Vissza a munkáltatói felületre</Link></p>
+        <p className="text-sm"><Link href="/vedett-karrier/munkaltato" className="underline text-blue-700 inline-flex min-h-[24px] items-center">← Vissza a munkáltatói felületre</Link></p>
       </div>
     </div>
   )

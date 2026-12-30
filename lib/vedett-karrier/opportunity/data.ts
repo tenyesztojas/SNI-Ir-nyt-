@@ -181,7 +181,7 @@ export async function activateOpportunity(
   return data as JobOpportunityRow
 }
 
-/** active → closed (visszafordíthatatlan státuszváltás; NEM törlés). */
+/** draft | active → closed (archiválás; visszafordíthatatlan státuszváltás; NEM törlés). W4: piszkozat is archiválható. */
 export async function closeOpportunity(
   id: string,
   employerId: string,
@@ -192,7 +192,7 @@ export async function closeOpportunity(
     .update({ status: 'closed' })
     .eq('id', id)
     .eq('vk_employer_id', employerId)
-    .eq('status', 'active')          // csak active → closed
+    .in('status', ['draft', 'active'])  // W4: piszkozat / szüneteltetett / visszaküldött is archiválható
     .select()
     .single()
   if (error) throw new Error(`closeOpportunity: ${error.message}`)

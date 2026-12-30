@@ -58,10 +58,10 @@ export default async function AdminVkHomePage() {
           <Stat label="Adminesemény (24 óra)" value={o.audit_24h ?? 0} />
         </dl>
         <p className="flex flex-wrap gap-3 text-sm">
-          <Link className="underline" href="/admin/vedett-karrier/munkaltatok">Munkáltatók kezelése</Link>
-          <Link className="underline" href="/admin/vedett-karrier/munkakorok">Munkakörök minőségellenőrzése</Link>
-          <Link className="underline" href="/admin/vedett-karrier/lehetosegek">Lehetőségek moderálása</Link>
-          <Link className="underline" href="/vedett-karrier/szakertoi-validacio">Szakértői validáció (csak olvasás)</Link>
+          <Link className="underline inline-flex min-h-[24px] items-center" href="/admin/vedett-karrier/munkaltatok">Munkáltatók kezelése</Link>
+          <Link className="underline inline-flex min-h-[24px] items-center" href="/admin/vedett-karrier/munkakorok">Munkakörök minőségellenőrzése</Link>
+          <Link className="underline inline-flex min-h-[24px] items-center" href="/admin/vedett-karrier/lehetosegek">Lehetőségek moderálása</Link>
+          <Link className="underline inline-flex min-h-[24px] items-center" href="/vedett-karrier/szakertoi-validacio">Szakértői validáció (csak olvasás)</Link>
         </p>
       </section>
 
@@ -83,7 +83,7 @@ export default async function AdminVkHomePage() {
               })}
             </ul>
           )}
-        <p className="text-sm"><Link className="underline" href="/admin/vedett-karrier/referenciaadatok">Részletek és verziók</Link> · <Link className="underline" href="/admin/vedett-karrier/szakertok">Szakértői szerepkörök</Link></p>
+        <p className="text-sm"><Link className="underline inline-flex min-h-[24px] items-center" href="/admin/vedett-karrier/referenciaadatok">Részletek és verziók</Link> · <Link className="underline inline-flex min-h-[24px] items-center" href="/admin/vedett-karrier/szakertok">Szakértői szerepkörök</Link></p>
       </section>
 
       <section aria-labelledby="h-pilot" className="space-y-3">
@@ -91,7 +91,7 @@ export default async function AdminVkHomePage() {
         <p className="text-sm text-gray-800">
           {Object.entries(o.pilots ?? {}).length === 0 ? 'Nincs pilot.' : Object.entries(o.pilots).map(([s, n]) => `${isPilotStatus(s) ? PILOT_STATUS_HU[s] : s}: ${n}`).join(' · ')}
         </p>
-        <p className="text-sm"><Link className="underline" href="/admin/vedett-karrier/pilotok">Pilotok kezelése</Link></p>
+        <p className="text-sm"><Link className="underline inline-flex min-h-[24px] items-center" href="/admin/vedett-karrier/pilotok">Pilotok kezelése</Link></p>
       </section>
 
       <section aria-labelledby="h-tech" className="space-y-3">
