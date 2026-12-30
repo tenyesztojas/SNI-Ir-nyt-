@@ -101,6 +101,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main(as
   ok(v.length === 0, 'visszafelé-kompatibilitás a production kóddal (statikus kapu)', v.join('; '))
   const f = additivityFindings(tx)
   console.log(`ADDITIVITÁS (kézi indoklást igénylő találatok): ${f.length ? f.map(x => `${x.code}×${x.count}`).join(', ') : 'nincs'}`)
+  // bizonyíték az orchestrátornak (VK_LAUNCH_REHEARSAL_EVIDENCE): a delta pontos sha256-ja + eredmény
+  const out = process.argv.find(x => x.startsWith('--out='))?.slice(6) ?? '.vk-test-env/launch-delta-rehearsal.json'
+  const { createHash } = await import('node:crypto'); const { writeFileSync, mkdirSync } = await import('node:fs'); const { dirname } = await import('node:path')
+  mkdirSync(dirname(out), { recursive: true })
+  writeFileSync(out, JSON.stringify({ category: 'ALT-DOCKER-PARITY', at: new Date().toISOString(), delta_sha256: createHash('sha256').update(tx).digest('hex'),
+    migrations: versions.length, result: fail ? 'FAIL' : 'PASS', compatibility_violations: v, note: 'helyi Docker-Supabase, a production A szakasz állapotán; NEM production, NEM hosztolt' }, null, 2) + '\n')
   console.log(`\nINDULÁSI DELTA PRÓBAFUTTATÁS: ${fail ? 'FAIL' : 'PASS'} (${versions.length} migráció)`)
   process.exit(fail ? 1 : 0)
 })
