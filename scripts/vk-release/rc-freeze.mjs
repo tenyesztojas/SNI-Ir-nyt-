@@ -23,7 +23,9 @@ const manifest = JSON.parse(readFileSync('supabase/test-env/karrier/MANIFEST.jso
 // a manifesteket (teszt-, migrációs, módszertani), a CI-munkafolyamatokat és a lockfile-okat
 const files = git('ls-files', 'supabase/migrations', 'supabase/test-env/karrier', 'scripts/vk-test-env', 'scripts/vk-release',
   'scripts/e2e', 'package.json', 'package-lock.json', 'middleware.ts', 'next.config.mjs', 'next.config.js', 'next.config.ts', 'tsconfig.json',
-  'app/vedett-karrier', 'app/api/vedett-karrier', 'lib/vedett-karrier', 'components/vedett-karrier', '__tests__',
+  'app/vedett-karrier', 'app/api/vedett-karrier', 'app/admin/vedett-karrier', 'lib/vedett-karrier', 'components/vedett-karrier', '__tests__',
+  // F45: az indulási delta és a 0a57e17 óta módosított közös fájlok is a befagyasztás részei
+  'supabase/deploy', 'app/globals.css', 'components/HeaderClient.tsx', 'components/Footer.tsx', 'app/belepes', '.eslintrc.json',
   'docs/vedett-karrier/release/test-manifest.json', 'docs/vedett-karrier/reference/v06-methodology.json', 'docs/vedett-karrier/reference/v06-source-mapping.json',
   '.github/workflows/vk-linux-ci.yml', '.github/workflows/vk-windows-ci.yml')
   .split('\n').filter((f) => f && existsSync(f) && f !== OUT).sort()
@@ -39,7 +41,7 @@ const evPath = arg('evidence'); if (!evPath) { console.error('--evidence=<json> 
 const ev = JSON.parse(readFileSync(evPath, 'utf8'))
 const freeze = {
   status: 'FROZEN_RC',
-  scope: 'Védett Karrier F8–F25 – technikai javító Release Candidate (helyi/CI bizonyítékokkal; production telepítési engedélyt NEM jelent)',
+  scope: 'Védett Karrier 1.0 (F8–F45) – PUBLIC LAUNCH Release Candidate (helyi/CI bizonyítékokkal; production telepítési engedélyt NEM jelent)',
   frozen_commit_rule: 'a befagyasztott commit az, amely ezt a fájlt bevezeti; minden későbbi változás új RC-t igényel',
   parent_commit: git('rev-parse', 'HEAD'),
   production_base_commit: '0a57e17a65cead2ac80b9f82a557ed6786d29d18',
