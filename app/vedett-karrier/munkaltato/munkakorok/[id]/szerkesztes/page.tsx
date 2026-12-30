@@ -44,7 +44,7 @@ export default async function JobRoleEditPage(props: Props) {
       <div className="max-w-xl mx-auto px-4 py-16">
         <h1 className="text-xl font-bold text-gray-900 mb-2">{role.title_hu}</h1>
         <p className="text-sm text-gray-700" role="status">Ez a munkakör archivált, ezért nem szerkeszthető.</p>
-        <Link href={`/vedett-karrier/munkaltato/munkakorok/${role.id}`} className="mt-4 inline-block text-sm font-semibold text-teal-800 underline">Munkakör-Térkép megtekintése</Link>
+        <Link href={`/vedett-karrier/munkaltato/munkakorok/${role.id}`} className="mt-4 inline-flex min-h-[24px] items-center text-sm font-semibold text-teal-800 underline">Munkakör-Térkép megtekintése</Link>
       </div>
     )
   }

@@ -8,6 +8,7 @@
  * NEM: vonzó marketing szöveg, álláshirdetés.
  */
 
+import { BASICS_FIELD_HELP } from '../../../../lib/vedett-karrier/employer/help-texts'
 import { useState, useTransition } from 'react'
 import { updateJobRoleBasics } from '../../../../lib/vedett-karrier/employer/actions'
 import type { JobRoleRow, WorkplaceRow } from '../../../../lib/vedett-karrier/types/employer'
@@ -27,6 +28,16 @@ const EMPLOYMENT_TYPES = [
   { value: 'flexible', label: 'Rugalmas' },
   { value: 'shift', label: 'Műszakos' },
 ]
+
+/** W4/F36: mezőnkénti rövid magyarázat + példa (közérthető, nem kötelező olvasni) */
+function FieldHelp({ k }: { k: keyof typeof BASICS_FIELD_HELP }) {
+  const h = BASICS_FIELD_HELP[k]
+  return (
+    <p id={`vk-basics-help-${k}`} className="text-xs text-gray-700 mb-2" data-testid="vk-basics-help">
+      {h.explain} <span className="font-semibold">Példa:</span> {h.example}
+    </p>
+  )
+}
 
 export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: Props) {
   const [title, setTitle] = useState(role.title_hu)
@@ -76,8 +87,10 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
         <label className="block text-sm font-semibold text-gray-700 mb-1" htmlFor="title">
           Munkakör megnevezése <span className="text-red-500">*</span>
         </label>
+        <FieldHelp k="title" />
         <input
           id="title"
+          aria-describedby="vk-basics-help-title"
           type="text"
           value={title}
           onChange={e => { setTitle(e.target.value); setSaved(false) }}
@@ -93,6 +106,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
         <label className="block text-sm font-semibold text-gray-700 mb-1" htmlFor="workplace">
           Telephely <span className="text-red-500">*</span>
         </label>
+        <FieldHelp k="workplace" />
         {workplaces.length === 0 ? (
           <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
             Még nincs rögzített telephely. Először hozz létre egyet a munkáltatói dashboardon.
@@ -119,9 +133,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
         <label className="block text-sm font-semibold text-gray-700 mb-1" htmlFor="family">
           Munkakörcsalád <span className="text-red-500">*</span>
         </label>
-        <p className="text-xs text-gray-500 mb-2">
-          Melyik feladatminta-csoporthoz áll a legközelebb ez a munkakör?
-        </p>
+        <FieldHelp k="job_family" />
         <select
           id="family"
           value={familySlug}
@@ -147,9 +159,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
         <label className="block text-sm font-semibold text-gray-700 mb-1" htmlFor="summary">
           Rövid, tényszerű összefoglaló <span className="text-red-500">*</span>
         </label>
-        <p className="text-xs text-gray-500 mb-2">
-          Mit csinál ténylegesen az, aki ebben a munkakörben dolgozik? (Ne marketingszöveg.)
-        </p>
+        <FieldHelp k="summary" />
         <textarea
           id="summary"
           value={summary}
@@ -167,9 +177,8 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
         <p className="text-sm font-semibold text-gray-700 mb-2">
           Fő feladatok <span className="text-red-500">*</span>
         </p>
-        <p className="text-xs text-gray-500 mb-3">
-          Add meg a legfontosabb napi/rendszeres feladatokat (max. 10). Röviden, tényszerűen.
-        </p>
+        <FieldHelp k="main_tasks" />
+        <p className="text-xs text-gray-700 mb-3">Legfeljebb 10 feladat.</p>
         <div className="space-y-2">
           {tasks.map((task, i) => (
             <div key={i} className="flex gap-2 items-center">
@@ -186,7 +195,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
                 <button
                   type="button"
                   onClick={() => removeTask(i)}
-                  className="text-gray-500 hover:text-red-500 text-xs px-2"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-gray-600 hover:text-red-600 text-xs px-2"
                   aria-label="Feladat törlése"
                 >
                   ✕
@@ -199,7 +208,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
           <button
             type="button"
             onClick={addTask}
-            className="mt-2 text-xs text-teal-700 hover:underline"
+            className="mt-2 inline-flex min-h-[44px] items-center text-xs text-teal-700 hover:underline"
           >
             + Feladat hozzáadása
           </button>
@@ -209,6 +218,7 @@ export default function Step1Basics({ role, workplaces, allFamilies, onSaved }: 
       {/* Foglalkoztatás típusa */}
       <div>
         <p className="text-sm font-semibold text-gray-700 mb-2">Foglalkoztatás típusa</p>
+        <FieldHelp k="employment_type" />
         <div className="flex flex-wrap gap-2">
           {EMPLOYMENT_TYPES.map(et => (
             <label key={et.value} className="cursor-pointer">

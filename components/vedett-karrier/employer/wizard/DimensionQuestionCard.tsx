@@ -15,6 +15,7 @@ import FrequencyInput from '../inputs/FrequencyInput'
 import { saveJobRoleDimension, markJobRoleDimensionUnknown, saveJobRoleDimensionDetails } from '../../../../lib/vedett-karrier/employer/actions'
 import type { EmployerDimensionValue } from '../../../../lib/vedett-karrier/types/employer'
 import type { VkmmSubDimension } from '../../../../lib/vedett-karrier/types/index'
+import { questionHelp, UNKNOWN_OPTION_HU, type EmployerUnknownOption } from '../../../../lib/vedett-karrier/employer/help-texts'
 
 interface Props {
   roleId: string
@@ -130,15 +131,26 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
   const catLabels = sub.categorical_labels ?? {}
   const freqOptions = sub.frequency_options ?? []
   const freqLabels = sub.frequency_labels ?? {}
+  // W4/F36: súgó (magyarázat + példa) és a szakmailag indokolt „ha nem tudja megadni” válaszok.
+  // Egy korábban mentett, a listában nem szereplő jelölés is látható marad (visszavonható).
+  const help = questionHelp(sub.code)
+  // mindkét gomb mindig elérhető (F11-szerződés); ha a „Helyzettől függ” helyett van pontosabb beépített válasz, tippet adunk
+  const unknownOptions: EmployerUnknownOption[] = ['dont_know', 'varies']
+  const variesHasBuiltIn = !help.unknown.includes('varies')
+  const helpId = `vk-help-${sub.code}`
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5 mb-4" data-testid="vk-dimension-card" data-subdimension={sub.code}>
       <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
         {sub.name_employer_hu}
       </p>
-      <p className="text-sm font-medium text-gray-800 mb-4">
+      <p className="text-sm font-medium text-gray-800 mb-1" aria-describedby={helpId}>
         {sub.employer_question_hu}
       </p>
+      <div id={helpId} className="mb-4 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-800" data-testid="vk-question-help">
+        <p data-testid="vk-question-help-explain">{help.explain}</p>
+        {help.example && <p className="mt-1" data-testid="vk-question-help-example"><span className="font-semibold">Példa: </span>{help.example}</p>}
+      </div>
 
       {sub.value_type === 'ordinal' && (
         <OrdinalInput
@@ -183,13 +195,18 @@ export default function DimensionQuestionCard({ roleId, sub, initialValue, onSav
         />
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Ha nem tudja megadni">
-        <span className="text-gray-600">Ha nem tudja megadni:</span>
-        <button type="button" onClick={() => handleUnknown(unknown === 'dont_know' ? null : 'dont_know')} disabled={isPending} aria-pressed={unknown === 'dont_know'}
-          className={`min-h-[44px] rounded-full border px-3 py-1 ${unknown === 'dont_know' ? 'border-gray-800 bg-gray-100 text-gray-900' : 'border-gray-300 text-gray-700'}`}>Nem tudjuk</button>
-        <button type="button" onClick={() => handleUnknown(unknown === 'varies' ? null : 'varies')} disabled={isPending} aria-pressed={unknown === 'varies'}
-          className={`min-h-[44px] rounded-full border px-3 py-1 ${unknown === 'varies' ? 'border-gray-800 bg-gray-100 text-gray-900' : 'border-gray-300 text-gray-700'}`}>Helyzettől függ</button>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Ha nem tudja megadni" aria-describedby={`${helpId}-unk`}>
+        <span className="text-gray-700">Ha nem tudja megadni:</span>
+        {unknownOptions.map(opt => (
+          <button key={opt} type="button" onClick={() => handleUnknown(unknown === opt ? null : opt)} disabled={isPending} aria-pressed={unknown === opt}
+            data-unknown-option={opt} title={UNKNOWN_OPTION_HU[opt].hint}
+            className={`min-h-[44px] rounded-full border px-3 py-1 ${unknown === opt ? 'border-gray-800 bg-gray-100 text-gray-900' : 'border-gray-300 text-gray-700'}`}>{UNKNOWN_OPTION_HU[opt].label}</button>
+        ))}
       </div>
+      <p id={`${helpId}-unk`} className="mt-1 text-xs text-gray-700">
+        Ismeretlenként tároljuk – nem nulla és nem „nincs”; az álláskereső ilyenkor azt látja, hogy erről érdemes kérdezni.
+        {variesHasBuiltIn && <span data-testid="vk-question-varies-tip"> Ha ez változó, a fenti válaszok között erre külön lehetőség van – az pontosabb, mint a „Helyzettől függ”.</span>}
+      </p>
       {unknown && <p className="mt-2 text-xs text-gray-700" aria-live="polite">Jelölve. Az álláskeresők azt látják, hogy erről érdemes kérdezni. Később értékkel pótolhatja.</p>}
 
       {error && <p className="text-xs text-red-600 mt-2" role="alert">{error}</p>}

@@ -178,6 +178,7 @@ export default function JobRoleWizard({ role: initialRole, workplaces, allFamili
             allSubDimensions={allSubDimensions}
             savedEnvValues={localEnvValues}
             unknownCodes={Object.keys(localUnknowns)}
+            familyNames={Object.fromEntries(allFamilies.map(f => [f.slug, f.name_hu]))}
             onBack={() => setCurrentStep(6)}
           />
         )}

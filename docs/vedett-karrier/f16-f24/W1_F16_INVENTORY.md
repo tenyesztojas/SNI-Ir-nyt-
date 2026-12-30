@@ -6,7 +6,7 @@ nem-található állapot a saját vagy a szülő szegmens `loading.tsx` / `error
 `<Suspense>`-ből), a mobil-lefedettség a böngészős E2E-szkriptekből (melyik nyitja meg az útvonalat, és fut-e 320/375 px-en) jön.
 Az üres állapot heurisztika (forrásminta). A regressziót a `__tests__/vedett-karrier/vk-f16-route-inventory.test.ts` őrzi.
 
-Összesen: 28 oldal, 5 végpont; W1-terület: 21, W2-terület (munkáltató, szakértő): 12.
+Összesen: 29 oldal, 5 végpont; W1-terület: 21, W2-terület (munkáltató, szakértő): 13.
 Nyitott hiány: nincs.
 
 ## Összefoglaló táblázat
@@ -21,16 +21,17 @@ Nyitott hiány: nincs.
 | `/vedett-karrier/karrieriranytu/osszehasonlitas` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | nincs | error.tsx | van | igen | igen | discovery-browser-e2e.mjs | – |
 | `/vedett-karrier/kepessegek` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | oldalon belüli <Suspense> | error.tsx | – | igen | igen | c1-header-pref-e2e.mjs, f16-flow-e2e.mjs, w2-onboarding-e2e.mjs | – |
 | `/vedett-karrier/kompatibilitas/[jobRoleId]` | álláskereső (személyes) | bejelentkezés, hozzájárulás (személyre szabás) | nincs | error.tsx | van | igen | igen | karrier-browser-e2e-local.mjs, vedett-karrier-employer-scenarios-e2e.mjs | – |
-| `/vedett-karrier/lehetosegek` | nyilvános / álláskereső | nyilvános | nincs | error.tsx | van | igen | igen | discovery-browser-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, w3-browse-share-e2e.mjs | – |
-| `/vedett-karrier/lehetosegek/[id]` | nyilvános / álláskereső | nyilvános | nincs | error.tsx | van | igen | igen | discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w3-browse-share-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs | – |
+| `/vedett-karrier/lehetosegek` | nyilvános / álláskereső | nyilvános | nincs | error.tsx | van | igen | igen | discovery-browser-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, w3-browse-share-e2e.mjs, w4-admin-mobile-e2e.mjs, w4-employer-e2e.mjs | – |
+| `/vedett-karrier/lehetosegek/[id]` | nyilvános / álláskereső | nyilvános | nincs | error.tsx | van | igen | igen | discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w3-browse-share-e2e.mjs, w4-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs | – |
 | `/vedett-karrier/lehetosegek/osszehasonlitas` | nyilvános / álláskereső | nyilvános | nincs | error.tsx | van | igen | igen | discovery-browser-e2e.mjs | – |
 | `/vedett-karrier/munkakorcsaladok` | nyilvános / álláskereső | nyilvános | oldalon belüli <Suspense> | error.tsx | van | igen | igen | f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs | – |
 | `/vedett-karrier/munkakorcsaladok/[slug]` | nyilvános / álláskereső | nyilvános | nincs | error.tsx | – | igen | igen | f16-flow-e2e.mjs | – |
-| `/vedett-karrier/munkaltato` (W2) | munkáltató | bejelentkezés, munkáltatói fiók | nincs | error.tsx | van | nem | nem | w2-f12-f9-browser-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs | – |
-| `/vedett-karrier/munkaltato/lehetosegek/[id]` (W2) | munkáltató | munkáltatói fiók | nincs | error.tsx | – | nem | nem | vedett-karrier-employer-scenarios-e2e.mjs | – |
+| `/vedett-karrier/munkaltato` (W2) | munkáltató | bejelentkezés, munkáltatói fiók | nincs | error.tsx | van | nem | nem | w2-f12-f9-browser-e2e.mjs, w4-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs | – |
+| `/vedett-karrier/munkaltato/lehetosegek/[id]` (W2) | munkáltató | munkáltatói fiók | nincs | error.tsx | – | nem | nem | w4-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs | – |
+| `/vedett-karrier/munkaltato/lehetosegek/[id]/elonezet` (W2) | munkáltató | munkáltatói fiók | nincs | error.tsx | – | nem | nem | – | – |
 | `/vedett-karrier/munkaltato/lehetosegek/[id]/szerkesztes` (W2) | munkáltató | munkáltatói fiók | nincs | error.tsx | – | nem | nem | – | – |
-| `/vedett-karrier/munkaltato/lehetosegek/new` (W2) | munkáltató | munkáltatói fiók | nincs | error.tsx | – | nem | nem | vedett-karrier-employer-scenarios-e2e.mjs | – |
-| `/vedett-karrier/munkaltato/munkakorok/[id]` (W2) | munkáltató | munkáltatói fiók | nincs | error.tsx | van | nem | nem | karrier-browser-e2e-local.mjs, vedett-karrier-employer-scenarios-e2e.mjs | – |
+| `/vedett-karrier/munkaltato/lehetosegek/new` (W2) | munkáltató | munkáltatói fiók | nincs | error.tsx | – | nem | nem | w4-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs | – |
+| `/vedett-karrier/munkaltato/munkakorok/[id]` (W2) | munkáltató | munkáltatói fiók | nincs | error.tsx | van | nem | nem | karrier-browser-e2e-local.mjs, w4-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs | – |
 | `/vedett-karrier/munkaltato/munkakorok/[id]/szerkesztes` (W2) | munkáltató | bejelentkezés, munkáltatói fiók | nincs | error.tsx | – | nem | nem | – | – |
 | `/vedett-karrier/munkaltato/munkakorok/new` (W2) | munkáltató | bejelentkezés, munkáltatói fiók | nincs | error.tsx | – | nem | nem | vedett-karrier-employer-scenarios-e2e.mjs | – |
 | `/vedett-karrier/munkaltato/profil` (W2) | munkáltató | bejelentkezés, munkáltatói fiók | nincs | error.tsx | van | nem | nem | w2-f12-f9-browser-e2e.mjs | – |
@@ -150,7 +151,7 @@ Nyitott hiány: nincs.
 - Betöltési állapot: nincs – szegmensszintű loading.tsx szándékosan nincs: a lezárt lehetőség 404-e 200-ra romlana; Suspense sincs: a mentés-űrlap ugyanide irányít vissza, ami Suspense-ben nem mindig véglegesült (mérve)
 - Hibaállapot: `app/vedett-karrier/lehetosegek/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx`
 - Üres állapot (heurisztika): van; lépésjelző: igen; „Mi a következő lépés?”: igen
-- Böngészős E2E: discovery-browser-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, w3-browse-share-e2e.mjs; mobil (320/375 px): discovery-browser-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, w3-browse-share-e2e.mjs
+- Böngészős E2E: discovery-browser-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, w3-browse-share-e2e.mjs, w4-admin-mobile-e2e.mjs, w4-employer-e2e.mjs; mobil (320/375 px): discovery-browser-e2e.mjs, f16-flow-e2e.mjs, karrier-browser-e2e-local.mjs, w3-browse-share-e2e.mjs, w4-admin-mobile-e2e.mjs, w4-employer-e2e.mjs
 
 ### `/vedett-karrier/lehetosegek/[id]` (oldal)
 
@@ -162,7 +163,7 @@ Nyitott hiány: nincs.
 - Betöltési állapot: nincs – szegmensszintű loading.tsx szándékosan nincs: a lezárt lehetőség 404-e 200-ra romlana; Suspense sincs: a mentés-űrlap ugyanide irányít vissza, ami Suspense-ben nem mindig véglegesült (mérve)
 - Hibaállapot: `app/vedett-karrier/lehetosegek/[id]/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx` (az oldal notFound()-ot hív)
 - Üres állapot (heurisztika): van; lépésjelző: igen; „Mi a következő lépés?”: igen
-- Böngészős E2E: discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w3-browse-share-e2e.mjs, vedett-karrier-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs; mobil (320/375 px): discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w3-browse-share-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs
+- Böngészős E2E: discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w3-browse-share-e2e.mjs, w4-employer-e2e.mjs, vedett-karrier-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs; mobil (320/375 px): discovery-browser-e2e.mjs, f16-flow-e2e.mjs, w3-browse-share-e2e.mjs, w4-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs
 
 ### `/vedett-karrier/lehetosegek/osszehasonlitas` (oldal)
 
@@ -206,23 +207,35 @@ Nyitott hiány: nincs.
 - Cél: Munkáltatói Dashboard
 - Szerep: munkáltató; kapu: bejelentkezés, munkáltatói fiók
 - Honnan érhető el: `/vedett-karrier`, `/vedett-karrier/munkaltato/lehetosegek/[id]`, `/vedett-karrier/munkaltato/lehetosegek/new`, `/vedett-karrier/munkaltato/munkakorok/[id]/szerkesztes`, `/vedett-karrier/munkaltato/munkakorok/new`, `/vedett-karrier/munkaltato/profil`, `/vedett-karrier/munkaltato/regisztracio`
-- Hová vezet tovább: `/vedett-karrier/munkaltato/munkakorok/[id]`, `/vedett-karrier/munkaltato/munkakorok/[id]/szerkesztes`, `/vedett-karrier/munkaltato/munkakorok/new`, `/vedett-karrier/munkaltato/profil`, `/vedett-karrier/munkaltato/regisztracio`
+- Hová vezet tovább: `/vedett-karrier/munkaltato/lehetosegek/[id]`, `/vedett-karrier/munkaltato/munkakorok/[id]`, `/vedett-karrier/munkaltato/munkakorok/[id]/szerkesztes`, `/vedett-karrier/munkaltato/munkakorok/new`, `/vedett-karrier/munkaltato/profil`, `/vedett-karrier/munkaltato/regisztracio`
 - Betöltési állapot: nincs
 - Hibaállapot: `app/vedett-karrier/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx`
 - Üres állapot (heurisztika): van; lépésjelző: nem; „Mi a következő lépés?”: nem
-- Böngészős E2E: w2-f12-f9-browser-e2e.mjs, vedett-karrier-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs; mobil (320/375 px): w2-f12-f9-browser-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs
+- Böngészős E2E: w2-f12-f9-browser-e2e.mjs, w4-employer-e2e.mjs, vedett-karrier-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs; mobil (320/375 px): w2-f12-f9-browser-e2e.mjs, w4-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs
 
 ### `/vedett-karrier/munkaltato/lehetosegek/[id]` (oldal, W2-terület)
 
 - Fájl: `app/vedett-karrier/munkaltato/lehetosegek/[id]/page.tsx`
-- Cél: Employer lehetőség kezelés (detail + activate/close)
+- Cél: Employer lehetőség kezelése (Sprint 6; W4/F35: teljes közzétételi életciklus).
 - Szerep: munkáltató; kapu: munkáltatói fiók
-- Honnan érhető el: `/vedett-karrier/munkaltato/lehetosegek/[id]/szerkesztes`, `/vedett-karrier/munkaltato/lehetosegek/new`, `/vedett-karrier/munkaltato/munkakorok/[id]`
-- Hová vezet tovább: `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/munkaltato`, `/vedett-karrier/munkaltato/lehetosegek/[id]/szerkesztes`, `/vedett-karrier/munkaltato/munkakorok/[id]`
+- Honnan érhető el: `/vedett-karrier/munkaltato`, `/vedett-karrier/munkaltato/lehetosegek/[id]/elonezet`, `/vedett-karrier/munkaltato/lehetosegek/[id]/szerkesztes`, `/vedett-karrier/munkaltato/lehetosegek/new`, `/vedett-karrier/munkaltato/munkakorok/[id]`
+- Hová vezet tovább: `/vedett-karrier/lehetosegek/[id]`, `/vedett-karrier/munkaltato`, `/vedett-karrier/munkaltato/lehetosegek/[id]/elonezet`, `/vedett-karrier/munkaltato/lehetosegek/[id]/szerkesztes`, `/vedett-karrier/munkaltato/munkakorok/[id]`
 - Betöltési állapot: nincs
 - Hibaállapot: `app/vedett-karrier/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx` (az oldal notFound()-ot hív)
 - Üres állapot (heurisztika): nem jelzett; lépésjelző: nem; „Mi a következő lépés?”: nem
-- Böngészős E2E: vedett-karrier-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs; mobil (320/375 px): vedett-karrier-employer-scenarios-e2e.mjs
+- Böngészős E2E: w4-employer-e2e.mjs, vedett-karrier-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs; mobil (320/375 px): w4-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs
+
+### `/vedett-karrier/munkaltato/lehetosegek/[id]/elonezet` (oldal, W2-terület)
+
+- Fájl: `app/vedett-karrier/munkaltato/lehetosegek/[id]/elonezet/page.tsx`
+- Cél: W4/F35: álláslehetőség előnézete a munkáltatónak (közzététel előtt is).
+- Szerep: munkáltató; kapu: munkáltatói fiók
+- Honnan érhető el: `/vedett-karrier/munkaltato/lehetosegek/[id]`
+- Hová vezet tovább: `/vedett-karrier/munkaltato/lehetosegek/[id]`
+- Betöltési állapot: nincs
+- Hibaállapot: `app/vedett-karrier/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx` (az oldal notFound()-ot hív)
+- Üres állapot (heurisztika): nem jelzett; lépésjelző: nem; „Mi a következő lépés?”: nem
+- Böngészős E2E: –; mobil (320/375 px): –
 
 ### `/vedett-karrier/munkaltato/lehetosegek/[id]/szerkesztes` (oldal, W2-terület)
 
@@ -246,7 +259,7 @@ Nyitott hiány: nincs.
 - Betöltési állapot: nincs
 - Hibaállapot: `app/vedett-karrier/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx` (az oldal notFound()-ot hív)
 - Üres állapot (heurisztika): nem jelzett; lépésjelző: nem; „Mi a következő lépés?”: nem
-- Böngészős E2E: vedett-karrier-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs; mobil (320/375 px): vedett-karrier-employer-scenarios-e2e.mjs
+- Böngészős E2E: w4-employer-e2e.mjs, vedett-karrier-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs; mobil (320/375 px): w4-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs
 
 ### `/vedett-karrier/munkaltato/munkakorok/[id]` (oldal, W2-terület)
 
@@ -258,7 +271,7 @@ Nyitott hiány: nincs.
 - Betöltési állapot: nincs
 - Hibaállapot: `app/vedett-karrier/error.tsx`; nem található: `app/vedett-karrier/not-found.tsx` (az oldal notFound()-ot hív)
 - Üres állapot (heurisztika): van; lépésjelző: nem; „Mi a következő lépés?”: nem
-- Böngészős E2E: karrier-browser-e2e-local.mjs, vedett-karrier-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs; mobil (320/375 px): karrier-browser-e2e-local.mjs, vedett-karrier-employer-scenarios-e2e.mjs
+- Böngészős E2E: karrier-browser-e2e-local.mjs, w4-employer-e2e.mjs, vedett-karrier-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs; mobil (320/375 px): karrier-browser-e2e-local.mjs, w4-employer-e2e.mjs, vedett-karrier-employer-scenarios-e2e.mjs
 
 ### `/vedett-karrier/munkaltato/munkakorok/[id]/szerkesztes` (oldal, W2-terület)
 

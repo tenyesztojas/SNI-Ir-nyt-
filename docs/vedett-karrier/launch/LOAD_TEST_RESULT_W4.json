@@ -1,0 +1,981 @@
+{
+  "suite": "W4 F42 helyi terheléses teszt",
+  "note": "HELYI mérés: saját next start + helyi Docker-Supabase egy gépen. NEM production-ekvivalens, nem kapacitásgarancia.",
+  "generated_at": "2026-12-30T08:38:09.309Z",
+  "app": "http://127.0.0.1:3404",
+  "rate_limit_env": "development (a szerver indítási környezete)",
+  "params": {
+    "levels": [
+      10,
+      25,
+      50,
+      100
+    ],
+    "seconds_per_level": 20,
+    "think_ms": 200,
+    "profiles": [
+      "egy-ip",
+      "vu-ip"
+    ],
+    "mix": {
+      "nyilvános": 0.5,
+      "álláskereső": 0.3,
+      "munkáltató-írás": 0.1,
+      "munkáltató-olvasás": 0.1
+    }
+  },
+  "rate_limited_paths_in_mix": {
+    "/belepes": "login-page 20/perc/IP"
+  },
+  "last_write_persisted": "W4 terhelési írás #96 (VU 0)",
+  "levels": [
+    {
+      "vus": 10,
+      "profile": "egy-ip",
+      "seconds": 20.3,
+      "throughput_rps": 32.4,
+      "requests": 657,
+      "p50_ms": 113,
+      "p95_ms": 262,
+      "p99_ms": 330,
+      "max_ms": 370,
+      "error_rate": 0,
+      "rate_429": 0.0715,
+      "count_429": 47,
+      "errors": 0,
+      "statuses": {
+        "200": 545,
+        "204": 65,
+        "429": 47
+      },
+      "by_group": {
+        "munkáltató-írás": {
+          "requests": 65,
+          "p50_ms": 6,
+          "p95_ms": 10,
+          "p99_ms": 20,
+          "max_ms": 20,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "nyilvános": {
+          "requests": 330,
+          "p50_ms": 100,
+          "p95_ms": 249,
+          "p99_ms": 327,
+          "max_ms": 341,
+          "error_rate": 0,
+          "rate_429": 0.1424,
+          "count_429": 47,
+          "errors": 0
+        },
+        "munkáltató-olvasás": {
+          "requests": 66,
+          "p50_ms": 121,
+          "p95_ms": 262,
+          "p99_ms": 299,
+          "max_ms": 299,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "álláskereső": {
+          "requests": 196,
+          "p50_ms": 157,
+          "p95_ms": 296,
+          "p99_ms": 340,
+          "max_ms": 370,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        }
+      },
+      "by_path": {
+        "/rest/v1/vk_opportunities": {
+          "requests": 65,
+          "count_429": 0,
+          "p95_ms": 10
+        },
+        "/belepes": {
+          "requests": 67,
+          "count_429": 47,
+          "p95_ms": 135
+        },
+        "/vedett-karrier": {
+          "requests": 65,
+          "count_429": 0,
+          "p95_ms": 200
+        },
+        "/vedett-karrier/munkaltato": {
+          "requests": 66,
+          "count_429": 0,
+          "p95_ms": 262
+        },
+        "/vedett-karrier/munkakorcsaladok": {
+          "requests": 66,
+          "count_429": 0,
+          "p95_ms": 250
+        },
+        "/vedett-karrier/munkaprofil": {
+          "requests": 64,
+          "count_429": 0,
+          "p95_ms": 324
+        },
+        "/vedett-karrier/lehetosegek": {
+          "requests": 133,
+          "count_429": 0,
+          "p95_ms": 263
+        },
+        "/vedett-karrier/lehetosegek/:id": {
+          "requests": 66,
+          "count_429": 0,
+          "p95_ms": 296
+        },
+        "/vedett-karrier/preferencialap": {
+          "requests": 65,
+          "count_429": 0,
+          "p95_ms": 271
+        }
+      },
+      "seeker_redirected_to_login": 0,
+      "seeker_final_paths": {
+        "/vedett-karrier/munkaprofil": 64,
+        "/vedett-karrier/lehetosegek": 67,
+        "/vedett-karrier/preferencialap": 65
+      }
+    },
+    {
+      "vus": 25,
+      "profile": "egy-ip",
+      "seconds": 20.5,
+      "throughput_rps": 45.6,
+      "requests": 937,
+      "p50_ms": 399,
+      "p95_ms": 621,
+      "p99_ms": 732,
+      "max_ms": 799,
+      "error_rate": 0,
+      "rate_429": 0.0768,
+      "count_429": 72,
+      "errors": 0,
+      "statuses": {
+        "200": 772,
+        "204": 93,
+        "429": 72
+      },
+      "by_group": {
+        "munkáltató-írás": {
+          "requests": 93,
+          "p50_ms": 6,
+          "p95_ms": 16,
+          "p99_ms": 20,
+          "max_ms": 20,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "nyilvános": {
+          "requests": 472,
+          "p50_ms": 414,
+          "p95_ms": 616,
+          "p99_ms": 721,
+          "max_ms": 792,
+          "error_rate": 0,
+          "rate_429": 0.1525,
+          "count_429": 72,
+          "errors": 0
+        },
+        "munkáltató-olvasás": {
+          "requests": 95,
+          "p50_ms": 302,
+          "p95_ms": 539,
+          "p99_ms": 621,
+          "max_ms": 621,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "álláskereső": {
+          "requests": 277,
+          "p50_ms": 449,
+          "p95_ms": 684,
+          "p99_ms": 780,
+          "max_ms": 799,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        }
+      },
+      "by_path": {
+        "/rest/v1/vk_opportunities": {
+          "requests": 93,
+          "count_429": 0,
+          "p95_ms": 16
+        },
+        "/belepes": {
+          "requests": 92,
+          "count_429": 72,
+          "p95_ms": 467
+        },
+        "/vedett-karrier": {
+          "requests": 93,
+          "count_429": 0,
+          "p95_ms": 529
+        },
+        "/vedett-karrier/munkaltato": {
+          "requests": 95,
+          "count_429": 0,
+          "p95_ms": 539
+        },
+        "/vedett-karrier/preferencialap": {
+          "requests": 92,
+          "count_429": 0,
+          "p95_ms": 665
+        },
+        "/vedett-karrier/munkaprofil": {
+          "requests": 92,
+          "count_429": 0,
+          "p95_ms": 694
+        },
+        "/vedett-karrier/lehetosegek/:id": {
+          "requests": 97,
+          "count_429": 0,
+          "p95_ms": 580
+        },
+        "/vedett-karrier/lehetosegek": {
+          "requests": 188,
+          "count_429": 0,
+          "p95_ms": 694
+        },
+        "/vedett-karrier/munkakorcsaladok": {
+          "requests": 95,
+          "count_429": 0,
+          "p95_ms": 691
+        }
+      },
+      "seeker_redirected_to_login": 0,
+      "seeker_final_paths": {
+        "/vedett-karrier/preferencialap": 92,
+        "/vedett-karrier/munkaprofil": 92,
+        "/vedett-karrier/lehetosegek": 93
+      }
+    },
+    {
+      "vus": 50,
+      "profile": "egy-ip",
+      "seconds": 21,
+      "throughput_rps": 48.5,
+      "requests": 1020,
+      "p50_ms": 970,
+      "p95_ms": 1339,
+      "p99_ms": 1439,
+      "max_ms": 1475,
+      "error_rate": 0,
+      "rate_429": 0.0784,
+      "count_429": 80,
+      "errors": 0,
+      "statuses": {
+        "200": 840,
+        "204": 100,
+        "429": 80
+      },
+      "by_group": {
+        "munkáltató-írás": {
+          "requests": 100,
+          "p50_ms": 6,
+          "p95_ms": 27,
+          "p99_ms": 30,
+          "max_ms": 37,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "nyilvános": {
+          "requests": 505,
+          "p50_ms": 996,
+          "p95_ms": 1341,
+          "p99_ms": 1471,
+          "max_ms": 1475,
+          "error_rate": 0,
+          "rate_429": 0.1584,
+          "count_429": 80,
+          "errors": 0
+        },
+        "munkáltató-olvasás": {
+          "requests": 100,
+          "p50_ms": 791,
+          "p95_ms": 1262,
+          "p99_ms": 1297,
+          "max_ms": 1297,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "álláskereső": {
+          "requests": 315,
+          "p50_ms": 1026,
+          "p95_ms": 1373,
+          "p99_ms": 1429,
+          "max_ms": 1439,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        }
+      },
+      "by_path": {
+        "/rest/v1/vk_opportunities": {
+          "requests": 100,
+          "count_429": 0,
+          "p95_ms": 27
+        },
+        "/belepes": {
+          "requests": 100,
+          "count_429": 80,
+          "p95_ms": 922
+        },
+        "/vedett-karrier": {
+          "requests": 100,
+          "count_429": 0,
+          "p95_ms": 1169
+        },
+        "/vedett-karrier/munkaltato": {
+          "requests": 100,
+          "count_429": 0,
+          "p95_ms": 1262
+        },
+        "/vedett-karrier/preferencialap": {
+          "requests": 104,
+          "count_429": 0,
+          "p95_ms": 1357
+        },
+        "/vedett-karrier/lehetosegek": {
+          "requests": 206,
+          "count_429": 0,
+          "p95_ms": 1439
+        },
+        "/vedett-karrier/lehetosegek/:id": {
+          "requests": 100,
+          "count_429": 0,
+          "p95_ms": 1359
+        },
+        "/vedett-karrier/munkaprofil": {
+          "requests": 105,
+          "count_429": 0,
+          "p95_ms": 1379
+        },
+        "/vedett-karrier/munkakorcsaladok": {
+          "requests": 105,
+          "count_429": 0,
+          "p95_ms": 1229
+        }
+      },
+      "seeker_redirected_to_login": 0,
+      "seeker_final_paths": {
+        "/vedett-karrier/preferencialap": 104,
+        "/vedett-karrier/munkaprofil": 105,
+        "/vedett-karrier/lehetosegek": 106
+      }
+    },
+    {
+      "vus": 100,
+      "profile": "egy-ip",
+      "seconds": 21.8,
+      "throughput_rps": 49,
+      "requests": 1070,
+      "p50_ms": 2120,
+      "p95_ms": 2513,
+      "p99_ms": 2572,
+      "max_ms": 2583,
+      "error_rate": 0,
+      "rate_429": 0.0748,
+      "count_429": 80,
+      "errors": 0,
+      "statuses": {
+        "200": 890,
+        "204": 100,
+        "429": 80
+      },
+      "by_group": {
+        "munkáltató-írás": {
+          "requests": 100,
+          "p50_ms": 8,
+          "p95_ms": 31,
+          "p99_ms": 39,
+          "max_ms": 40,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "nyilvános": {
+          "requests": 530,
+          "p50_ms": 2131,
+          "p95_ms": 2513,
+          "p99_ms": 2570,
+          "max_ms": 2574,
+          "error_rate": 0,
+          "rate_429": 0.1509,
+          "count_429": 80,
+          "errors": 0
+        },
+        "munkáltató-olvasás": {
+          "requests": 110,
+          "p50_ms": 2084,
+          "p95_ms": 2394,
+          "p99_ms": 2432,
+          "max_ms": 2437,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "álláskereső": {
+          "requests": 330,
+          "p50_ms": 2149,
+          "p95_ms": 2542,
+          "p99_ms": 2580,
+          "max_ms": 2583,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        }
+      },
+      "by_path": {
+        "/rest/v1/vk_opportunities": {
+          "requests": 100,
+          "count_429": 0,
+          "p95_ms": 31
+        },
+        "/belepes": {
+          "requests": 100,
+          "count_429": 80,
+          "p95_ms": 2196
+        },
+        "/vedett-karrier": {
+          "requests": 100,
+          "count_429": 0,
+          "p95_ms": 2309
+        },
+        "/vedett-karrier/munkaltato": {
+          "requests": 110,
+          "count_429": 0,
+          "p95_ms": 2394
+        },
+        "/vedett-karrier/preferencialap": {
+          "requests": 111,
+          "count_429": 0,
+          "p95_ms": 2511
+        },
+        "/vedett-karrier/lehetosegek/:id": {
+          "requests": 110,
+          "count_429": 0,
+          "p95_ms": 2570
+        },
+        "/vedett-karrier/lehetosegek": {
+          "requests": 219,
+          "count_429": 0,
+          "p95_ms": 2542
+        },
+        "/vedett-karrier/munkakorcsaladok": {
+          "requests": 110,
+          "count_429": 0,
+          "p95_ms": 2513
+        },
+        "/vedett-karrier/munkaprofil": {
+          "requests": 110,
+          "count_429": 0,
+          "p95_ms": 2522
+        }
+      },
+      "seeker_redirected_to_login": 0,
+      "seeker_final_paths": {
+        "/vedett-karrier/preferencialap": 111,
+        "/vedett-karrier/munkaprofil": 110,
+        "/vedett-karrier/lehetosegek": 109
+      }
+    },
+    {
+      "vus": 10,
+      "profile": "vu-ip",
+      "seconds": 20.3,
+      "throughput_rps": 35.4,
+      "requests": 717,
+      "p50_ms": 82,
+      "p95_ms": 200,
+      "p99_ms": 245,
+      "max_ms": 264,
+      "error_rate": 0,
+      "rate_429": 0,
+      "count_429": 0,
+      "errors": 0,
+      "statuses": {
+        "200": 645,
+        "204": 72
+      },
+      "by_group": {
+        "munkáltató-írás": {
+          "requests": 72,
+          "p50_ms": 5,
+          "p95_ms": 12,
+          "p99_ms": 21,
+          "max_ms": 21,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "nyilvános": {
+          "requests": 359,
+          "p50_ms": 75,
+          "p95_ms": 195,
+          "p99_ms": 218,
+          "max_ms": 257,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "munkáltató-olvasás": {
+          "requests": 72,
+          "p50_ms": 102,
+          "p95_ms": 206,
+          "p99_ms": 262,
+          "max_ms": 262,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "álláskereső": {
+          "requests": 214,
+          "p50_ms": 115,
+          "p95_ms": 219,
+          "p99_ms": 251,
+          "max_ms": 264,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        }
+      },
+      "by_path": {
+        "/rest/v1/vk_opportunities": {
+          "requests": 72,
+          "count_429": 0,
+          "p95_ms": 12
+        },
+        "/belepes": {
+          "requests": 72,
+          "count_429": 0,
+          "p95_ms": 130
+        },
+        "/vedett-karrier": {
+          "requests": 72,
+          "count_429": 0,
+          "p95_ms": 152
+        },
+        "/vedett-karrier/munkaltato": {
+          "requests": 72,
+          "count_429": 0,
+          "p95_ms": 206
+        },
+        "/vedett-karrier/lehetosegek": {
+          "requests": 143,
+          "count_429": 0,
+          "p95_ms": 219
+        },
+        "/vedett-karrier/lehetosegek/:id": {
+          "requests": 71,
+          "count_429": 0,
+          "p95_ms": 199
+        },
+        "/vedett-karrier/munkakorcsaladok": {
+          "requests": 72,
+          "count_429": 0,
+          "p95_ms": 208
+        },
+        "/vedett-karrier/munkaprofil": {
+          "requests": 71,
+          "count_429": 0,
+          "p95_ms": 206
+        },
+        "/vedett-karrier/preferencialap": {
+          "requests": 72,
+          "count_429": 0,
+          "p95_ms": 193
+        }
+      },
+      "seeker_redirected_to_login": 0,
+      "seeker_final_paths": {
+        "/vedett-karrier/lehetosegek": 71,
+        "/vedett-karrier/munkaprofil": 71,
+        "/vedett-karrier/preferencialap": 72
+      }
+    },
+    {
+      "vus": 25,
+      "profile": "vu-ip",
+      "seconds": 20.5,
+      "throughput_rps": 41.5,
+      "requests": 851,
+      "p50_ms": 422,
+      "p95_ms": 777,
+      "p99_ms": 985,
+      "max_ms": 987,
+      "error_rate": 0,
+      "rate_429": 0,
+      "count_429": 0,
+      "errors": 0,
+      "statuses": {
+        "200": 768,
+        "204": 83
+      },
+      "by_group": {
+        "munkáltató-írás": {
+          "requests": 83,
+          "p50_ms": 5,
+          "p95_ms": 13,
+          "p99_ms": 21,
+          "max_ms": 21,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "nyilvános": {
+          "requests": 431,
+          "p50_ms": 438,
+          "p95_ms": 854,
+          "p99_ms": 985,
+          "max_ms": 986,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "munkáltató-olvasás": {
+          "requests": 85,
+          "p50_ms": 314,
+          "p95_ms": 775,
+          "p99_ms": 980,
+          "max_ms": 980,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "álláskereső": {
+          "requests": 252,
+          "p50_ms": 449,
+          "p95_ms": 800,
+          "p99_ms": 986,
+          "max_ms": 987,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        }
+      },
+      "by_path": {
+        "/rest/v1/vk_opportunities": {
+          "requests": 83,
+          "count_429": 0,
+          "p95_ms": 13
+        },
+        "/belepes": {
+          "requests": 82,
+          "count_429": 0,
+          "p95_ms": 852
+        },
+        "/vedett-karrier": {
+          "requests": 85,
+          "count_429": 0,
+          "p95_ms": 577
+        },
+        "/vedett-karrier/munkaltato": {
+          "requests": 85,
+          "count_429": 0,
+          "p95_ms": 775
+        },
+        "/vedett-karrier/lehetosegek": {
+          "requests": 172,
+          "count_429": 0,
+          "p95_ms": 904
+        },
+        "/vedett-karrier/preferencialap": {
+          "requests": 85,
+          "count_429": 0,
+          "p95_ms": 597
+        },
+        "/vedett-karrier/lehetosegek/:id": {
+          "requests": 88,
+          "count_429": 0,
+          "p95_ms": 585
+        },
+        "/vedett-karrier/munkakorcsaladok": {
+          "requests": 88,
+          "count_429": 0,
+          "p95_ms": 919
+        },
+        "/vedett-karrier/munkaprofil": {
+          "requests": 83,
+          "count_429": 0,
+          "p95_ms": 889
+        }
+      },
+      "seeker_redirected_to_login": 0,
+      "seeker_final_paths": {
+        "/vedett-karrier/preferencialap": 85,
+        "/vedett-karrier/munkaprofil": 83,
+        "/vedett-karrier/lehetosegek": 84
+      }
+    },
+    {
+      "vus": 50,
+      "profile": "vu-ip",
+      "seconds": 20.4,
+      "throughput_rps": 46.2,
+      "requests": 940,
+      "p50_ms": 921,
+      "p95_ms": 1397,
+      "p99_ms": 1503,
+      "max_ms": 1519,
+      "error_rate": 0,
+      "rate_429": 0,
+      "count_429": 0,
+      "errors": 0,
+      "statuses": {
+        "200": 850,
+        "204": 90
+      },
+      "by_group": {
+        "munkáltató-írás": {
+          "requests": 90,
+          "p50_ms": 8,
+          "p95_ms": 19,
+          "p99_ms": 23,
+          "max_ms": 23,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "nyilvános": {
+          "requests": 475,
+          "p50_ms": 934,
+          "p95_ms": 1453,
+          "p99_ms": 1512,
+          "max_ms": 1519,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "munkáltató-olvasás": {
+          "requests": 95,
+          "p50_ms": 770,
+          "p95_ms": 1282,
+          "p99_ms": 1309,
+          "max_ms": 1309,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "álláskereső": {
+          "requests": 280,
+          "p50_ms": 951,
+          "p95_ms": 1438,
+          "p99_ms": 1516,
+          "max_ms": 1516,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        }
+      },
+      "by_path": {
+        "/rest/v1/vk_opportunities": {
+          "requests": 90,
+          "count_429": 0,
+          "p95_ms": 19
+        },
+        "/belepes": {
+          "requests": 95,
+          "count_429": 0,
+          "p95_ms": 1308
+        },
+        "/vedett-karrier/munkaltato": {
+          "requests": 95,
+          "count_429": 0,
+          "p95_ms": 1282
+        },
+        "/vedett-karrier": {
+          "requests": 95,
+          "count_429": 0,
+          "p95_ms": 1472
+        },
+        "/vedett-karrier/preferencialap": {
+          "requests": 93,
+          "count_429": 0,
+          "p95_ms": 1438
+        },
+        "/vedett-karrier/lehetosegek/:id": {
+          "requests": 95,
+          "count_429": 0,
+          "p95_ms": 1481
+        },
+        "/vedett-karrier/lehetosegek": {
+          "requests": 189,
+          "count_429": 0,
+          "p95_ms": 1455
+        },
+        "/vedett-karrier/munkakorcsaladok": {
+          "requests": 95,
+          "count_429": 0,
+          "p95_ms": 1494
+        },
+        "/vedett-karrier/munkaprofil": {
+          "requests": 93,
+          "count_429": 0,
+          "p95_ms": 1397
+        }
+      },
+      "seeker_redirected_to_login": 0,
+      "seeker_final_paths": {
+        "/vedett-karrier/preferencialap": 93,
+        "/vedett-karrier/munkaprofil": 93,
+        "/vedett-karrier/lehetosegek": 94
+      }
+    },
+    {
+      "vus": 100,
+      "profile": "vu-ip",
+      "seconds": 21.7,
+      "throughput_rps": 46.4,
+      "requests": 1005,
+      "p50_ms": 2009,
+      "p95_ms": 2731,
+      "p99_ms": 2782,
+      "max_ms": 2805,
+      "error_rate": 0,
+      "rate_429": 0,
+      "count_429": 0,
+      "errors": 0,
+      "statuses": {
+        "200": 908,
+        "204": 97
+      },
+      "by_group": {
+        "munkáltató-írás": {
+          "requests": 97,
+          "p50_ms": 7,
+          "p95_ms": 19,
+          "p99_ms": 25,
+          "max_ms": 25,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "nyilvános": {
+          "requests": 518,
+          "p50_ms": 2012,
+          "p95_ms": 2771,
+          "p99_ms": 2783,
+          "max_ms": 2805,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "munkáltató-olvasás": {
+          "requests": 90,
+          "p50_ms": 2306,
+          "p95_ms": 2596,
+          "p99_ms": 2615,
+          "max_ms": 2615,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        },
+        "álláskereső": {
+          "requests": 300,
+          "p50_ms": 2067,
+          "p95_ms": 2732,
+          "p99_ms": 2758,
+          "max_ms": 2774,
+          "error_rate": 0,
+          "rate_429": 0,
+          "count_429": 0,
+          "errors": 0
+        }
+      },
+      "by_path": {
+        "/rest/v1/vk_opportunities": {
+          "requests": 97,
+          "count_429": 0,
+          "p95_ms": 19
+        },
+        "/belepes": {
+          "requests": 110,
+          "count_429": 0,
+          "p95_ms": 2597
+        },
+        "/vedett-karrier": {
+          "requests": 108,
+          "count_429": 0,
+          "p95_ms": 2558
+        },
+        "/vedett-karrier/munkaltato": {
+          "requests": 90,
+          "count_429": 0,
+          "p95_ms": 2596
+        },
+        "/vedett-karrier/preferencialap": {
+          "requests": 100,
+          "count_429": 0,
+          "p95_ms": 2722
+        },
+        "/vedett-karrier/munkaprofil": {
+          "requests": 100,
+          "count_429": 0,
+          "p95_ms": 2723
+        },
+        "/vedett-karrier/lehetosegek/:id": {
+          "requests": 100,
+          "count_429": 0,
+          "p95_ms": 2774
+        },
+        "/vedett-karrier/lehetosegek": {
+          "requests": 200,
+          "count_429": 0,
+          "p95_ms": 2749
+        },
+        "/vedett-karrier/munkakorcsaladok": {
+          "requests": 100,
+          "count_429": 0,
+          "p95_ms": 2782
+        }
+      },
+      "seeker_redirected_to_login": 0,
+      "seeker_final_paths": {
+        "/vedett-karrier/preferencialap": 100,
+        "/vedett-karrier/munkaprofil": 100,
+        "/vedett-karrier/lehetosegek": 100
+      }
+    }
+  ]
+}

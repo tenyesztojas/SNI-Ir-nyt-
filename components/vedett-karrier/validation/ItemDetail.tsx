@@ -11,6 +11,7 @@ const HINT: Partial<Record<Decision, string>> = {
   MODOSIT: 'új érték és indoklás kötelező',
   NEM_MEGHATAROZHATO: 'a tétel ismeretlen marad (nem nehézség, nem nulla)',
   TOVABBI_INFO: 'később újra átnézendő',
+  ELUTASIT: 'indoklás kötelező',
 }
 
 export function ItemDetail({ item, batchId, history, mine, userId, canDecide }: {
@@ -21,7 +22,7 @@ export function ItemDetail({ item, batchId, history, mine, userId, canDecide }: 
     <section aria-labelledby="h-item" className="rounded-xl border-2 border-blue-300 p-4 space-y-3" data-testid="vk-val-item">
       <h2 id="h-item" className="text-lg font-semibold break-words">{itemName(item)} <span className="text-sm font-normal">· {item.job_family_slug}</span></h2>
       <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-        <div><dt className="font-medium inline">Tételazonosító: </dt><dd className="inline font-mono text-xs">{item.item_key}</dd></div>
+        <div><dt className="font-medium inline">Tételazonosító (munkaszám): </dt><dd className="inline font-mono text-xs">{item.item_key}</dd></div>
         <div><dt className="font-medium inline">Fődimenzió: </dt><dd className="inline">{DIM.get(dimOf(item.sub_dimension_code))?.name_hu ?? 'Képességkapcsolat'}</dd></div>
         <div className="sm:col-span-2"><dt className="font-medium inline">Eredeti forrásérték: </dt><dd className="inline break-words font-mono text-xs">{item.source_value !== null && item.source_value !== undefined ? JSON.stringify(item.source_value) : '–'}</dd></div>
         <div><dt className="font-medium inline">Transzformáció: </dt><dd className="inline break-words">{item.transformation ?? 'nincs'}</dd></div>
@@ -73,7 +74,7 @@ export function ItemDetail({ item, batchId, history, mine, userId, canDecide }: 
           ) : (
             <label className="block text-sm">Javasolt új érték (csak „Módosítom” esetén)<input name="proposedValue" className="mt-1 block w-full rounded border p-2" inputMode="text" maxLength={40} /></label>
           )}
-          <label className="block text-sm">Indoklás (az elfogadás kivételével kötelező)<textarea name="rationale" className="mt-1 block w-full rounded border p-2" rows={3} maxLength={2000} /></label>
+          <label className="block text-sm">Indoklás (az elfogadás kivételével kötelező – elutasításnál mindig)<textarea name="rationale" className="mt-1 block w-full rounded border p-2" rows={3} maxLength={2000} /></label>
           <label className="block text-sm">Forrásmegjegyzés (magas bizonytalanságú tétel elfogadásához kötelező)<input name="sourceNote" className="mt-1 block w-full rounded border p-2" maxLength={1000} /></label>
           <button type="submit" className="min-h-11 rounded bg-blue-700 px-4 py-2 font-medium text-white focus-visible:outline focus-visible:outline-2">Döntés mentése</button>
         </form>

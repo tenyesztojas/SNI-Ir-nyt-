@@ -8,6 +8,7 @@
  * CTA: Munkakör aktiválása | Mentés piszkozatként
  */
 
+import { familyLabelHu, employmentLabelHu } from '../../../../lib/vedett-karrier/employer/labels'
 import { useState, useTransition } from 'react'
 import { activateJobRole } from '../../../../lib/vedett-karrier/employer/actions'
 import { checkActivationGate } from '../../../../lib/vedett-karrier/employer/activation'
@@ -20,6 +21,8 @@ import VkmmIcon from '../../VkmmIcon'
 import QualityPanel from './QualityPanel'
 
 interface Props {
+  /** munkakörcsalád slug → név */
+  familyNames?: Record<string, string>
   role: JobRoleRow
   workplaces: WorkplaceRow[]
   allSubDimensions: VkmmSubDimension[]
@@ -45,7 +48,7 @@ function getValueLabel(sub: VkmmSubDimension, row: JobRoleEnvValueRow): string {
   return '–'
 }
 
-export default function Step7Review({ role, workplaces, allSubDimensions, savedEnvValues, onBack, unknownCodes = [] }: Props) {
+export default function Step7Review({ role, workplaces, allSubDimensions, savedEnvValues, onBack, unknownCodes = [], familyNames }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [activated, setActivated] = useState(false)
   const [isPending, startTransition] = useTransition()
@@ -84,8 +87,8 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
             A Munkakör-Térkép most publikusan elérhető.
           </p>
           <div className="mt-3 flex flex-wrap gap-3">
-            <Link href={`/vedett-karrier/munkaltato/munkakorok/${role.id}`} className="text-xs font-semibold text-teal-800 underline">Munkakör kezelése</Link>
-            <Link href={`/vedett-karrier/munkaltato/lehetosegek/new?jobRoleId=${role.id}`} className="text-xs font-semibold text-teal-800 underline">Álláslehetőség létrehozása</Link>
+            <Link href={`/vedett-karrier/munkaltato/munkakorok/${role.id}`} className="inline-flex min-h-[24px] items-center text-xs font-semibold text-teal-800 underline">Munkakör kezelése</Link>
+            <Link href={`/vedett-karrier/munkaltato/lehetosegek/new?jobRoleId=${role.id}`} className="inline-flex min-h-[24px] items-center text-xs font-semibold text-teal-800 underline">Álláslehetőség létrehozása</Link>
           </div>
         </div>
       )}
@@ -104,11 +107,11 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
           </div>
           <div className="flex gap-3">
             <dt className="text-gray-500 w-36 flex-shrink-0">Munkakörcsalád</dt>
-            <dd className="text-gray-700">{role.job_family_slug ?? '–'}</dd>
+            <dd className="text-gray-700 break-words min-w-0">{familyLabelHu(role.job_family_slug, familyNames) ?? '–'}</dd>
           </div>
           <div className="flex gap-3">
             <dt className="text-gray-500 w-36 flex-shrink-0">Foglalkoztatás</dt>
-            <dd className="text-gray-700">{role.employment_type ?? '–'}</dd>
+            <dd className="text-gray-700">{employmentLabelHu(role.employment_type) ?? '–'}</dd>
           </div>
         </dl>
 
@@ -189,7 +192,7 @@ export default function Step7Review({ role, workplaces, allSubDimensions, savedE
           <h2 id="vk-step7-state" className="text-sm font-bold text-gray-800 mb-1">{JOB_ROLE_LIFECYCLE_HU[lifecycle].label}</h2>
           <p className="text-xs text-gray-700">{JOB_ROLE_LIFECYCLE_HU[lifecycle].text}</p>
           {lifecycle === 'active' && <p className="text-xs text-gray-700 mt-1">A módosítások azonnal megjelennek a nyilvános Munkakör-Térképen.</p>}
-          <Link href={`/vedett-karrier/munkaltato/munkakorok/${role.id}`} className="mt-3 inline-block text-xs font-semibold text-teal-800 underline">Munkakör kezelése (szüneteltetés, archiválás, lehetőségek)</Link>
+          <Link href={`/vedett-karrier/munkaltato/munkakorok/${role.id}`} className="mt-3 inline-flex min-h-[24px] items-center text-xs font-semibold text-teal-800 underline">Munkakör kezelése (szüneteltetés, archiválás, lehetőségek)</Link>
         </section>
       )}
 

@@ -269,16 +269,29 @@ export async function pauseOpportunity(opportunityId: string, employerId: string
 }
 
 /** A munkáltató saját lehetőségei egy munkakörhöz (bármely státusz; RLS: vk_opp_vk_owner_select). */
-export async function getOpportunitiesForOwnerRole(roleId: string, employerId: string): Promise<{ id: string; status: string; title_override_hu: string | null; updated_at: string }[]> {
+export async function getOpportunitiesForOwnerRole(roleId: string, employerId: string): Promise<{ id: string; status: string; title_override_hu: string | null; updated_at: string; first_published_at: string | null }[]> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('vk_opportunities')
-    .select('id, status, title_override_hu, updated_at')
+    .select('id, status, title_override_hu, updated_at, first_published_at')
     .eq('job_role_id', roleId)
     .eq('vk_employer_id', employerId)
     .order('created_at', { ascending: false })
   if (error) throw new Error(`getOpportunitiesForOwnerRole: ${error.message}`)
-  return (data ?? []) as { id: string; status: string; title_override_hu: string | null; updated_at: string }[]
+  return (data ?? []) as { id: string; status: string; title_override_hu: string | null; updated_at: string; first_published_at: string | null }[]
+}
+
+/** W4/F35: a munkáltató összes lehetősége a kezdőlap áttekintéséhez (minden állapot; RLS + vk_employer_id). */
+export async function getOpportunitiesOverviewForEmployer(employerId: string, limit = 50): Promise<{ id: string; job_role_id: string; status: string; title_override_hu: string | null; updated_at: string; first_published_at: string | null }[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('vk_opportunities')
+    .select('id, job_role_id, status, title_override_hu, updated_at, first_published_at')
+    .eq('vk_employer_id', employerId)
+    .order('updated_at', { ascending: false })
+    .limit(limit)
+  if (error) throw new Error(`getOpportunitiesOverviewForEmployer: ${error.message}`)
+  return (data ?? []) as { id: string; job_role_id: string; status: string; title_override_hu: string | null; updated_at: string; first_published_at: string | null }[]
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

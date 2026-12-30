@@ -10,7 +10,11 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '../../../lib/supabase/server'
-import { getEmployerByUserId, getJobRolesByEmployerId, getWorkplacesByEmployerId } from '../../../lib/vedett-karrier/employer/data'
+import { getEmployerByUserId, getJobRolesByEmployerId, getWorkplacesByEmployerId, getOpportunitiesOverviewForEmployer } from '../../../lib/vedett-karrier/employer/data'
+import { getAllJobFamilies } from '../../../lib/vedett-karrier/families/data'
+import { getModerationStates } from '../../../lib/vedett-karrier/employer/moderation'
+import { opportunityLifecycle } from '../../../lib/vedett-karrier/employer/opportunity-lifecycle'
+import VkLifecycleBadge from '../../../components/vedett-karrier/employer/VkLifecycleBadge'
 import { isEmployerApproved } from '../../../lib/vedett-karrier/employer/status'
 import { getPendingProfileRequest } from '../../../lib/vedett-karrier/employer/profile-data'
 import { EMPLOYER_REGISTRATION_CLOSED_MESSAGE, isEmployerRegistrationOpen } from '../../../lib/vedett-karrier/employer/registration-gate'
@@ -38,7 +42,7 @@ export default async function EmployerDashboardPage() {
           {isEmployerRegistrationOpen() ? (
             <Link
               href="/vedett-karrier/munkaltato/regisztracio"
-              className="inline-block rounded-full bg-sni-brand-teal px-6 py-3 text-sm font-semibold text-gray-900 hover:opacity-90"
+              className="inline-flex min-h-[44px] items-center rounded-full bg-sni-brand-teal px-6 py-3 text-sm font-semibold text-gray-900 hover:opacity-90"
             >
               Munkáltatói regisztráció
             </Link>
@@ -55,11 +59,16 @@ export default async function EmployerDashboardPage() {
   const isSuspended = employer.status === 'suspended'
   const isApproved = isEmployerApproved(employer)
 
-  const [roles, workplaces, pendingProfileRequest] = await Promise.all([
+  const [roles, workplaces, pendingProfileRequest, opps, families] = await Promise.all([
     isApproved ? getJobRolesByEmployerId(employer.id) : Promise.resolve([]),
     isApproved ? getWorkplacesByEmployerId(employer.id) : Promise.resolve([]),
     getPendingProfileRequest(employer.id),
+    isApproved ? getOpportunitiesOverviewForEmployer(employer.id).catch(() => []) : Promise.resolve([]),
+    isApproved ? getAllJobFamilies().catch(() => []) : Promise.resolve([]),
   ])
+  const oppMods = opps.length ? await getModerationStates('opportunity', opps.map(o => o.id)).catch(() => new Map()) : new Map()
+  const familyNames = Object.fromEntries(families.map(f => [f.slug, f.name_hu]))
+  const roleTitle = new Map(roles.map(r => [r.id, r.title_hu]))
 
   const workplaceMap = new Map(workplaces.map(w => [w.id, w]))
 
@@ -96,7 +105,7 @@ export default async function EmployerDashboardPage() {
               : 'Jóváhagyás után a szervezeti adatokat itt módosíthatod.'}
           </p>
           {isApproved && (
-            <Link href="/vedett-karrier/munkaltato/profil" className="mt-2 inline-block text-sm font-semibold text-blue-700 underline">
+            <Link href="/vedett-karrier/munkaltato/profil" className="mt-2 inline-flex min-h-[24px] items-center text-sm font-semibold text-blue-700 underline">
               Szervezeti adatok szerkesztése
             </Link>
           )}
@@ -121,7 +130,7 @@ export default async function EmployerDashboardPage() {
             )}
             <Link
               href="/vedett-karrier/munkaltato/regisztracio"
-              className="inline-block mt-3 text-sm font-semibold text-red-800 underline"
+              className="mt-3 inline-flex min-h-[24px] items-center text-sm font-semibold text-red-800 underline"
             >
               Adatok javítása és újrabeküldése
             </Link>
@@ -160,11 +169,11 @@ export default async function EmployerDashboardPage() {
             </section>
 
             {/* CTA */}
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
               <h2 className="text-lg font-bold text-gray-800">Munkaköreim</h2>
               <Link
                 href="/vedett-karrier/munkaltato/munkakorok/new"
-                className="rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-gray-900 hover:opacity-90"
+                className="inline-flex min-h-[44px] items-center rounded-full bg-sni-brand-teal px-5 py-2 text-sm font-semibold text-gray-900 hover:opacity-90"
               >
                 + Új munkakör feltérképezése
               </Link>
@@ -179,7 +188,7 @@ export default async function EmployerDashboardPage() {
                 </p>
                 <Link
                   href="/vedett-karrier/munkaltato/munkakorok/new"
-                  className="inline-block rounded-full bg-sni-brand-teal px-6 py-2.5 text-sm font-semibold text-gray-900 hover:opacity-90"
+                  className="inline-flex min-h-[44px] items-center rounded-full bg-sni-brand-teal px-6 py-2.5 text-sm font-semibold text-gray-900 hover:opacity-90"
                 >
                   Munkakör feltérképezése
                 </Link>
@@ -191,10 +200,31 @@ export default async function EmployerDashboardPage() {
                     key={role.id}
                     role={role}
                     workplace={role.workplace_id ? (workplaceMap.get(role.workplace_id) ?? null) : null}
+                    familyNames={familyNames}
                   />
                 ))}
               </div>
             )}
+
+            {/* W4/F35: lehetőségek állapota egy helyen (piszkozat, közzétéve, visszaküldve, moderációra vár, archivált) */}
+            <section className="mt-10" aria-labelledby="vk-opps-heading" data-testid="vk-employer-opps">
+              <h2 id="vk-opps-heading" className="text-lg font-bold text-gray-800 mb-1">Lehetőségeim</h2>
+              <p className="text-xs text-gray-700 mb-3">Új lehetőséget egy aktív munkakör oldaláról hozhatsz létre.</p>
+              {opps.length === 0 ? (
+                <p className="text-sm text-gray-600">Még nincs lehetőség.</p>
+              ) : (
+                <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
+                  {opps.map(o => (
+                    <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2" data-testid={`vk-employer-opp-${o.id}`}>
+                      <Link href={`/vedett-karrier/munkaltato/lehetosegek/${o.id}`} className="inline-flex min-h-[44px] min-w-0 items-center break-words text-sm text-teal-800 underline">
+                        {o.title_override_hu ?? roleTitle.get(o.job_role_id) ?? 'Lehetőség'}
+                      </Link>
+                      <VkLifecycleBadge state={opportunityLifecycle(o, oppMods.get(o.id) ?? null)} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </>
         )}
       </div>

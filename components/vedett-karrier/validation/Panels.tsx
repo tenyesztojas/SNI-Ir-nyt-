@@ -18,7 +18,7 @@ export function FilterForm({ batchId, filter, families, subs, sources }: { batch
   return (
     <form method="get" action={BASE} className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-5" role="search" aria-label="Tételek keresése és szűrése">
       <input type="hidden" name="batch" value={batchId} />
-      <label className="text-sm sm:col-span-3 lg:col-span-2">Keresés (aldimenzió, munkakörcsalád, forrás, szöveg)<input name="q" type="search" defaultValue={filter.q} maxLength={80} className={ctl} /></label>
+      <label className="text-sm sm:col-span-3 lg:col-span-2">Keresés (munkaszám, aldimenzió, munkakörcsalád, forrás, szöveg)<input name="q" type="search" defaultValue={filter.q} maxLength={80} className={ctl} /></label>
       <label className="text-sm">Munkakörcsalád<select name="family" defaultValue={filter.family ?? ''} className={ctl}><option value="">mind</option>{families.map(f => <option key={f} value={f}>{f}</option>)}</select></label>
       <label className="text-sm">Aldimenzió<select name="sub" defaultValue={filter.sub ?? ''} className={ctl}><option value="">mind</option>{subs.map(s => <option key={s} value={s}>{SUB.get(s)?.name_user_hu ?? `Képesség: ${s}`}</option>)}</select></label>
       <label className="text-sm">Fődimenzió<select name="dimension" defaultValue={filter.dimension ?? ''} className={ctl}><option value="">mind</option>{VKMM_DIMENSIONS.map(d => <option key={d.code} value={d.code}>{d.name_hu}</option>)}</select></label>
@@ -56,6 +56,7 @@ export function ItemList({ batchId, filter, groups, mine, canDecide, page }: {
                 <a href={hrefWith(batchId, filter, { item: i.id })} className="min-w-0 flex-1 break-words underline-offset-2 hover:underline">
                   <span className="font-medium">{itemName(i)}</span> <span className="text-sm text-gray-700">· {i.job_family_slug} · {valueLabel(i)}</span>
                 </a>
+                <span className="text-xs" data-testid="vk-val-workno">munkaszám: <span className="font-mono">{i.item_key}</span></span>
                 <span className="text-xs">bizonytalanság: {i.uncertainty ? UNC_HU[i.uncertainty] : '–'}</span>
                 <span className="text-xs">forrás: {sourceLabel(i.source_id ?? '__nincs')}</span>
                 <span className="text-xs rounded border px-2 py-0.5" data-state={itemState(mine.get(i.id))}>{STATE_LABEL_HU[itemState(mine.get(i.id))]}</span>
@@ -93,10 +94,11 @@ export function BulkPreviewPanel({ batchId, preview, decision, mine, cancelHref 
         <div className="overflow-x-auto focus-visible:outline focus-visible:outline-2" tabIndex={0} role="region" aria-label="Érintett tételek táblázata (görgethető)">
           <table className="w-full min-w-[22rem] text-sm">
             <caption className="sr-only">A tömeges döntés által érintett tételek</caption>
-            <thead><tr className="border-b text-left"><th scope="col" className="py-1 pr-3">Tétel</th><th scope="col" className="py-1 pr-3">Munkakörcsalád</th><th scope="col" className="py-1 pr-3">Érték</th><th scope="col" className="py-1">Jelenlegi állapot</th></tr></thead>
+            <thead><tr className="border-b text-left"><th scope="col" className="py-1 pr-3">Munkaszám</th><th scope="col" className="py-1 pr-3">Tétel</th><th scope="col" className="py-1 pr-3">Munkakörcsalád</th><th scope="col" className="py-1 pr-3">Érték</th><th scope="col" className="py-1">Jelenlegi állapot</th></tr></thead>
             <tbody>
               {preview.items.map(i => (
                 <tr key={i.id} className="border-b last:border-0" data-bulk-item={i.id}>
+                  <td className="py-1 pr-3 font-mono text-xs">{i.item_key}</td>
                   <td className="py-1 pr-3 break-words">{itemName(i)}</td><td className="py-1 pr-3">{i.job_family_slug}</td><td className="py-1 pr-3">{valueLabel(i)}</td><td className="py-1">{STATE_LABEL_HU[itemState(mine.get(i.id))]}</td>
                 </tr>
               ))}

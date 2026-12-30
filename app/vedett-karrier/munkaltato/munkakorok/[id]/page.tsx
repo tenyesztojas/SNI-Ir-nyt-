@@ -20,6 +20,12 @@ import { VKMM_DIMENSIONS, VKMM_SUB_DIMENSIONS } from '../../../../../lib/vedett-
 import type { JobRoleEnvValueRow } from '../../../../../lib/vedett-karrier/types/employer'
 import type { VkmmSubDimension } from '../../../../../lib/vedett-karrier/types'
 import VkmmIcon from '@/components/vedett-karrier/VkmmIcon'
+import { getJobFamilyBySlug } from '../../../../../lib/vedett-karrier/families/data'
+import { familyLabelHu, employmentLabelHu } from '../../../../../lib/vedett-karrier/employer/labels'
+import { getModerationState, getModerationStates, getModerationHistory } from '../../../../../lib/vedett-karrier/employer/moderation'
+import { requestModerationReview } from '../../../../../lib/vedett-karrier/employer/moderation-actions'
+import { opportunityLifecycle, MODERATION_EVENT_HU, MODERATION_REVIEW_NOTE_MAX } from '../../../../../lib/vedett-karrier/employer/opportunity-lifecycle'
+import VkLifecycleBadge from '@/components/vedett-karrier/employer/VkLifecycleBadge'
 
 interface Props {
   params: Promise<{ id: string }>
@@ -31,13 +37,14 @@ const OK_HU: Record<string, string> = {
   szunetel: 'A munkakör szüneteltetve. A Munkakör-Térkép és a lehetőségei most nem nyilvánosak.',
   aktiv: 'A munkakör újra aktív. A lehetőségeket egyenként aktiválhatod.',
   archiv: 'A munkakör archiválva. A lehetőségei lezárultak.',
+  ujrakuldve: 'Újraküldted moderációra. Most nincs teendőd – a döntésről itt értesülsz.',
 }
 const ERR_HU: Record<string, string> = {
   szunetel: 'A szüneteltetés nem sikerült.',
   aktiv: 'Az újraaktiválás nem sikerült.',
   archiv: 'Az archiválás nem sikerült.',
+  ujrakuld: 'Az újraküldés nem sikerült. Ellenőrizd, hogy a munkakör valóban vissza van-e küldve.',
 }
-const OPP_STATUS_HU: Record<string, string> = { draft: 'Nem nyilvános', active: 'Aktív', closed: 'Lezárt' }
 
 export async function generateMetadata(props: Props) {
   const params = await props.params;
@@ -98,6 +105,15 @@ export default async function JobRoleMapPage(props: Props) {
   const showOwner = isOwner && !preview
   const lifecycle = jobRoleLifecycle(role)
   const opportunities = showOwner ? await getOpportunitiesForOwnerRole(role.id, role.vk_employer_id!).catch(() => []) : []
+  // W4/F35: moderációs állapot (csak a tulajdonos látja – RLS), F40: családnév a slug helyett
+  const [roleMod, roleHistory, oppMods, family] = await Promise.all([
+    showOwner ? getModerationState('job_role', role.id).catch(() => null) : Promise.resolve(null),
+    showOwner ? getModerationHistory('job_role', role.id).catch(() => []) : Promise.resolve([]),
+    showOwner ? getModerationStates('opportunity', opportunities.map(o => o.id)).catch(() => new Map()) : Promise.resolve(new Map()),
+    role.job_family_slug ? getJobFamilyBySlug(role.job_family_slug).catch(() => null) : Promise.resolve(null),
+  ])
+  const familyName = familyLabelHu(role.job_family_slug, family ? { [family.slug]: family.name_hu } : undefined)
+  const employmentName = employmentLabelHu(role.employment_type)
   const gate = checkActivationGate(role)
   const self = `/vedett-karrier/munkaltato/munkakorok/${role.id}`
 
@@ -108,8 +124,8 @@ export default async function JobRoleMapPage(props: Props) {
         {/* Header */}
         <div className="mb-2">
           <p className="text-xs text-gray-500 uppercase tracking-wide mb-1">Védett Karrier</p>
-          <div className="flex items-start justify-between gap-4">
-            <h1 className="text-2xl font-bold text-gray-900">{role.title_hu}</h1>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <h1 className="text-2xl font-bold text-gray-900 break-words min-w-0">{role.title_hu}</h1>
             {role.status !== 'active' && (
               <span className="flex-shrink-0 rounded-full bg-amber-100 text-amber-800 px-3 py-1 text-xs font-semibold">
                 {JOB_ROLE_LIFECYCLE_HU[lifecycle].label}
@@ -123,18 +139,18 @@ export default async function JobRoleMapPage(props: Props) {
           </div>
         </div>
 
-        {role.job_family_slug && (
-          <p className="text-sm text-teal-700 mb-1">Munkakörcsalád: {role.job_family_slug}</p>
+        {familyName && (
+          <p className="text-sm text-teal-700 mb-1 break-words">Munkakörcsalád: {familyName}</p>
         )}
-        {role.employment_type && (
-          <p className="text-sm text-gray-500 mb-4">Foglalkoztatás: {role.employment_type}</p>
+        {employmentName && (
+          <p className="text-sm text-gray-600 mb-4">Foglalkoztatás: {employmentName}</p>
         )}
 
         {isOwner && preview && (
           <div className="mb-6 rounded-xl border border-gray-300 bg-white px-4 py-3" role="note">
             <p className="text-sm font-semibold text-gray-900">Előnézet: így látják az álláskeresők.</p>
             <p className="text-xs text-gray-700 mt-1">A belső megjegyzések itt sem jelennek meg.{role.status !== 'active' ? ' A munkakör most nem nyilvános.' : ''}</p>
-            <Link href={`/vedett-karrier/munkaltato/munkakorok/${role.id}/szerkesztes`} className="mt-2 inline-block text-xs font-semibold text-teal-800 underline">Vissza a szerkesztéshez</Link>
+            <Link href={`/vedett-karrier/munkaltato/munkakorok/${role.id}/szerkesztes`} className="mt-2 inline-flex min-h-[24px] items-center text-xs font-semibold text-teal-800 underline">Vissza a szerkesztéshez</Link>
           </div>
         )}
 
@@ -153,21 +169,21 @@ export default async function JobRoleMapPage(props: Props) {
             {role.status !== 'archived' && (
             <Link
               href={`/vedett-karrier/munkaltato/munkakorok/${role.id}/szerkesztes`}
-              className="inline-block rounded-full border border-sni-brand-teal px-4 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+              className="inline-flex min-h-[44px] items-center rounded-full border border-sni-brand-teal px-4 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
             >
               ← Szerkesztés folytatása
             </Link>
             )}
             <Link
               href={`/vedett-karrier/munkaltato/munkakorok/${role.id}?elonezet=1`}
-              className="inline-block rounded-full border border-gray-300 px-4 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-50"
+              className="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-50"
             >
               Előnézet
             </Link>
             {role.status === 'active' && (
               <Link
                 href={`/vedett-karrier/munkaltato/lehetosegek/new?jobRoleId=${role.id}`}
-                className="inline-block rounded-full bg-teal-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                className="inline-flex min-h-[44px] items-center rounded-full bg-teal-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
               >
                 + Új álláslehetőség ehhez a munkakörhez
               </Link>
@@ -211,6 +227,37 @@ export default async function JobRoleMapPage(props: Props) {
                 </form>
               </div>
             )}
+            {roleMod && (
+              <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3" data-testid="vk-role-moderation" data-state={roleMod.reviewRequestedAt ? 'pending_review' : 'rejected'}>
+                <p className="text-sm font-semibold text-red-950">{roleMod.reviewRequestedAt ? 'Moderációra vár' : 'A moderátor visszaküldte javításra'}</p>
+                <p className="mt-1 text-sm text-red-950 whitespace-pre-wrap break-words">Indoklás: {roleMod.holdReason}</p>
+                <p className="mt-1 text-xs text-gray-800">{roleMod.reviewRequestedAt ? 'Újraküldted; a döntésig a munkakör és lehetőségei nem tehetők közzé.' : 'Javítsd a munkakört, majd küldd újra moderációra. Addig a munkakör és lehetőségei nem tehetők közzé.'}</p>
+                {!roleMod.reviewRequestedAt && ownerApproved && role.status !== 'archived' && (
+                  <form className="mt-2 space-y-2" action={async (fd: FormData) => {
+                    'use server'
+                    const note = String(fd.get('note') ?? '')
+                    const r = await requestModerationReview({ kind: 'job_role', targetId: params.id, ...(note.trim() ? { note } : {}) })
+                    redirect(`${self}?${r.ok ? 'ok=ujrakuldve' : 'hiba=ujrakuld'}`)
+                  }}>
+                    <label htmlFor="vk-role-review-note" className="block text-xs font-semibold text-gray-800">Mit javítottál? (nem kötelező)</label>
+                    <textarea id="vk-role-review-note" name="note" rows={2} maxLength={MODERATION_REVIEW_NOTE_MAX} className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm" />
+                    <button type="submit" className="min-h-[44px] rounded-full bg-teal-700 px-4 text-xs font-semibold text-white hover:bg-teal-800">Újraküldés moderációra</button>
+                  </form>
+                )}
+              </div>
+            )}
+            {roleHistory.length > 0 && (
+              <details className="mt-3 text-sm" data-testid="vk-role-moderation-history">
+                <summary className="inline-flex min-h-[44px] cursor-pointer items-center text-xs font-semibold text-gray-800">Moderációs előzmények ({roleHistory.length})</summary>
+                <ol className="mt-1 space-y-1">
+                  {roleHistory.map(h => (
+                    <li key={h.id} className="text-xs text-gray-800 break-words">
+                      <time dateTime={h.created_at}>{new Date(h.created_at).toLocaleString('hu-HU', { timeZone: 'Europe/Budapest' })}</time> · {MODERATION_EVENT_HU[h.event] ?? h.event}{h.reason ? ` – ${h.reason}` : ''}
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
             {lifecycle === 'paused' && !gate.canActivate && (
               <p className="mt-2 text-xs text-gray-700">Az újraaktiváláshoz még hiányzik: {gate.missingItems.join(', ')}</p>
             )}
@@ -221,8 +268,8 @@ export default async function JobRoleMapPage(props: Props) {
               <ul className="mt-2 space-y-1">
                 {opportunities.map(o => (
                   <li key={o.id} className="flex flex-wrap items-center gap-2 text-sm">
-                    <Link href={`/vedett-karrier/munkaltato/lehetosegek/${o.id}`} className="text-teal-800 underline">{o.title_override_hu ?? role.title_hu}</Link>
-                    <span className="text-xs text-gray-600">({OPP_STATUS_HU[o.status] ?? o.status})</span>
+                    <Link href={`/vedett-karrier/munkaltato/lehetosegek/${o.id}`} className="inline-flex min-h-[24px] items-center text-teal-800 underline break-words min-w-0">{o.title_override_hu ?? role.title_hu}</Link>
+                    <VkLifecycleBadge state={opportunityLifecycle(o, oppMods.get(o.id) ?? null)} />
                   </li>
                 ))}
               </ul>
@@ -263,14 +310,14 @@ export default async function JobRoleMapPage(props: Props) {
 
         {/* Completion indicator (owner only) – a leírás teljessége, nem minősítés */}
         {showOwner && (
-          <div className="rounded-xl border border-gray-200 bg-white px-5 py-3 mb-4 flex items-center gap-4">
-            <div className="flex-1 bg-gray-100 rounded-full h-2">
+          <div className="rounded-xl border border-gray-200 bg-white px-5 py-3 mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex-1 min-w-[6rem] bg-gray-100 rounded-full h-2">
               <div
                 className="bg-sni-brand-teal h-2 rounded-full"
                 style={{ width: `${role.profile_completion_pct}%` }}
               />
             </div>
-            <span className="text-xs text-gray-600 flex-shrink-0">{role.profile_completion_pct}% VKMM kitöltve (a leírás teljessége, nem minősítés)</span>
+            <span className="text-xs text-gray-600 min-w-0">{role.profile_completion_pct}% VKMM kitöltve (a leírás teljessége, nem minősítés)</span>
           </div>
         )}
 
@@ -292,7 +339,7 @@ export default async function JobRoleMapPage(props: Props) {
 
             return (
               <div key={dim.code} className="mb-4 rounded-xl border border-gray-200 bg-white overflow-hidden">
-                <div className="bg-gray-50 px-4 py-2.5 border-b border-gray-200 flex items-center justify-between">
+                <div className="bg-gray-50 px-4 py-2.5 border-b border-gray-200 flex items-center justify-between gap-2">
                   <p className="text-xs font-bold text-gray-600 uppercase tracking-wide"><VkmmIcon code={dim.code} /> {dim.name_hu}</p>
                   <p className="text-xs text-gray-500">{filledCount}/{subs.length}</p>
                 </div>
@@ -309,7 +356,7 @@ export default async function JobRoleMapPage(props: Props) {
                             <p className="text-xs text-gray-500 italic mt-0.5">{row.public_context_note}</p>
                           )}
                         </div>
-                        <div className="text-right flex-shrink-0 ml-4">
+                        <div className="text-right min-w-0 max-w-[55%] ml-2 break-words">
                           {valueLabel !== null ? (
                             <span className="text-xs text-gray-800 font-medium">{valueLabel}</span>
                           ) : unknownByCode.has(sub.code) ? (

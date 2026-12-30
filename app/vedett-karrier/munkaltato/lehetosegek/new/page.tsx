@@ -47,7 +47,7 @@ export default async function NewOpportunityPage(props: Props) {
     return (
       <div className="max-w-xl mx-auto px-4 py-12">
         <p className="text-red-600">A munkáltatói profil nem jóváhagyott. Lehetőséget csak jóváhagyott munkáltató hozhat létre.</p>
-        <Link href="/vedett-karrier/munkaltato" className="mt-4 inline-block text-sm text-blue-700 hover:underline">← Vissza a dashboardra</Link>
+        <Link href="/vedett-karrier/munkaltato" className="mt-4 inline-flex min-h-[24px] items-center text-sm text-blue-700 hover:underline">← Vissza a dashboardra</Link>
       </div>
     )
   }
@@ -60,7 +60,7 @@ export default async function NewOpportunityPage(props: Props) {
     return (
       <div className="max-w-xl mx-auto px-4 py-12">
         <p className="text-red-600">A megadott munkakör nem található, nem a tiéd, vagy nem aktív.</p>
-        <Link href="/vedett-karrier/munkaltato" className="mt-4 inline-block text-sm text-blue-700 hover:underline">← Vissza</Link>
+        <Link href="/vedett-karrier/munkaltato" className="mt-4 inline-flex min-h-[24px] items-center text-sm text-blue-700 hover:underline">← Vissza</Link>
       </div>
     )
   }
@@ -69,7 +69,7 @@ export default async function NewOpportunityPage(props: Props) {
     <div className="max-w-2xl mx-auto px-4 py-10">
       <Link
         href={`/vedett-karrier/munkaltato/munkakorok/${jobRoleId}`}
-        className="text-sm text-blue-700 hover:underline mb-6 inline-block"
+        className="text-sm text-blue-700 hover:underline mb-6 inline-flex min-h-[24px] items-center"
       >
         ← Vissza a munkakörre
       </Link>

@@ -112,6 +112,8 @@ export const AUDIT_ACTION_HU: Record<string, string> = {
   'moderation.release': 'Moderálási zárolás feloldva',
   'launch_mode.changed': 'Üzemmód módosítva (F39)',
   'report.resolved': 'Hirdetés-bejelentés lezárva',
+  'moderation.return': 'Visszaküldve javításra (új indoklás)',
+  'moderation.review_requested': 'Munkáltató újraküldte moderációra',
 }
 export const auditActionHu = (a: string) => AUDIT_ACTION_HU[a] ?? a
 
@@ -128,6 +130,8 @@ const ADMIN_ERROR_MAP: [RegExp, string][] = [
   [/moderálás alatt/, 'Az elem moderálás alatt áll.'],
   [/vk_launch_mode: ismeretlen üzemmód/, 'Ismeretlen üzemmód.'],
   [/vk_launch_mode: indoklás/, 'Adj meg 10–500 karakteres indoklást.'],
+  [/nincs zárolva/, 'Az elem nincs zárolva – előbb moderáld (zárold) indoklással.'],
+  [/túl hosszú/, 'Az indoklás túl hosszú (legfeljebb 1000 karakter).'],
   [/legalább 10 karakteres indoklás/, `Adj meg legalább ${MIN_MODERATION_REASON} karakteres indoklást.`],
   [/ismeretlen elem|ismeretlen szakértő/, 'A keresett elem nem található.'],
   [/nincs ilyen regisztrált felhasználó/, 'Nincs ilyen e-mail-címmel regisztrált felhasználó.'],

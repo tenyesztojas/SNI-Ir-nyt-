@@ -46,7 +46,7 @@ export default function VkExpertGrantForm() {
         <legend className="text-sm font-semibold text-gray-800">Kompetenciák</legend>
         <div className="mt-1 flex flex-wrap gap-3">
           {EXPERT_COMPETENCES.map(c => (
-            <label key={c} className="inline-flex items-center gap-2 text-sm text-gray-800">
+            <label key={c} className="inline-flex min-h-[24px] items-center gap-2 py-1 text-sm text-gray-800">
               <input type="checkbox" checked={comp.includes(c)} onChange={e => setComp(e.target.checked ? [...comp, c] : comp.filter(x => x !== c))} />
               {EXPERT_COMPETENCE_HU[c]}
             </label>

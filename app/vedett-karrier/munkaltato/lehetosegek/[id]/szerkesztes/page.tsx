@@ -35,7 +35,7 @@ export default async function EditOpportunityPage(props: Props) {
         <p className="text-sm text-gray-700" role="status">
           {opp.status === 'closed' ? 'Lezárt lehetőség nem módosítható.' : 'Csak jóváhagyott munkáltatói fiókkal lehet módosítani.'}
         </p>
-        <Link href={`/vedett-karrier/munkaltato/lehetosegek/${id}`} className="mt-4 inline-block text-sm text-blue-700 hover:underline">← Vissza a lehetőséghez</Link>
+        <Link href={`/vedett-karrier/munkaltato/lehetosegek/${id}`} className="mt-4 inline-flex min-h-[24px] items-center text-sm text-blue-700 hover:underline">← Vissza a lehetőséghez</Link>
       </div>
     )
   }
@@ -43,7 +43,7 @@ export default async function EditOpportunityPage(props: Props) {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-10">
-      <Link href={`/vedett-karrier/munkaltato/lehetosegek/${id}`} className="text-sm text-blue-700 hover:underline mb-6 inline-block">
+      <Link href={`/vedett-karrier/munkaltato/lehetosegek/${id}`} className="text-sm text-blue-700 hover:underline mb-6 inline-flex min-h-[24px] items-center">
         ← Vissza a lehetőséghez
       </Link>
       <h1 className="text-2xl font-semibold text-gray-900 mb-1">Lehetőség módosítása</h1>

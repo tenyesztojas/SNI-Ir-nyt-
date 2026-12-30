@@ -47,6 +47,8 @@ export interface JobOpportunityRow {
   contact_person_title:        string | null
   valid_from:                  string | null  // ISO date
   valid_until:                 string | null  // ISO date
+  /** W4: az első közzététel időpontja (csak trigger írja); null = még sosem volt nyilvános, vagy régi sor (ismeretlen) */
+  first_published_at?:         string | null
   created_at:                  string
   updated_at:                  string
 }
