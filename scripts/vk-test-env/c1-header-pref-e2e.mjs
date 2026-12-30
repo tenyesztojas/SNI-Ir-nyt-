@@ -309,8 +309,10 @@ try {
     const old = await apage.goto(url1, { waitUntil: 'networkidle' })
     const oldText = await apage.locator('body').innerText()
     const oldPdf = await apage.request.get(`${url1}/pdf`)
-    ok(url2 !== url1 && old.status() === 404 && /Ez a link már nem érvényes/.test(oldText) && oldPdf.status() === 404 && (await apage.goto(url2)).status() === 200,
-      `F19 ${label}: tokenrotáció – a régi link (oldal és PDF) 404, az új működik`, `${old.status()} ${oldPdf.status()}`)
+    // W3/F34 (tulajdonosi döntésre vár: D-L5): valaha érvényes, de megszűnt link → 410 egy TOKENMENTES címen; ismeretlen → 404
+    const oldUrlNoToken = !apage.url().includes(url1.split('/').pop())
+    ok(url2 !== url1 && old.status() === 410 && oldUrlNoToken && /Ez a link már nem érvényes/.test(oldText) && oldPdf.status() === 410 && (await apage.goto(url2)).status() === 200,
+      `F19 ${label}: tokenrotáció – a régi link (oldal és PDF) 410 tokenmentes címen, az új működik`, `${old.status()} ${oldPdf.status()} tokenmentes:${oldUrlNoToken}`)
 
     // más felhasználó / anon
     const { ctx: octx, page: opage } = await ctxFor(other, vp)
@@ -324,7 +326,10 @@ try {
     // visszavonás
     await card.getByRole('button', { name: 'Megosztás visszavonása' }).click()
     await card.getByText('A megosztást visszavontad').waitFor()
-    ok((await apage.goto(url2)).status() === 404, `F19 ${label}: visszavont link 404`)
+    const rv = await apage.goto(url2)
+    ok(rv.status() === 410 && !apage.url().includes(url2.split('/').pop()), `F19 ${label}: visszavont link 410 (tokenmentes cím)`, `${rv.status()} ${apage.url()}`)
+    const unknown = await apage.goto(`${app}/vedett-karrier/preferencialap/megosztas/00000000-0000-4000-8000-000000000000`)
+    ok(unknown.status() === 404, `F19 ${label}: ismeretlen token 404`, `${unknown.status()}`)
     await actx.close()
 
     // szerkesztés

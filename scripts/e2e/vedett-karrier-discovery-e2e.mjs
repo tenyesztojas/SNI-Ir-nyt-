@@ -133,6 +133,7 @@ for (const vp of ['desktop', 'mobile']) {
   // F5: visszavonás → az adatok törlődnek, a személyre szabott oldal ismét zárt
   if (vp === 'mobile') {
     await p.goto(`${BASE}/vedett-karrier/hozzajarulas`)
+    await p.locator('input[type="checkbox"][name="confirm"]').check()   // W2/F29: kötelező, szerveroldalon is ellenőrzött megerősítés
     await p.getByRole('button', { name: /visszavonása/ }).click()
     await p.waitForURL(/visszavonva=1/, { timeout: T(30000) }).catch(() => {})
     await p.goto(`${BASE}/vedett-karrier/karrieriranytu`)

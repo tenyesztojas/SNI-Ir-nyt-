@@ -125,7 +125,7 @@ export default async function AdminVkHomePage() {
         </table>
         {lm && (
           <details className="rounded-xl border border-gray-200 bg-white p-3">
-            <summary className="cursor-pointer text-sm font-semibold text-gray-900">Adatbázis-üzemmód módosítása</summary>
+            <summary className="min-h-6 cursor-pointer py-0.5 text-sm font-semibold text-gray-900">Adatbázis-üzemmód módosítása</summary>
             <p className="mt-2 text-xs text-gray-700">
               A váltás naplózódik. A szigorúbb üzemmód és a vészhelyzeti korlátozás azonnal szűkít; tágabb üzemmód önmagában semmit nem nyit meg,
               amíg a régi kapcsolók zártak (productionben zártak).
