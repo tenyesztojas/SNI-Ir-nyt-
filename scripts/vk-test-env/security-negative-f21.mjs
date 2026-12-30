@@ -101,6 +101,8 @@ const REGISTRY = {
   employers: 'legacy',
   // W3 (F32/F34): kliensjog nélküli táblák, csak SECURITY DEFINER RPC-n át – célzott esetek: w3-share-security-test.mjs
   vk_pref_share_links: 'personal', vk_opportunity_reports: 'personal',
+  // W4 (F35): moderációs felülvizsgálati kérelmek és append-only előzmények – célzott esetek: P szakasz
+  vk_moderation_review_requests: 'employer', vk_moderation_events: 'employer',
 }
 const KNOWN_NON_PREFIX = Object.keys(REGISTRY).filter((t) => !/^(vk_|vkmm_)/.test(t))
 // Átnézett definer-nézetek (a nézet tulajdonosi jogokkal fut): a szűrő a nyilvános policyt tükrözi, employer_note nincs benne.
@@ -294,6 +296,45 @@ try {
       await db.query('begin')
       try { await db.query(`update vk_employer_profile_events set reason = 'f21-hamis' where employer_id = $1`, [ids.EA.employer]); return 'UPDATE átment' }
       catch { return true } finally { await db.query('rollback') }
+    })
+  }
+  // ═════════ P – W4 F35 moderációs kérelmek és előzmények (célzott): csak a tulajdonos és az admin olvas, kliens nem ír ═════════
+  {
+    // fixture DB-tulajdonosként (a kliens nem írhat ide – éppen ezt vizsgáljuk); a sorok az EA munkáltató lehetőségére mutatnak
+    await db.query(`insert into vk_moderation_review_requests (target_kind, target_id, note) values ('opportunity', $1, 'F21 próba') on conflict do nothing`, [ids.EA.opp])
+    await db.query(`insert into vk_moderation_events (target_kind, target_id, event, actor_role, reason) values ('opportunity', $1, 'review_requested', 'employer', 'F21 próba')`, [ids.EA.opp])
+    for (const t of ['vk_moderation_review_requests', 'vk_moderation_events']) {
+      await check(`P ${t}: a tulajdonos munkáltató látja a saját lehetőségéhez tartozó sort`, async () => {
+        const r = await empA.c.from(t).select('target_id').eq('target_id', ids.EA.opp); return (!r.error && r.data.length >= 1) || (r.error?.message ?? 'nincs sor')
+      })
+      for (const [label, u] of [['másik munkáltató', empB], ['munkakereső', seekerA], ['szakértő', expert]]) {
+        await check(`P ${t}: ${label} nem lát sort (PostgREST)`, async () => none(await u.c.from(t).select('*').eq('target_id', ids.EA.opp)))
+      }
+      await check(`P ${t}: anon nem lát sort (PostgREST)`, async () => deniedOrNone(await anon.from(t).select('*').eq('target_id', ids.EA.opp)))
+      for (const [label, u] of [['tulajdonos', empA], ['másik munkáltató', empB]]) {
+        await check(`P ${t}: ${label} nem szúrhat be közvetlenül (PostgREST)`, async () => {
+          const row = t === 'vk_moderation_events' ? { target_kind: 'opportunity', target_id: ids.EA.opp, event: 'released', actor_role: 'admin' } : { target_kind: 'job_role', target_id: ids.EA.opp }
+          return deniedOrNone(await u.c.from(t).insert(row).select('*'))
+        })
+      }
+    }
+    await check('P vk_moderation_events: a tulajdonos nem törölheti az előzményt (PostgREST)', async () => {
+      await empA.c.from('vk_moderation_events').delete().eq('target_id', ids.EA.opp)
+      const n = (await db.query(`select count(*)::int n from vk_moderation_events where target_id=$1`, [ids.EA.opp])).rows[0].n
+      return n >= 1 || `törölve (maradt: ${n})`
+    })
+    await check('P vk_moderation_events: append-only – a DB-tulajdonos UPDATE-je is elutasítva', async () => {
+      await db.query('begin')
+      try { await db.query(`update vk_moderation_events set reason = 'f21-hamis' where target_id = $1`, [ids.EA.opp]); return 'UPDATE átment' }
+      catch { return true } finally { await db.query('rollback') }
+    })
+    await check('P moderációs visszaküldés: a munkáltató nem hívhatja az admin RPC-t', async () => {
+      const q = `select count(*)::int n from vk_moderation_events where target_id=$1 and event='returned'`
+      const before = (await db.query(q, [ids.EA.opp])).rows[0].n
+      const r = await empA.c.rpc('vk_admin_moderation_return', { p_kind: 'opportunity', p_target: ids.EA.opp, p_reason: 'F21 hamis visszaküldés' })
+      const after = (await db.query(q, [ids.EA.opp])).rows[0].n
+      // a hívás a helyes paraméterekkel jut el a függvényig (PGRST202 = rossz szignatúra lenne, az nem bizonyít semmit)
+      return (!!r.error && r.error.code !== 'PGRST202' && after === before) || `hiba=${r.error?.code ?? 'nincs'} ${r.error?.message ?? ''} visszaküldés-esemény ${before}→${after}`
     })
   }
   await check('N vk_admin_audit_events: append-only – még a DB-tulajdonos UPDATE-je is elutasítva', async () => {
