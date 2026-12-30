@@ -8,6 +8,8 @@
  */
 import { assertKarrierTestTarget, need } from './_guard.mjs'
 import { ResultLog, caseStart, onWatchdog, withTimeout } from './_watchdog.mjs'
+import { createRequire } from 'node:module'
+const require = createRequire(import.meta.url)
 
 if (process.env.VK_TEST_TARGET !== 'local') { console.error('MEGTAGADVA: csak helyi Docker-Supabase-en.'); process.exit(2) }
 const env = process.env
@@ -44,7 +46,7 @@ try {
 
   caseStart('admin')
   const adm = await mkUser('admin', 'admin'), plain = await mkUser('plain', null)
-  browser = await T(chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome' }), 'launch')
+  browser = await T(chromium.launch(process.env.VK_CHROMIUM_PATH ? { executablePath: process.env.VK_CHROMIUM_PATH } : { channel: process.env.E2E_BROWSER_CHANNEL || undefined }), 'launch')
   const ctx = await browser.newContext({ locale: 'hu-HU', viewport: { width: 390, height: 844 } }); await ctx.addCookies([cookieFor(adm.session)])
   const p = await ctx.newPage()
   await T(p.goto(`${app}/admin/vedett-karrier`, { waitUntil: 'domcontentloaded' }), 'goto admin', 60000)
@@ -64,7 +66,7 @@ try {
   ok(/legalább 10 karakteres indoklást/.test(alert), 'admin: megerősítő panel kötelező indoklással; rövid indoklás kliensoldalon elutasítva (állapot nem változik)', alert)
   await btn.getByRole('button', { name: 'Mégse' }).click()
   // axe: az üzemmód-szakasz
-  await p.addScriptTag({ path: '/tmp/claude-0/s/914795822880/scratchpad/axe14/node_modules/axe-core/axe.min.js' })
+  await p.addScriptTag({ path: process.env.VK_AXE_PATH || require.resolve('axe-core/axe.min.js') })
   const ax = await T(p.evaluate(async () => { const r = await window.axe.run('[data-testid="vk-admin-launch-mode"]'); return r.violations.filter(v => ['critical', 'serious'].includes(v.impact)).map(v => v.id) }), 'axe')
   ok(ax.length === 0, 'axe: nincs kritikus/súlyos akadálymentességi hiba az üzemmód-szakaszban', ax.join(', '))
 

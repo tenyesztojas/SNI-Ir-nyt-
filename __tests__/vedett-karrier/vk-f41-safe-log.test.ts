@@ -44,7 +44,7 @@ describe('Karrier kód: nincs nyers console.error/console.warn hibaobjektummal',
   const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(f)) files.push(p) } }
   roots.forEach(walk)
   it(`${files.length} fájl átvizsgálva; console.error/warn csak a safe-log modulban`, () => {
-    const bad = files.filter(f => !f.endsWith('log/safe-log.ts') && /console\.(error|warn)\(/.test(readFileSync(f, 'utf8')))
+    const bad = files.filter(f => !f.replace(/\\/g, '/').endsWith('log/safe-log.ts') && /console\.(error|warn)\(/.test(readFileSync(f, 'utf8')))
     assert.deepEqual(bad, [])
   })
   it('a fennmaradó console.log hívások nem naplóznak felhasználói azonosítót / e-mailt / preferenciát', () => {

@@ -45,7 +45,7 @@ const VIEWPORTS = [['mobil 375', { width: 375, height: 812 }], ['desktop 1440', 
 const LIST = `${app}/vedett-karrier/lehetosegek`
 
 const { chromium } = require('playwright')
-const browser = await chromium.launch({ executablePath: env.VK_CHROMIUM_PATH || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome' })
+const browser = await chromium.launch(env.VK_CHROMIUM_PATH ? { executablePath: env.VK_CHROMIUM_PATH } : { channel: env.E2E_BROWSER_CHANNEL || undefined })
 try {
   caseStart('fixture')
   const adm = await fx.adminUser()
