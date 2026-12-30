@@ -199,6 +199,12 @@ step "W2 F12 profilszerkesztés + F9 tömeges további vizsgálat E2E" node scri
 step "F17/F18 E2E" node scripts/vk-test-env/discovery-browser-e2e.mjs
 step "F13/F20 admin E2E" node scripts/vk-test-env/admin-pilot-browser-e2e.mjs
 step "F40 akadálymentességi söprés (7 nézet)" node scripts/vk-test-env/a11y-sweep-f40.mjs
+step "F39 üzemmód DB-teszt" node scripts/vk-test-env/w1-launch-mode-db-test.mjs
+step "F41 RLS-/jogosultsági audit" node scripts/vk-test-env/w1-rls-audit.mjs
+step "F39 üzemmód böngészős smoke" node scripts/vk-test-env/w1-launch-mode-browser-smoke.mjs
+step "F28–F30 kezdőlap + onboarding + Iránytű E2E" node scripts/vk-test-env/w2-onboarding-e2e.mjs
+step "F34 megosztási token biztonsági teszt" env VK_W3_BASE=http://localhost:3000 VK_W3_SERVER_LOG="${SRVLOG:-}" node scripts/vk-test-env/w3-share-security-test.mjs
+step "F32/F34 böngészés + bejelentés + megosztás E2E" node scripts/vk-test-env/w3-browse-share-e2e.mjs
 step "F11/F16/F19 fejléc + preferencialap E2E" node scripts/vk-test-env/c1-header-pref-e2e.mjs
 step "F16 útvonal-leltár (zsákutca, hiba-/betöltési állapot)" node scripts/vk-test-env/f16-route-inventory.mjs
 step "F16 teljes felhasználói folyamat E2E (desktop+mobil 320/375, axe)" node scripts/vk-test-env/f16-flow-e2e.mjs

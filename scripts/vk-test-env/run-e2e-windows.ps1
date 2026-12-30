@@ -391,7 +391,7 @@ try {
   # F8–F15: valódi DB/RLS (F11 bizonytalan válaszok, F12 munkáltatói életciklus, F13 pilot), szintetikus v0.6 csomag,
   # böngészős E2E valódi CSS-sel (F9 döntés mentése + újratöltés, F11 egyszerű/részletes nézet 320 px / 200% / csökkentett mozgás,
   # F11 varázsló billentyűzettel, F12 automatikus mentés, lábléc-kontraszt), szakértői felület axe lábléccel, CSP-smoke.
-  $env:VK_APP_URL = $env:E2E_BASE_URL
+  $env:VK_APP_URL = $env:E2E_BASE_URL; $env:VK_W3_BASE = $env:E2E_BASE_URL   # F34 megosztási biztonsági teszt ugyanazt a szervert használja
   Step 'F11-F13 DB/RLS (valodi API)' -Independent { Run-Step 'F11-F13 DB/RLS (valodi API)' "node --import ./scripts/vk-test-env/render/register.mjs scripts/vk-test-env/f11-f13-db-test.mjs --out=`"$(Join-Path $Base 'f11-f13-db.json')`"" 600 }
   Step 'F8 szintetikus v0.6 csomag (valodi pipeline)' -Independent { Run-Step 'F8 szintetikus v0.6 csomag (valodi pipeline)' 'node scripts/vk-test-env/f8-synthetic-package.mjs' 300 }
   # F25.1: valódi O*NET 31.0 forráskompatibilitás (a master runner -FetchOnet után a kibontott hivatalos mappával; ott külön
@@ -423,6 +423,12 @@ try {
     @('F17/F18 E2E', 'node scripts/vk-test-env/discovery-browser-e2e.mjs', ''),
     @('F13/F20 admin E2E', 'node scripts/vk-test-env/admin-pilot-browser-e2e.mjs', ''),
     @('F40 akadálymentességi söprés (7 nézet)', 'node scripts/vk-test-env/a11y-sweep-f40.mjs', ''),
+    @('F39 üzemmód DB-teszt', 'node scripts/vk-test-env/w1-launch-mode-db-test.mjs', ''),
+    @('F41 RLS-/jogosultsági audit', 'node scripts/vk-test-env/w1-rls-audit.mjs', ''),
+    @('F39 üzemmód böngészős smoke', 'node scripts/vk-test-env/w1-launch-mode-browser-smoke.mjs', ''),
+    @('F28–F30 kezdőlap + onboarding + Iránytű E2E', 'node scripts/vk-test-env/w2-onboarding-e2e.mjs', ''),
+    @('F34 megosztási token biztonsági teszt', 'node scripts/vk-test-env/w3-share-security-test.mjs', ''),
+    @('F32/F34 böngészés + bejelentés + megosztás E2E', 'node scripts/vk-test-env/w3-browse-share-e2e.mjs', ''),
     @('F11/F16/F19 fejlec + preferencialap E2E (PDF is)', 'node scripts/vk-test-env/c1-header-pref-e2e.mjs', ''),
     @('F16 utvonal-leltar (zsakutca, hiba-/betoltesi allapot)', 'node scripts/vk-test-env/f16-route-inventory.mjs', ''),
     @('F16 teljes felhasznaloi folyamat E2E (desktop + mobil 320/375, axe)', 'node scripts/vk-test-env/f16-flow-e2e.mjs', ''),
