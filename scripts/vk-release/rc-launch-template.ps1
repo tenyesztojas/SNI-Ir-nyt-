@@ -34,7 +34,8 @@
         }
         function Invoke-Ps([string]$file, [string[]]$argv) {
             $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-            try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file @argv 2>&1 | Out-Host; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $prev }
+            # F28: pipe nélkül – a gyermek közvetlenül a konzolt örökli (a b8b2197-ben a pipe-lánc blokkolási kockázat volt)
+            try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file @argv; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $prev }
             [int]$code
         }
         function Invoke-PsInteractive([string]$file, [string[]]$argv) {   # az UAT a konzolt örökli (kérdések láthatók, válaszok beírhatók)
