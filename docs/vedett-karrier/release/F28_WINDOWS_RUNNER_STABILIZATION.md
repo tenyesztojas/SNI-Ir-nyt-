@@ -130,9 +130,18 @@ A referenciaadat-bizonyítékokat (v0.5: 13/13; magyar készségleírások: 60/6
 
 | Ellenőrzés | Hol | Eredmény |
 |---|---|---|
-| `vkproc-faults.test.ps1` (végtelen ciklus, stdout/stderr áradat, párhuzamos kimenet, unoka, jelzéseket figyelmen kívül hagyó fa, öröklött pipe, időzítőszál, NUL stdin, maszkolás, Capture ×3, idegen folyamat érintetlen) | natív Windows CI (PS 5.1) | lásd a CI-futást |
-| `pw-bounds-faults.mjs` (evaluate soha / végtelen ciklus, pdf, networkidle, close, blokkolt eseményhurok, megszakított futás részeredménye) | Linux (Chromium) | 8/8 PASS |
-| ugyanez valódi msedge-dzsel | natív Windows CI | lásd a CI-futást |
-| `vk-e2e-groups-f28.test.ts` (katalógus-paritás, sérült ellenőrzőpont, NOT_RUN, folytatás, első FAIL megőrzése, archív-hamisítás) | Linux és Windows unit | 11/11 PASS (Linux) |
+| `vkproc-faults.test.ps1` – 16 eset: végtelen ciklus, stdout/stderr áradat, 2×20 MB párhuzamos kimenet, leválasztott unoka, jelzéseket figyelmen kívül hagyó fa, öröklött pipe, időzítőszál, NUL stdin, maszkolás, Capture ×3, shell nélküli argv (injektálás), felfüggesztés-mérés, alvás elleni kérés, idegen folyamat érintetlen | natív Windows CI (PS 5.1), run 52927946674 (ba0d0ec) | **20/20 PASS** |
+| `pw-bounds-faults.mjs`: evaluate (soha / végtelen ciklus), pdf, networkidle, close, blokkolt eseményhurok (kemény határidő), megszakított futás atomi részeredménye | Linux (Chromium) / natív Windows CI (valódi msedge) | **8/8** / **8/8 PASS** |
+| `master-runner-worktree.test.ps1` (worktree-életciklus, karantén, idegen worktree-k, élő közvetítés időrendben, időkorlát) | natív Windows CI | **59/59 PASS** |
+| indító repository-felderítés | natív Windows CI | 7/7 PASS |
+| unit (közös manifest, benne `vk-e2e-groups-f28` 11 és `vk-watchdog-f27` 4 teszt) | Linux / natív Windows CI | **1041/1041** / **1041/1041** |
+| tsc, lint, build | Linux / natív Windows CI | PASS |
+| teljes friss integrált regresszió a javításokkal (PG 17.6.1.127, nem superuser, Playwright-korlátok előtöltve) | Linux, helyi Docker | rc=0 · 60 csoport · **2655 PASS, 0 FAIL**, 2 SKIP (privát referenciacsomag), 3 WARN (dokumentált) |
+| munkáltatói E2E (az 1. hiba javítása) | Linux regresszió | desktop és mobil PASS, a 7. lépés az aktiválás visszaigazolását várja |
+| F38 (a 0.1 pont mérései) | Linux, helyi Docker | 19/19 PASS; CPU-index 98 / 523 ms |
+
+**Korlát.**
+- A referencia-E2E visszavonási javítása (2. és 3. hiba) Linuxon a privát v0.5 csomag hiánya miatt nem futtatható: a csoport SKIP, nem PASS.
+- A javítás ugyanazt a – a Karrieriránytű-E2E-ben már PASS-ként igazolt – mintát követi. A tényleges igazolást a natív Windows-futás adja.
 
 **Nem történt meg:** natív Windows Docker teljes futás, tulajdonosi UAT. Ezeket a Windows CI nem helyettesíti.
