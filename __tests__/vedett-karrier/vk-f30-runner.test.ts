@@ -85,3 +85,14 @@ test('F30.5: az indító folyamatindító blokkja nem gyűjti a gyermek kimenet�
   assert.match(tpl, /Get-VkUatGate \$rc/)
   assert.match(tpl, /@@ZIPSHA@@/)
 })
+
+test('F30.3: NODE_OPTIONS-ból betöltött watchdog nem indít rekurzív szálakat (memória korlátos), a határidő működik', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const wd = 'file://' + join(process.cwd(), 'scripts/vk-test-env/_watchdog.mjs')
+  const env = { ...process.env, NODE_OPTIONS: `--import=${wd}`, VK_E2E_MAX_SEC: '60' }
+  const r = spawnSync(process.execPath, ['-e', 'setTimeout(()=>{console.log("RSS="+(process.memoryUsage().rss/1048576|0))},2500)'], { env, encoding: 'utf8', timeout: 30000 })
+  const rss = Number(/RSS=(\d+)/.exec(r.stdout)?.[1])
+  assert.ok(rss > 0 && rss < 600, `RSS ${rss} MB (rekurzív szálképzés?) ${r.stderr.slice(0, 300)}`)
+  const t = spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { env: { ...env, VK_E2E_MAX_SEC: '2', VK_E2E_HARD_GRACE_SEC: '1' }, encoding: 'utf8', timeout: 30000 })
+  assert.equal(t.status, 124); assert.match(t.stdout, /^WATCHDOG:/m)
+})

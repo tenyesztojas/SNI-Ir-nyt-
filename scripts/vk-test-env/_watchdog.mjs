@@ -9,7 +9,7 @@
  *    folyamatos, atomi (tmp + rename) eredménymentés. Az első sikertelenség nem íródik felül (újrapróba nem rejti el).
  */
 import { writeFileSync, renameSync, mkdirSync } from 'node:fs'
-import { Worker } from 'node:worker_threads'
+import { Worker, isMainThread } from 'node:worker_threads'
 import { installPlaywrightBounds } from './_pwbounds.mjs'
 import { dirname } from 'node:path'
 
@@ -56,7 +56,9 @@ export class ResultLog {
 
 // ── előtöltés: kemény határidő ─────────────────────────────────────────────
 const maxSec = Number(process.env.VK_E2E_MAX_SEC ?? 1500)
-if (Number.isFinite(maxSec) && maxSec > 0 && !W.timer) {
+// F30: NODE_OPTIONS-ból (--import) betöltve a Worker-szálak is újratöltik az előtöltést – szálon belül ezért semmit nem
+// indítunk (különben minden szál újabb határidő-szálat indítana: rekurzív szálképzés, percek alatt több GB memória).
+if (isMainThread && Number.isFinite(maxSec) && maxSec > 0 && !W.timer) {
   W.timer = setTimeout(async () => {
     const cur = W.current ? `${W.current.name} (${Math.round((Date.now() - W.current.at) / 1000)} s óta)` : 'nincs megkezdett eset'
     console.log(`WATCHDOG: ${maxSec} s után leállítva – utolsó megkezdett eset: ${cur}`)
@@ -74,4 +76,4 @@ if (Number.isFinite(maxSec) && maxSec > 0 && !W.timer) {
   }
 }
 // F28: böngészőszintű korlátok (evaluate/pdf/close) – csak ha a csoport playwrightot használ
-if (!W.pw && process.env.VK_PW_BOUNDS !== '0') { W.pw = installPlaywrightBounds() }
+if (isMainThread && !W.pw && process.env.VK_PW_BOUNDS !== '0') { W.pw = installPlaywrightBounds() }
