@@ -3,7 +3,7 @@
 # kiadott indítóba kerül. Ellenőrzi: a visszatérési érték MINDIG egyetlen [int] (a gyermek kimenete nem keveredik bele), többsoros
 # stdout, stderr, kilépési kódok 0/1/3/124, időkorlát (saját folyamatfa leáll), külső megszakítás, interaktív gyermek (stdin),
 # szóközös/idézőjeles argumentumok, és az UAT-kapu (csak 0 nyit; nem numerikus érték soha).
-# Futtatás (CI, cmd): (echo igen&echo nem) | powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vk-test-env\test\launch-invoke.test.ps1
+# Futtatás (CI): 'igen', 'nem' | powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vk-test-env\test\launch-invoke.test.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 $tpl = [IO.File]::ReadAllText((Join-Path $root 'scripts\vk-release\rc-launch-template.ps1'))

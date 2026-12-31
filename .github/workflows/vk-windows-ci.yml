@@ -31,8 +31,11 @@ jobs:
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vk-test-env\test\launch-discovery.test.ps1
       - name: F30 RC-indító folyamatkezelés és UAT-kapu (Windows PowerShell 5.1, valódi gyermekfolyamatok)
-        shell: cmd
-        run: (echo igen&echo nem) | powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vk-test-env\test\launch-invoke.test.ps1
+        shell: powershell
+        # a cmd echo záró szóközt hagy ("igen "); a PowerShell-csővezeték pontosan a két sort adja a teszt stdin-jére
+        run: |
+          'igen', 'nem' | powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vk-test-env\test\launch-invoke.test.ps1
+          exit $LASTEXITCODE
       - name: F28 folyamatfelügyelő – hibainjektálás (Windows PowerShell 5.1, Job Object, rövidített korlátok)
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vk-test-env\test\vkproc-faults.test.ps1

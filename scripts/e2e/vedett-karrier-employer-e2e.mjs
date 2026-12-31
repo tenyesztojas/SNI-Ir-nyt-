@@ -328,7 +328,7 @@ await step(7, 'Munkakörnyezeti értékek: automatikus mentés, perzisztencia, a
       expect(d.v !== null && String(d.v) === String(ui.value), `adatbázis-eltérés ${code}: felület ${ui.value}, adatbázis ${d.v}`); dbChecked++
     }
   }
-  expect(dbChecked > 0 || !env.VK_TEST_DB_URL, 'egyetlen érték sem lett az adatbázisban ellenőrizve')
+  expect(dbChecked > 0 || env.VK_TEST_TARGET !== 'local', 'helyi futásban egyetlen érték sem lett az adatbázisban ellenőrizve (VK_TEST_DB_URL hiányzik?)')
   // F30: gyors, egymást követő módosítás ugyanazon a kártyán – a végül kijelölt érték marad meg (felület = újratöltés = adatbázis)
   await emp.getByRole('button', { name: /^2\.(\s|$)/ }).click()
   const cardOf = c => emp.locator(`[data-testid="vk-dimension-card"][data-subdimension="${c}"]`)
@@ -459,6 +459,8 @@ const summary = {
   results, created: { organization: ORG, workplace: WORKPLACE, role: ROLE_TITLE, roleId: state.roleId ?? null, opportunityId: state.oppId ?? null },
 }
 summary.rate_limit_waits = rateLimitWaits   // átlátható: a szerver által előírt 429-várakozások
+summary.autosave = state.autosave ?? null   // F30: DB-ellenőrzött kártyák száma, gyors módosítás, lassú hálózat (igazolható bizonyíték)
+summary.quality = state.quality ?? null
 writeFileSync(join(OUT, 'results.json'), JSON.stringify(summary, null, 2))
 console.log(`\n${VIEWPORT}: ${summary.pass} PASS, ${summary.fail} FAIL, ${summary.skip} SKIP → ${join(OUT, 'results.json')}`)
 process.exit(summary.fail || summary.skip ? 1 : 0)
