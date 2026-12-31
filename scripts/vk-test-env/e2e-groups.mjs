@@ -31,6 +31,8 @@ const SCOPE_APP = [...SCOPE_DB, 'app', 'components', 'lib', 'hooks', 'public', '
 // szerepelnek, így egy e2e-szkript módosítása csak az azt használó csoportokat érvényteleníti
 // A futtató minden Node-csoportot a watchdoggal indít (Run-Step: --import) → része minden ujjlenyomatnak
 const IMPLICIT = ['scripts/vk-test-env/_watchdog.mjs', 'scripts/vk-test-env/_watchdog-hard.cjs']
+const BOOKKEEPING = new Set(['VK_E2E_RUN_ID', 'VK_E2E_COMMIT', 'VK_E2E_SCOPE', 'VK_E2E_NO_REUSE'])
+export const FP_VERSION = 2   // F30: az ujjlenyomat-algoritmus változata (a rekordban fingerprint_v)
 export const STATUSES = ['PASS', 'REUSED', 'FAIL', 'TIMEOUT', 'INTERRUPTED', 'BLOCKED', 'SKIP', 'NOT_RUN', 'N/A']
 
 // ── katalógus: stabil azonosító, sorrend, függőség, újrafelhasználhatóság ─────────────────────────────────────────────────
@@ -113,7 +115,10 @@ export function commandFor(runnerSrc, name) {
 }
 /** A futtató összes `$env:VK_*` (és E2E_/RATE_LIMIT_) beállítása – rendezve; bármely változás minden ujjlenyomatot érint. */
 export function envAssignments(runnerSrc) {
-  return [...runnerSrc.matchAll(/\$env:((?:VK|E2E|RATE_LIMIT|NEXT_PUBLIC)_[A-Z0-9_]+)\s*=\s*([^;\r\n]+)/g)].map(m => `${m[1]}=${m[2].trim()}`).sort()
+  // F30: a futás-nyilvántartó változók (azonosító, commit, hatókör, újrafelhasználás-kapcsoló) a teszt viselkedését nem
+  // befolyásolják – nem részei az ujjlenyomatnak (különben egy új nyilvántartó sor minden korábbi bizonyítékot érvénytelenítene)
+  return [...runnerSrc.matchAll(/\$env:((?:VK|E2E|RATE_LIMIT|NEXT_PUBLIC)_[A-Z0-9_]+)\s*=\s*([^;\r\n]+)/g)]
+    .filter(m => !BOOKKEEPING.has(m[1])).map(m => `${m[1]}=${m[2].trim()}`).sort()
 }
 /** A parancs által futtatott szkriptek + tranzitív relatív importjaik (az adott reviziónál). */
 export function inputClosure(rev, cmd) {
@@ -146,7 +151,7 @@ export function fingerprint(group, rev = 'HEAD', env = process.env) {
   const inputs = inputClosure(rev, cmd)
   if (inputs.some(f => f.endsWith('#HIÁNYZIK'))) return null
   const parts = {
-    v: 1, group: group.id, cmd, env: envAssignments(runnerSrc),
+    v: FP_VERSION, group: group.id, cmd, env: envAssignments(runnerSrc),
     scope: treeHash(rev, group.scope === 'db' ? SCOPE_DB : SCOPE_APP),
     inputs: treeHash(rev, inputs),
     ref: Object.fromEntries(group.ref.map(k => [k, env[k] ? fileHash(env[k]) : 'nincs'])),
@@ -193,7 +198,7 @@ export function record({ dir, name, status, sec, exit, log, runId, commit, env =
   const logText = log && existsSync(log) ? readFileSync(log, 'utf8') : null
   const r = {
     schema: 'vk-e2e-group/1', id, name, status, exit_code: Number(exit), seconds: Number(sec), run_id: runId, commit,
-    fingerprint: fpr && !dirtyInputs(g, fpr.inputs) ? fpr.fp : null, recorded_at: new Date().toISOString(),
+    fingerprint: fpr && !dirtyInputs(g, fpr.inputs) ? fpr.fp : null, fingerprint_v: FP_VERSION, recorded_at: new Date().toISOString(),
     log_sha256: logText == null ? null : sha(logText), internal: logText == null ? null : internalOf(logText),
   }
   r.record_sha256 = recordHash(r)
@@ -220,7 +225,11 @@ export function decide({ dir, name, runId, env = process.env }) {
     if (c.run_id && c.run_id === runId) continue
     if (c.status !== 'PASS') continue
     if (!c.internal || !c.internal.clean) continue
-    const fp = c.fingerprint ?? (c.commit ? fingerprint(g, c.commit, env)?.fp : null)
+    // F30: azonos algoritmus-változatú rögzített ujjlenyomat közvetlenül összevethető. Régebbi (vagy hiányzó) ujjlenyomatnál a
+    // rögzített commitnál ÚJRASZÁMOLJUK – de csak referenciaadat-bemenet nélküli csoportra (a referenciafájl korábbi tartalma
+    // utólag nem igazolható, ezért ott nincs visszamenőleges átvétel).
+    const fp = c.fingerprint && c.fingerprint_v === FP_VERSION ? c.fingerprint
+      : (c.commit && !g.ref.length ? fingerprint(g, c.commit, env)?.fp : null)
     if (fp && fp === cur.fp) return { action: 'REUSE', reason: `ujjlenyomat egyezik (${cur.fp.slice(0, 12)})`, evidence: { source: c.source, run_id: c.run_id, commit: c.commit, log_sha256: c.log_sha256, fingerprint: cur.fp } }
   }
   return { action: 'RUN', reason: candidates.length ? 'nincs érvényes, egyező ujjlenyomatú, belsőleg is tiszta PASS' : 'nincs korábbi bizonyíték' }
@@ -295,7 +304,7 @@ export function reportMd(rep) {
 export function reuseRecord({ dir, name, runId, commit, evidence }) {
   const g = findGroup(name)
   const r = { schema: 'vk-e2e-group/1', id: g.id, name, status: 'REUSED', exit_code: 0, seconds: 0, run_id: runId, commit, fingerprint: evidence.fingerprint,
-    recorded_at: new Date().toISOString(), reused_from: `${evidence.source} · napló ${String(evidence.log_sha256).slice(0, 12)}`, log_sha256: evidence.log_sha256,
+    fingerprint_v: FP_VERSION, recorded_at: new Date().toISOString(), reused_from: `${evidence.source} · napló ${String(evidence.log_sha256).slice(0, 12)}`, log_sha256: evidence.log_sha256,
     internal: { fail: 0, skip: 0, blocked: 0, watchdog: false, clean: true } }
   r.record_sha256 = recordHash(r); atomicWrite(runFile(dir, runId, g.id), r); return r   // a korábbi PASS-rekord érintetlen
 }
