@@ -92,7 +92,8 @@ Write-Output "inner:`$(`$r.Status)"
   # 15. shell nélküli indítás: cmd-metakarakterek és idézőjel/backslash szó szerint jutnak el (nincs injektálás)
   $args15 = @('-e', 'console.log(JSON.stringify(process.argv.slice(1)))', 'a & echo INJ', 'b"c', 'd e\', '%PATH%', '')
   $c = Invoke-VkCapture (ConvertTo-VkArgv 'node' $args15) $Tmp 20 -NoShell
-  $got = $null; try { $got = @($c.Out | ConvertFrom-Json) } catch {}
+  # PS 5.1: a ConvertFrom-Json a JSON-tömböt EGY objektumként adja tovább – a ForEach-Object bontja elemekre
+  $got = $null; try { $got = @(($c.Out | ConvertFrom-Json) | ForEach-Object { $_ }) } catch {}
   Ok ($c.Code -eq 0 -and $got -and ($got -join '|') -eq (@('a & echo INJ', 'b"c', 'd e\', '%PATH%', '') -join '|') -and $c.Out -notmatch '^INJ') 'shell nélküli indítás: argumentumok szó szerint, nincs injektálás' "$($c.Code) $($c.Out.Trim())"
 
   # 16. felfüggesztés-mérés és alvás elleni kérés (valódi alvás CI-ben nem idézhető elő: a mérés nullpontja és a kérés ellenőrzött)
