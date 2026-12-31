@@ -2,10 +2,10 @@
  "status": "FROZEN_RC",
  "scope": "Védett Karrier 1.0 (F8–F45) – PUBLIC LAUNCH Release Candidate (helyi/CI bizonyítékokkal; production telepítési engedélyt NEM jelent)",
  "frozen_commit_rule": "a befagyasztott commit az, amely ezt a fájlt bevezeti; minden későbbi változás új RC-t igényel",
- "parent_commit": "fb39b367506fc65a407e313b2590cb3e8b944848",
+ "parent_commit": "c92d0c111e0cac26d6c736f694d54ea14109e827",
  "production_base_commit": "0a57e17a65cead2ac80b9f82a557ed6786d29d18",
  "branch": "claude/wizardly-ritchie-cqikhn",
- "generated_at": "2026-12-31T20:29:01.538Z",
+ "generated_at": "2026-12-31T21:12:13.950Z",
  "migration_manifest": {
   "order": [
    {
@@ -526,69 +526,69 @@
   },
   "f12_units_final": {
    "category": "LINUX-LOCAL",
-   "commit": "e145792",
+   "commit": "6d3a4dd",
    "schema": "vk-f12-units/1",
    "status": null,
    "units": [
     {
      "id": "f12/raktar",
      "status": "PASS",
-     "seconds": 58
+     "seconds": 56
     },
     {
      "id": "f12/iroda-csendes",
      "status": "PASS",
-     "seconds": 54
+     "seconds": 53
     },
     {
      "id": "f12/ugyfelszolgalat",
      "status": "PASS",
-     "seconds": 55
+     "seconds": 54
     },
     {
      "id": "f12/kertészet",
      "status": "PASS",
-     "seconds": 57
+     "seconds": 52
     },
     {
      "id": "f12/konyha",
      "status": "PASS",
-     "seconds": 54
+     "seconds": 48
     },
     {
      "id": "f12/konyvtar",
      "status": "PASS",
-     "seconds": 53
+     "seconds": 51
     },
     {
      "id": "f12/labor",
      "status": "PASS",
-     "seconds": 35
+     "seconds": 34
     },
     {
      "id": "f12/it-tamogatas",
      "status": "PASS",
-     "seconds": 55
+     "seconds": 49
     },
     {
      "id": "f12/gyartosor",
      "status": "PASS",
-     "seconds": 36
+     "seconds": 33
     },
     {
      "id": "f12/bolt",
      "status": "PASS",
-     "seconds": 37
+     "seconds": 33
     },
     {
      "id": "f12/takaritas",
      "status": "PASS",
-     "seconds": 36
+     "seconds": 29
     },
     {
      "id": "f12/ures",
      "status": "PASS",
-     "seconds": 31
+     "seconds": 27
     },
     {
      "id": "f12/negativ",
@@ -1220,7 +1220,7 @@
   "scripts/e2e/vedett-karrier-a11y-scan.mjs": "2b64de7bd525b0236d9d5a7268fa7f34fb44ab23f3e5a8b3ea397b0aca76b374",
   "scripts/e2e/vedett-karrier-discovery-e2e.mjs": "f14506adef15dad9e07de45dfa430f5de998fe5ca85147615cb471044547d3ca",
   "scripts/e2e/vedett-karrier-employer-e2e.mjs": "4c506251bd33b74cd40e5c54ba8ed72b3eb4c080e9ee9d168344773b7527b488",
-  "scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs": "7157fb26f3fd0d9d293d7ca985cbfa5c640c66426fe169313aa63b2d06754f31",
+  "scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs": "f95d4c25039daad2326664447c981faf36388c1efe05a70569435ad2bd2ef606",
   "scripts/e2e/vedett-karrier-reference-e2e.mjs": "01ca9edc0af7ffc2448ae5a0a202185c5d9b0a8027c954a361bafb7705c14c9e",
   "scripts/vk-release/alt-evidence.mjs": "b520669ffc2d40d96e0b94ab1798a4a955740c674b20cfaef2663d5b9f28ad89",
   "scripts/vk-release/build-karrier-single-tx.mjs": "74abe2f75bac238b06f16f3b7db26186602b24bfa70867f1e2ee30f66a8a0b9b",
