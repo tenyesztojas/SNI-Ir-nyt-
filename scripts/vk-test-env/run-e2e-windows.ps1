@@ -1,4 +1,4 @@
-<#
+﻿<#
 Védett Karrier – böngészős E2E natív Windows PowerShell 5.1-en (WSL nélkül), kizárólag helyi Docker-Supabase-en.
   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\vk-test-env\run-e2e-windows.ps1 [-Keep] [-Fresh]
 Folytathatóság: a sikeres előkészítő lépéseket a .vk-test-env\e2e-state.json rögzíti (commit + a saját DB-konténer azonosítója).
