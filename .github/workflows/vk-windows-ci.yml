@@ -47,7 +47,9 @@ jobs:
         run: |
           $bad = 0
           foreach ($f in 'scripts\vk-test-env\run-e2e-windows.ps1', 'scripts\vk-test-env\vk-master-runner.ps1', 'scripts\vk-test-env\_vkproc.ps1', 'scripts\vk-release\rc-launch-template.ps1') {
-            $e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$e)
+            # a sablont úgy elemezzük, ahogy a build-rc-package.sh kitölti (@@SH@@, @@HEAD@@, @@HASHES@@)
+            $t = [IO.File]::ReadAllText((Resolve-Path $f)) -replace '@@HASHES@@', "            'a.zip' = '00'" -replace '@@HEAD@@', ('0' * 40) -replace '@@SH@@', '0000000'
+            $e = $null; [void][System.Management.Automation.Language.Parser]::ParseInput($t, [ref]$null, [ref]$e)
             if ($e.Count) { $bad++; $e | ForEach-Object { Write-Host "$f $($_.Extent.StartLineNumber): $($_.Message)" } }
           }
           . .\scripts\vk-test-env\_vkproc.ps1; if (-not (Get-Command Invoke-VkCapture)) { $bad++ }
