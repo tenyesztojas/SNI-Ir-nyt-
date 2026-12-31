@@ -41,9 +41,7 @@ function Add-Result($name, $status, $detail) { [void]$results.Add([pscustomobjec
 function Exec([string]$file, [string[]]$argv, [int]$timeoutSec = 120) {
   # F28: Job Object-felügyelet, kimenet fájlba (stdout/stderr külön) – a régi pipe + ReadToEnd egy, a pipe-ot öröklő unoka
   # miatt korlátlanul várhatott az EOF-ra. Időkorlát időzítőszálon; a saját folyamatfa maradéka korlátos időn belül leáll.
-  $q = { param($a) if ($a -eq '' -or $a -match '[\s"&|<>^()]') { '"' + ($a -replace '"', '\"') + '"' } else { $a } }
-  $cl = ((@($file) + @($argv)) | ForEach-Object { & $q $_ }) -join ' '
-  Invoke-VkCapture $cl (Get-Location).Path $timeoutSec
+  Invoke-VkCapture (ConvertTo-VkArgv $file $argv) (Get-Location).Path $timeoutSec -NoShell   # shell nélkül: nincs argumentuminjektálás
 }
 function Git([string[]]$argv, [int]$timeoutSec = 120) { Exec 'git' $argv $timeoutSec }
 function Norm-Path([string]$p) {   # git Windows-on C:/… alakot ad; összehasonlítás kis-nagybetű-függetlenül, záró perjel nélkül
@@ -68,8 +66,7 @@ function Invoke-Native([string]$file, [string[]]$argv, [string]$cwd, [int]$timeo
   # F28: Job Object-felügyelet (_vkproc.ps1): a határidőt időzítőszál kényszeríti ki – a megjelenítés lassúsága vagy egy
   # blokkoló konzol sem késlelteti; pipe nincs (a gyermek kimenete közvetlenül a naplóba megy, csak NUL + napló öröklődik);
   # a leállítás a teljes SAJÁT folyamatfát éri (unokák, böngészők, szerverek), idegen folyamatot nem.
-  $q = { param($a) if ($a -eq '' -or $a -match '[\s"&|<>^()]') { '"' + ($a -replace '"', '\"') + '"' } else { $a } }
-  $cl = ((@($file) + @($argv)) | ForEach-Object { & $q $_ }) -join ' '
+  $cl = ConvertTo-VkArgv $file $argv   # shell nélkül (CreateProcess): nincs cmd.exe-értelmezés, nincs argumentuminjektálás
   $script:NativeNext = 30
   $tick = {
     param($el, $lastOut, $lastLine)
@@ -78,7 +75,7 @@ function Invoke-Native([string]$file, [string[]]$argv, [string]$cwd, [int]$timeo
       if (($el - $lastOut) -ge 30) { Write-Host ("    … {0} fut: {1} mp · nincs új kimenet 30 mp óta · időkorlát {2} mp{3}" -f $label, $el, $timeoutSec, (Heartbeat-Info $cwd)) -ForegroundColor DarkGray }
     }
   }
-  $r = Invoke-VkSupervised $label $cl $cwd $log $timeoutSec -OnTick $tick -Prefix '  │'
+  $r = Invoke-VkSupervised $label $cl $cwd $log $timeoutSec -OnTick $tick -Prefix '  │' -NoShell
   if ($r.Status -eq 'TIMEOUT') {
     Add-Content -LiteralPath $log -Encoding UTF8 -Value "IDOTULLEPES ($timeoutSec mp) – utolsó kimenet $($r.LastOutSec) mp-nél; leállítás $($r.KillSec) mp alatt, maradék folyamat: $($r.Remaining)"
     Write-Host "    IDŐTÚLLÉPÉS ($label, $timeoutSec mp; utolsó kimenet $($r.LastOutSec) mp-nél; a saját folyamatfa $($r.KillSec) mp alatt leállítva, maradék: $($r.Remaining))" -ForegroundColor Red

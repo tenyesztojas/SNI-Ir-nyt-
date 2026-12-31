@@ -10,6 +10,9 @@ $Utf8 = New-Object System.Text.UTF8Encoding $false; $Utf8Bom = New-Object System
 $runner = if ($Runner) { $Runner } else { Join-Path $PSScriptRoot '..\vk-master-runner.ps1' }
 $runnerText = Get-Content (Resolve-Path $runner).Path -Raw -Encoding UTF8
 $ast = [System.Management.Automation.Language.Parser]::ParseInput($runnerText, [ref]$null, [ref]$null)
+# F28: a master natív hívásai a folyamatfelügyelőn mennek át (a csomagban a runner mellett van)
+$vkp = Join-Path (Split-Path (Resolve-Path $runner).Path) '_vkproc.ps1'; if (-not (Test-Path -LiteralPath $vkp)) { $vkp = Join-Path $PSScriptRoot '..\_vkproc.ps1' }
+. $vkp
 foreach ($f in $ast.FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) { . ([scriptblock]::Create($f.Extent.Text)) }
 $script:RunnerId = 'vk-master-runner/3'
 $fail = 0; $n = 0

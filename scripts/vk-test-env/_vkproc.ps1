@@ -240,9 +240,27 @@ namespace VkProc {
 '@
 }
 
-function Start-VkProc([string]$CmdLine, [string]$Cwd, [string]$Log, [int]$TimeoutSec, [switch]$Append) {
-  # cmd.exe: PATH-feloldás (node/npx/docker) és a meglévő parancssorok (&&, ||) változatlan szemantikája
-  [VkProc.Supervisor]::Start("cmd.exe /d /s /c `"$CmdLine`"", $Cwd, $Log, [Math]::Max(0, $TimeoutSec) * 1000, [bool]$Append)
+# Windows-parancssor argumentumlistából, shell NÉLKÜL (CommandLineToArgvW-szabályok: idézőjel → \", záró backslash-ek duplázva).
+# A master ezt használja: argumentuminjektálás kizárva (nincs cmd.exe-értelmezés).
+function ConvertTo-VkArgv([string]$File, [string[]]$Argv) {
+  $q = {
+    param([string]$a)
+    if ($a -ne '' -and $a -notmatch '[\s"]') { return $a }
+    $o = New-Object System.Text.StringBuilder; [void]$o.Append('"'); $bs = 0
+    foreach ($ch in $a.ToCharArray()) {
+      if ($ch -eq '\') { $bs++; continue }
+      if ($ch -eq '"') { [void]$o.Append('\' * (2 * $bs + 1)); [void]$o.Append('"') } else { [void]$o.Append('\' * $bs); [void]$o.Append($ch) }
+      $bs = 0
+    }
+    [void]$o.Append('\' * (2 * $bs)); [void]$o.Append('"'); $o.ToString()
+  }
+  ((@($File) + @($Argv)) | ForEach-Object { & $q "$_" }) -join ' '
+}
+function Start-VkProc([string]$CmdLine, [string]$Cwd, [string]$Log, [int]$TimeoutSec, [switch]$Append, [switch]$NoShell) {
+  # alapértelmezés: cmd.exe – PATH-feloldás (npx/docker .cmd) és a meglévő parancssorok (&&, ||) változatlan szemantikája.
+  # -NoShell: a parancssor közvetlenül a CreateProcess-nek (ConvertTo-VkArgv) – nincs shell-értelmezés.
+  $cl = if ($NoShell) { $CmdLine } else { "cmd.exe /d /s /c `"$CmdLine`"" }
+  [VkProc.Supervisor]::Start($cl, $Cwd, $Log, [Math]::Max(0, $TimeoutSec) * 1000, [bool]$Append)
 }
 
 # Korlátos élő megjelenítés: iterációnként legfeljebb $MaxBytes bájt és $MaxLines sor; a többi összegezve.
@@ -264,8 +282,8 @@ function Show-VkNew($Sup, [ref]$Pos, [ref]$Rest, [int]$MaxBytes = 65536, [int]$M
 # Egy parancs teljes, korlátos felügyelete. Visszaad: objektum (ExitCode, Status PASS/FAIL/TIMEOUT, ElapsedSec, Orphans, KillSec, LastLine).
 # A határidőt az időzítőszál kényszeríti ki; ez a ciklus csak megjelenít és életjelet ír – ha bármi miatt lassú, a határidő akkor is érvényes.
 function Invoke-VkSupervised([string]$Name, [string]$CmdLine, [string]$Cwd, [string]$Log, [int]$TimeoutSec, [scriptblock]$OnTick = $null,
-                             [int]$KillWaitSec = 30, [int]$OrphanGraceSec = 10, [int]$MaxLogBytes = 67108864, [string]$Prefix = '    │', [switch]$Quiet) {
-  $sup = Start-VkProc $CmdLine $Cwd $Log $TimeoutSec
+                             [int]$KillWaitSec = 30, [int]$OrphanGraceSec = 10, [int]$MaxLogBytes = 67108864, [string]$Prefix = '    │', [switch]$Quiet, [switch]$NoShell) {
+  $sup = Start-VkProc $CmdLine $Cwd $Log $TimeoutSec -NoShell:$NoShell
   $pos = [long]0; $rest = ''; $lastOutSec = 0; $lastLine = ''
   try {
     while (-not $sup.WaitExit(1000)) {
@@ -290,12 +308,12 @@ function Invoke-VkSupervised([string]$Name, [string]$CmdLine, [string]$Cwd, [str
 
 # Rövid natív parancs kimenettel (stdout és stderr külön), pipe nélkül: a kimenetet egy unoka sem tarthatja nyitva.
 # Visszaad: [pscustomobject] Code/Out/Err (a régi Exec-tel azonos alakban). Időtúllépés: Code 124.
-function Invoke-VkCapture([string]$CmdLine, [string]$Cwd, [int]$TimeoutSec = 120, [int]$OrphanGraceSec = 3) {
+function Invoke-VkCapture([string]$CmdLine, [string]$Cwd, [int]$TimeoutSec = 120, [int]$OrphanGraceSec = 3, [switch]$NoShell) {
   $id = [guid]::NewGuid().ToString('N'); $tmpDir = [IO.Path]::GetTempPath()
   $out = Join-Path $tmpDir "vkcap-$id.out"; $err = Join-Path $tmpDir "vkcap-$id.err"
   $sup = $null
   try {
-    $sup = [VkProc.Supervisor]::Start("cmd.exe /d /s /c `"$CmdLine`"", $(if ($Cwd) { $Cwd } else { (Get-Location).Path }), $out, $err, [Math]::Max(1, $TimeoutSec) * 1000, $false)
+    $sup = [VkProc.Supervisor]::Start($(if ($NoShell) { $CmdLine } else { "cmd.exe /d /s /c `"$CmdLine`"" }), $(if ($Cwd) { $Cwd } else { (Get-Location).Path }), $out, $err, [Math]::Max(1, $TimeoutSec) * 1000, $false)
     while (-not $sup.WaitExit(500)) { }
     if ($sup.KillAtMs -ge 0) { [void]$sup.WaitGone(15000) } else { [void]$sup.Finish($OrphanGraceSec * 1000, 15000) }
     $code = if ($sup.TimedOut) { 124 } else { $sup.ExitCode }

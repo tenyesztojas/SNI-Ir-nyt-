@@ -89,6 +89,12 @@ Write-Output "inner:`$(`$r.Status)"
   $sw = [Diagnostics.Stopwatch]::StartNew(); $c = Invoke-VkCapture (NodeCmd 'for(;;){}') $Tmp 2
   Ok ($c.Code -eq 124 -and $sw.Elapsed.TotalSeconds -le 8) 'Invoke-VkCapture: időtúllépés → 124, korlátos' "$($c.Code) $([int]$sw.Elapsed.TotalSeconds) s"
 
+  # 15. shell nélküli indítás: cmd-metakarakterek és idézőjel/backslash szó szerint jutnak el (nincs injektálás)
+  $args15 = @('-e', 'console.log(JSON.stringify(process.argv.slice(1)))', 'a & echo INJ', 'b"c', 'd e\', '%PATH%', '')
+  $c = Invoke-VkCapture (ConvertTo-VkArgv 'node' $args15) $Tmp 20 -NoShell
+  $got = $null; try { $got = @($c.Out | ConvertFrom-Json) } catch {}
+  Ok ($c.Code -eq 0 -and $got -and ($got -join '|') -eq (@('a & echo INJ', 'b"c', 'd e\', '%PATH%', '') -join '|') -and $c.Out -notmatch '^INJ') 'shell nélküli indítás: argumentumok szó szerint, nincs injektálás' "$($c.Code) $($c.Out.Trim())"
+
   # 11. idegen folyamat érintetlen
   Ok (Alive $foreign.Id) 'idegen folyamat (ping) a teljes teszt után is fut' ''
 } finally {
