@@ -23,7 +23,23 @@
 - Ez a teljes gép felfüggesztésére utal. Kizárólag naplóból 100%-ban nem igazolható, de a többi lehetőséget (blokkolt pipe, függő Node) a fenti tények kizárják vagy valószínűtlenné teszik.
 - A régi `e2e-report.md` a csomagban a **f8f16f7** futásé (2026-12-29). A b8b2197 futás jelentés nélkül szakadt meg, és a master a régi fájlt másolta be. Ezt az F28 megszünteti: a végső csoportjelentést a master készíti a saját futásazonosítójából, megszakítás után is.
 
-**0.1 F38 – döntést igénylő tétel.**
+**0.1 F38 – mérés a referenciakonténerben (c6dbf36+).**
+
+Ugyanaz az oldal ugyanazzal a teszttel, csak a lassítás mértéke változott (ideiglenes diagnosztikai másolat; a teszt nem módosult):
+
+| Lassítás | `/lehetosegek` TBT | `?szuro=mind` TBT |
+|---|---|---|
+| 4× (a teszt) | 61 ms | 50 ms |
+| 16× | 543 ms | 459 ms |
+| Windows-laptop, 4× (b8b2197) | 671 ms | 822 ms |
+
+- A TBT a gazdagép sebességével arányos. A b8b2197 futásakor a laptop (a futó Docker-stackkel együtt) nagyjából 4–5-ször lassabb volt a referenciakonténernél.
+- Az oldal kliens-JS-e 368 KB, azonos a többi admin oldaléval (munkakörök 368, főoldal 368, pilotok 371). Oldalspecifikus többletmunka nincs.
+- A HTML-méret (35 vagy 121 KB) a 25 tétel `<details>` leírásából adódik; a lapozás helyes (25 sor, kb. 460 DOM-elem).
+- **Alkalmazáshiba nem igazolható.**
+- A teszt mostantól diagnosztikai CPU-indexet is naplóz: rögzített JS-munka lassítás nélkül és 4× lassítással. Referenciakonténer: 98 ms / 523 ms. Ez a küszöböt nem érinti.
+
+**0.2 F38 – döntést igénylő tétel.**
 - A mérés relatív (4× a gazdagép CPU-jához képest), így egy lassabb laptopon szigorúbb, mint a referencia-környezetben.
 - A teszt NEM lett lazítva. A következő Windows-futásban várhatóan ismét FAIL lehet. Ilyenkor nincs szigorú teljes PASS, és az UAT nem indul.
 - Lehetőségek, amelyek tulajdonosi döntést igényelnek:
@@ -31,7 +47,7 @@
   2. referenciagép-kalibrált lassítás (módszertani változás);
   3. a mérés a natív futás után külön, terheletlen gépen.
 
-## 0.2 Referenciaadat-bizonyíték (a b8b2197 futásból, a diag-csomag alapján)
+## 0.3 Referenciaadat-bizonyíték (a b8b2197 futásból, a diag-csomag alapján)
 
 - O*NET 31.0: hash egyezik; forráskompatibilitás 17/0 PASS.
 - A v0.6 csomag valódi forrásokból készült: kétszer futtatva bájtazonos, a séma PASS. 310 érték / 965 ismeretlen. **NEM VALIDÁLT.**

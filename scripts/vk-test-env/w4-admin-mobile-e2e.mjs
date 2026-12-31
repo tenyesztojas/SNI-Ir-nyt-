@@ -33,8 +33,19 @@ const LONGTASK_INIT = () => {
   window.__lt = []
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__lt.push(e.duration) }).observe({ type: 'longtask', buffered: true }) } catch { /* nem támogatott */ }
 }
+// F28 diagnosztika (a küszöböt NEM módosítja): rögzített JS-munka ideje lassítás nélkül és 4× lassítással – a gazdagép
+// sebessége a bizonyítékban (a CDP-lassítás a gazdagéphez relatív; referencia-konténer: lásd F28_WINDOWS_RUNNER_STABILIZATION.md)
+async function cpuIndex(page, cdp) {
+  const work = () => page.evaluate(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 3e7; i++) x = (x + i * 7) % 1000003; return Math.round(performance.now() - t + (x < 0 ? 1 : 0)) })
+  const base = await withTimeout(work(), 60000, 'CPU-index')
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  const slow = await withTimeout(work(), 120000, 'CPU-index (4×)')
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+  return { cpu_index_ms: base, cpu_index_4x_ms: slow }
+}
 async function measure(page, url) {
   const cdp = await page.context().newCDPSession(page)
+  if (!perf.__cpu) { perf.__cpu = await cpuIndex(page, cdp); console.log(`CPU-INDEX (diagnosztika, nem küszöb): ${JSON.stringify(perf.__cpu)}`) }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   const t0 = Date.now()
   const resp = await withTimeout(page.goto(url, { waitUntil: 'load', timeout: 120000 }), 130000, `betöltés: ${url}`)
