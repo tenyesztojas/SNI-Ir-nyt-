@@ -76,7 +76,7 @@ test('F30.2: a „{}” üzenetű Auth-hiba strukturált, maszkolt diagnosztiká
 })
 
 test('F30.5: az indító folyamatindító blokkja nem gyűjti a gyermek kimenetét, és az UAT-kapu csak numerikus 0-ra nyit', () => {
-  const tpl = readFileSync('scripts/vk-release/rc-launch-template.ps1', 'utf8')
+  const tpl = readFileSync('scripts/vk-release/rc-launch-template.ps1', 'utf8').replace(/\r\n/g, '\n')   // Windows-checkout: CRLF
   const blk = (tpl.match(/#>>> VK-INVOKE-BEGIN[^\n]*\n([\s\S]*?)\n\s*#<<< VK-INVOKE-END/)?.[1] ?? '').split('\n').map(l => l.replace(/#.*$/, '')).join('\n')
   assert.ok(blk.length > 0)
   assert.ok(!/&\s*powershell\.exe/.test(blk), 'a gyermek nem hívható & operátorral (kimenet a visszatérési értékbe kerülne)')

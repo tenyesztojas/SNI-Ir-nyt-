@@ -99,7 +99,7 @@ async function main() {
         started_at: started.toISOString(), ended_at: new Date().toISOString(), seconds: Math.round((Date.now() - started) / 1000),
         run_id: process.env.VK_E2E_RUN_ID ?? null, commit: process.env.VK_E2E_COMMIT ?? null, fingerprint: fp,
         counts: raw ? { pass: raw.pass, fail: raw.fail, skip: raw.skip, na: raw.na } : null,
-        failed: raw ? raw.results.filter((x) => x.status !== 'PASS' && x.status !== 'NA').map((x) => `${x.viewport}/${x.scenario} ${x.no}. ${x.name}: ${String(x.error ?? x.reason ?? '').slice(0, 300)}`) : ['nincs nyers eredmény (a gyermek nem írt kimenetet)'],
+        failed: raw ? raw.results.filter((x) => x.status !== 'PASS' && x.status !== 'NA').map((x) => `${x.viewport}/${x.scenario}${x.no == null ? "" : ` ${x.no}.`} ${x.name}: ${String(x.error ?? x.reason ?? '').slice(0, 300)}`) : ['nincs nyers eredmény (a gyermek nem írt kimenetet)'],
         infra_events: raw?.infra_events?.length ?? 0,
         raw_sha256: rawText ? createHash('sha256').update(rawText).digest('hex') : null,
       }

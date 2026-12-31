@@ -143,6 +143,15 @@ async function dismiss(page) {
     const b = page.getByRole('button', { name }); if (await b.isVisible().catch(() => false)) await b.click()
   }
 }
+/** F30: a süti-sáv a hidratáció után, késleltetve jelenik meg (F30.1 gyökérok) – megvárjuk és a felület saját gombjával zárjuk. */
+async function settleConsent(page) {
+  const stored = await page.evaluate(() => localStorage.getItem('vs-analytics-consent')).catch(() => null)
+  if (stored === 'granted' || stored === 'denied') return
+  const banner = page.getByRole('dialog', { name: 'Süti beállítások' })
+  await banner.waitFor({ state: 'visible', timeout: 20000 })
+  await banner.getByRole('button', { name: /Csak szükséges sütik/ }).click()
+  await banner.waitFor({ state: 'hidden', timeout: 10000 })
+}
 async function postDone(page, act) {
   const [r] = await Promise.all([page.waitForResponse(x => x.request().method() === 'POST' && x.url().startsWith(app), { timeout: 30000 }), act()])
   expect(r.status() < 400, `a művelet HTTP ${r.status()} választ adott`)
@@ -602,6 +611,7 @@ async function globalNegatives(viewport, actors) {
     const before = (await db.query(`select count(*)::int n from job_role_env_values where job_role_id=$1`, [victim])).rows[0].n
     await otherPage.goto(`${app}/vedett-karrier/munkaltato/munkakorok/${actors.otherRole.draftRoleId}/szerkesztes`)
     await otherPage.getByRole('heading', { name: /^\d\. / }).first().waitFor()
+    await settleConsent(otherPage)
     await otherPage.getByRole('button', { name: /^2\.(\s|$)/ }).click()
     let rewritten = 0
     await otherPage.route('**/*', async route => {
@@ -611,8 +621,16 @@ async function globalNegatives(viewport, actors) {
       return route.continue()
     })
     const card = otherPage.getByTestId('vk-dimension-card').first()
+    const seen = []   // F30: diagnosztika – a válasz státusza és az átírás ténye
+    const onResp = (r) => { if (r.request().method() === 'POST' && r.url().startsWith(app)) seen.push(r.status()) }
+    otherPage.on('response', onResp)
     await postDone(otherPage, () => card.locator('label:has(input[type="radio"])').first().click())
-    await card.getByRole('alert').waitFor({ timeout: 15000 })   // az elutasított mentés hibát jelez (a státuszsor ilyenkor üres)
+    try { await card.getByRole('alert').waitFor({ timeout: 15000 }) }   // az elutasított mentés hibát jelez (a státuszsor ilyenkor üres)
+    catch (e) {
+      const txt = (await card.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)
+      const checked = await card.locator('input[type="radio"]:checked').count().catch(() => -1)
+      throw new Error(`${e.message} · átírt kérés: ${rewritten}, POST-válaszok: [${seen.join(',')}], kijelölt rádió: ${checked}, kártya: „${txt}”`)
+    } finally { otherPage.off('response', onResp) }
     await otherPage.unroute('**/*')
     const after = (await db.query(`select count(*)::int n from job_role_env_values where job_role_id=$1`, [victim])).rows[0].n
     expect(rewritten >= 1, 'a kérés átírása nem történt meg')
