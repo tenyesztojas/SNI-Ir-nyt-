@@ -95,6 +95,13 @@ Write-Output "inner:`$(`$r.Status)"
   $got = $null; try { $got = @($c.Out | ConvertFrom-Json) } catch {}
   Ok ($c.Code -eq 0 -and $got -and ($got -join '|') -eq (@('a & echo INJ', 'b"c', 'd e\', '%PATH%', '') -join '|') -and $c.Out -notmatch '^INJ') 'shell nélküli indítás: argumentumok szó szerint, nincs injektálás' "$($c.Code) $($c.Out.Trim())"
 
+  # 16. felfüggesztés-mérés és alvás elleni kérés (valódi alvás CI-ben nem idézhető elő: a mérés nullpontja és a kérés ellenőrzött)
+  $sup = Start-VkProc (NodeCmd 'setTimeout(()=>{},1500)') $Tmp (Join-Path $Tmp 'susp.log') 10
+  [void]$sup.WaitExit(10000); $sm = $sup.SuspendedMs; $aw = $sup.AwakeMs; $el = $sup.ElapsedMs; $sup.Dispose()
+  Ok ($sm -lt 1000 -and [math]::Abs($el - $aw) -lt 1000) 'felfüggesztés-mérés: ébren töltött idő ≈ eltelt idő (nincs alvás)' "susp $sm ms, eltelt $el, ébren $aw"
+  $ka = Enable-VkKeepAwake; Disable-VkKeepAwake
+  Ok ([bool]$ka) 'alvás elleni kérés (SetThreadExecutionState) elfogadva és visszaállítva' "$ka"
+
   # 11. idegen folyamat érintetlen
   Ok (Alive $foreign.Id) 'idegen folyamat (ping) a teljes teszt után is fut' ''
 } finally {

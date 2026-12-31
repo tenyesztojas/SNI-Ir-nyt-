@@ -66,6 +66,17 @@ namespace VkProc {
     [DllImport("kernel32.dll", SetLastError = true)] static extern uint ResumeThread(IntPtr thread);
     [DllImport("kernel32.dll", SetLastError = true)] static extern uint WaitForSingleObject(IntPtr h, uint ms);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetExitCodeProcess(IntPtr h, out uint code);
+    [DllImport("kernel32.dll")] static extern bool QueryUnbiasedInterruptTime(out ulong t100ns);   // alvás/hibernálás NÉLKÜL
+    [DllImport("kernel32.dll")] static extern ulong GetTickCount64();                              // alvással együtt
+    [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
+    /// A hívó szál idejére kéri, hogy a rendszer ne aludjon el tétlenségből (fedél lecsukása / kézi alvás ellen nem véd);
+    /// rendszerbeállítást nem módosít. KeepAwake(false) visszaállítja.
+    public static bool KeepAwake(bool on) { return SetThreadExecutionState(on ? 0x80000001u : 0x80000000u) != 0; }
+    long tick0; ulong unb0; int timeoutMsAwake;
+    /// A felügyelt futás alatt a gép felfüggesztve (alvás/hibernálás) töltött ideje, ms.
+    public long SuspendedMs { get { ulong u; QueryUnbiasedInterruptTime(out u); long wall = (long)(GetTickCount64() - (ulong)tick0); long awake = (long)((u - unb0) / 10000UL); return Math.Max(0, wall - awake); } }
+    /// Ébren töltött idő (a határidő ehhez mér: egy alvás nem „fogyasztja” a csoport idejét).
+    public long AwakeMs { get { return Math.Max(0, ElapsedMs - SuspendedMs); } }
 
     const uint KILL_ON_JOB_CLOSE = 0x2000, CREATE_SUSPENDED = 0x4, CREATE_NO_WINDOW = 0x08000000, EXTENDED_STARTUPINFO_PRESENT = 0x80000,
       CREATE_UNICODE_ENVIRONMENT = 0x400, STARTF_USESTDHANDLES = 0x100, GENERIC_WRITE = 0x40000000, GENERIC_READ = 0x80000000,
@@ -131,13 +142,22 @@ namespace VkProc {
         DeleteProcThreadAttributeList(attrs); Marshal.FreeHGlobal(attrs); Marshal.FreeHGlobal(handles);
         CloseHandle(hNul); CloseHandle(hLog); if (nh == 3) CloseHandle(hErr);   // a szülő nem tartja nyitva a naplót – csak a job folyamatai
       }
-      if (timeoutMs > 0) s.deadlineTimer = new Timer(delegate { s.Kill("időtúllépés"); }, null, timeoutMs, Timeout.Infinite);
+      s.tick0 = (long)GetTickCount64(); QueryUnbiasedInterruptTime(out s.unb0); s.timeoutMsAwake = timeoutMs;
+      if (timeoutMs > 0) s.deadlineTimer = new Timer(delegate { s.OnDeadline(); }, null, timeoutMs, Timeout.Infinite);
       return s;
     }
 
     static void TerminateProcessSafe(Supervisor s) { try { Process.GetProcessById(s.Pid).Kill(); } catch { } }
 
     /// A teljes saját folyamatfa leállítása (idempotens). Nem vár – a várakozás a WaitGone-ban korlátos.
+    // a határidő az ÉBREN töltött időhöz mér: ha a gép közben aludt, a maradékra újraütemez (legalább 1 s), különben leállít
+    void OnDeadline() {
+      try {
+        long left = timeoutMsAwake - AwakeMs;
+        if (left > 1000 && deadlineTimer != null) { deadlineTimer.Change(left, Timeout.Infinite); return; }
+      } catch { }
+      Kill("időtúllépés");
+    }
     public void Kill(string reason) {
       lock (gate) {
         if (job == IntPtr.Zero || KillAtMs >= 0) return;
@@ -242,6 +262,9 @@ namespace VkProc {
 
 # Windows-parancssor argumentumlistából, shell NÉLKÜL (CommandLineToArgvW-szabályok: idézőjel → \", záró backslash-ek duplázva).
 # A master ezt használja: argumentuminjektálás kizárva (nincs cmd.exe-értelmezés).
+# A futás idejére: a gép ne aludjon el tétlenségből (SetThreadExecutionState – csak ez a folyamat; rendszerbeállítás nem változik)
+function Enable-VkKeepAwake { try { [VkProc.Supervisor]::KeepAwake($true) } catch { $false } }
+function Disable-VkKeepAwake { try { [void][VkProc.Supervisor]::KeepAwake($false) } catch {} }
 function ConvertTo-VkArgv([string]$File, [string[]]$Argv) {
   $q = {
     param([string]$a)
@@ -290,16 +313,19 @@ function Invoke-VkSupervised([string]$Name, [string]$CmdLine, [string]$Cwd, [str
       if (-not $Quiet) { $r = Show-VkNew $sup ([ref]$pos) ([ref]$rest) -Prefix $Prefix; if ($r.Count) { $lastOutSec = [int]($sup.ElapsedMs / 1000); if ($r.Last) { $lastLine = $r.Last } } }
       if ($OnTick) { try { & $OnTick ([int]($sup.ElapsedMs / 1000)) $lastOutSec $lastLine } catch {} }
       # tartalék: ha az időzítőszál valamiért nem ért volna célba, a ciklus is leállít (a korlát kétszeresen kikényszerített)
-      if ($TimeoutSec -gt 0 -and $sup.ElapsedMs -ge ($TimeoutSec * 1000 + 5000)) { $sup.Kill('időtúllépés') }
+      if ($TimeoutSec -gt 0 -and $sup.AwakeMs -ge ($TimeoutSec * 1000 + 5000)) { $sup.Kill('időtúllépés') }
     }
     $orphans = 0
     if ($sup.KillAtMs -ge 0) { $left = $sup.WaitGone($KillWaitSec * 1000) } else { $orphans = $sup.Finish($OrphanGraceSec * 1000, $KillWaitSec * 1000); $left = $sup.ActiveProcesses }
     if (-not $Quiet) { [void](Show-VkNew $sup ([ref]$pos) ([ref]$rest) 1048576 200 $Prefix) }
     $killSec = if ($sup.KillAtMs -ge 0) { [math]::Round(($sup.ElapsedMs - $sup.KillAtMs) / 1000, 1) } else { 0 }
-    $status = if ($sup.TimedOut) { 'TIMEOUT' } elseif ($sup.ExitCode -eq 0) { 'PASS' } else { 'FAIL' }
+    $suspSec = [math]::Round($sup.SuspendedMs / 1000)
+    # F28: a gép felfüggesztése (alvás/hibernálás) alatt a teszt saját időkorlátai (Playwright, Node) lejárhatnak – ilyenkor a
+    # nem-PASS eredmény KÖRNYEZETI megszakítás (INTERRUPTED), nem alkalmazáshiba; nem PASS, a következő futás újra lefuttatja
+    $status = if ($sup.ExitCode -eq 0 -and -not $sup.TimedOut) { 'PASS' } elseif ($suspSec -ge 30) { 'INTERRUPTED' } elseif ($sup.TimedOut) { 'TIMEOUT' } else { 'FAIL' }
     $code = if ($sup.TimedOut) { 124 } else { $sup.ExitCode }
     [pscustomobject]@{ Name = $Name; ExitCode = $code; Status = $status; ElapsedSec = [math]::Round($sup.ElapsedMs / 1000, 1); Orphans = $orphans
-      Remaining = $left; KillSec = $killSec; LastOutSec = $lastOutSec; LastLine = $lastLine; Log = $Log }
+      Remaining = $left; KillSec = $killSec; LastOutSec = $lastOutSec; LastLine = $lastLine; Log = $Log; SuspendedSec = $suspSec }
   } finally {
     $sup.Dispose()
     try { [void][VkProc.LogTools]::MaskFile($Log, $MaxLogBytes) } catch { Write-Host "    (napló-maszkolás sikertelen: $($_.Exception.Message))" -ForegroundColor Yellow }

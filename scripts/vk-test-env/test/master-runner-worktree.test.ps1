@@ -17,7 +17,7 @@ foreach ($f in $ast.FindAll({ param($x) $x -is [System.Management.Automation.Lan
 $script:RunnerId = 'vk-master-runner/3'
 $fail = 0; $n = 0
 function Ok($c, $name, $why = '') { $script:n++; if ($c) { Write-Host "PASS  $name" } else { $script:fail++; Write-Host "FAIL  $name $why" } }
-function Throws([scriptblock]$b, [string]$pattern) { try { & $b; return $false } catch { return ($_.Exception.Message -match $pattern) } }
+function Throws([scriptblock]$b, [string]$pattern) { try { & $b; Write-Host "    (nem dobott kivételt; várt: $pattern)"; return $false } catch { $m = $_.Exception.Message; if ($m -match $pattern) { return $true }; Write-Host "    (eltérő kivétel: $m; várt: $pattern)"; return $false } }
 
 # statikus őrök
 $code = $runnerText -replace '(?m)^\s*#.*$', ''

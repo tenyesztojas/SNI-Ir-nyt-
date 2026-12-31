@@ -66,7 +66,7 @@ function Invoke-Native([string]$file, [string[]]$argv, [string]$cwd, [int]$timeo
   # F28: Job Object-felügyelet (_vkproc.ps1): a határidőt időzítőszál kényszeríti ki – a megjelenítés lassúsága vagy egy
   # blokkoló konzol sem késlelteti; pipe nincs (a gyermek kimenete közvetlenül a naplóba megy, csak NUL + napló öröklődik);
   # a leállítás a teljes SAJÁT folyamatfát éri (unokák, böngészők, szerverek), idegen folyamatot nem.
-  $cl = ConvertTo-VkArgv $file $argv   # shell nélkül (CreateProcess): nincs cmd.exe-értelmezés, nincs argumentuminjektálás
+  $cl = ConvertTo-VkArgv $file $argv   # shell nélkül (CreateProcess): nincs parancsértelmező, nincs argumentuminjektálás
   $script:NativeNext = 30
   $tick = {
     param($el, $lastOut, $lastLine)
@@ -456,6 +456,8 @@ try {
 } catch { $script:EvArchive = "archiválás sikertelen: $($_.Exception.Message)" }
 try { $script:RunLock = Open-RunLock $script:Base } catch { Stop-Run $_.Exception.Message }
 $script:QeOrig = Disable-VkQuickEdit   # F27: kattintás a konzolablakba ne fagyassza le a futást
+$script:Awake = Enable-VkKeepAwake   # F28: a futás alatt ne aludjon el a gép tétlenségből (csak ez a folyamat; visszaáll a végén)
+if (-not $script:Awake) { Write-Host 'FIGYELEM: az alvás elleni kérés nem sikerült – a futás alatt ne altasd a gépet' -ForegroundColor Yellow }
 $script:Ckpt = Join-Path $script:Base 'master-checkpoint.json'; $script:Done = @()
 if (-not $Fresh -and (Test-Path $script:Ckpt)) { try { $c = Get-Content $script:Ckpt -Raw -Encoding UTF8 | ConvertFrom-Json; if ($c.head -eq $ExpectedHead) { $script:Done = @($c.done) } } catch {} }
 # tiltólista: semmilyen környezeti változó nem mutathat production vagy a családi tesztprojekt felé
@@ -676,7 +678,7 @@ if ($Uat) {
   if ($rc -notin 0, 3 -and -not @($results | Where-Object { ($_.Name -like 'E2E:*' -or $_.Name -eq 'helyi stack + E2E') -and $_.Status -eq 'FAIL' }).Count) { Add-Result 'helyi stack + E2E (kilépési kód)' 'FAIL' "kód $rc · master-logs\e2e.log" }
 }   # -Uat else
 } finally {
-  Restore-VkQuickEdit $script:QeOrig
+  Restore-VkQuickEdit $script:QeOrig; Disable-VkKeepAwake
   # a jelentések a repo .vk-test-env mappájában maradnak; a worktree-t (és csak a saját junctiont) bontjuk
   # hiba esetén a worktree (benne a saját stack munkakönyvtára) a folytatáshoz megmarad
   try {

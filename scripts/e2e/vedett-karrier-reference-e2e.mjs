@@ -209,6 +209,7 @@ for (const vp of ['desktop', 'mobile']) {
   // így az ismételt futás (pl. folytatás) Karrieriránytű-E2E-je ugyanabból a kiinduló állapotból indul
   if (vp === 'mobile') {
     await p.goto(`${BASE}/vedett-karrier/hozzajarulas`)
+    await p.locator('input[type="checkbox"][name="confirm"]').check()   // W2/F29: kötelező, szerveroldalon is ellenőrzött megerősítés
     await p.getByRole('button', { name: /visszavonása/ }).click()
     await p.waitForURL(/visszavonva=1/, { timeout: T(30000) }).catch(() => {})
     ok(p.url().includes('visszavonva=1'), 'a tesztfelhasználó hozzájárulása a végén visszavonva (kiinduló állapot)', p.url())

@@ -250,7 +250,13 @@ await step(7, 'Munkakörnyezeti értékek: automatikus mentés, perzisztencia, a
   expect(pctAfter > pctBefore, `az adatminőség (kitöltöttség) nem nőtt: ${pctBefore}% → ${pctAfter}%`)
   state.quality = { before: pctBefore, after: pctAfter, saved: Object.values(saved).flat().length }
   await emp.getByRole('button', { name: /^7\.(\s|$)/ }).click()
-  await postDone(emp, () => emp.getByRole('button', { name: /Munkakör aktiválása/ }).click())
+  // F28: a postDone bármely POST-válaszra (pl. egy még futó automatikus mentésre) továbblépne, a navigáció pedig megszakítaná
+  // az aktiválást (b8b2197 Windows: ERR_ABORTED). Ezért az aktiválás TÉNYLEGES visszaigazolására várunk, hibaüzenet nélkül.
+  await emp.getByRole('button', { name: /Munkakör aktiválása/ }).click()
+  // siker VAGY a komponens hibaüzenete (p.text-red-600[role=alert]) – a Next route-announcer role=alertje nem számít
+  const okMsg = emp.getByText('A munkakör sikeresen aktiválva.'), errMsg = emp.locator('p.text-red-600[role="alert"]')
+  await okMsg.or(errMsg).first().waitFor({ timeout: T(30000) })
+  expect((await errMsg.count()) === 0, `az aktiválás hibát adott: ${(await errMsg.allTextContents()).join(' ')}`)
   await emp.goto(`${BASE}/vedett-karrier/munkaltato`)
   await emp.getByText(ROLE_TITLE).first().waitFor({ timeout: T(10000) })
 })

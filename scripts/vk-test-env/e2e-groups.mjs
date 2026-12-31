@@ -29,7 +29,7 @@ const SCOPE_DB = ['supabase/migrations', 'supabase/test-env', 'supabase/deploy',
 const SCOPE_APP = [...SCOPE_DB, 'app', 'components', 'lib', 'hooks', 'public', 'middleware.ts', 'next.config.mjs', 'tailwind.config.ts', 'postcss.config.js', 'tsconfig.json', 'scripts/e2e', 'scripts/vk-test-env/render']
 // A futtató minden Node-csoportot a watchdoggal indít (Run-Step: --import) → része minden ujjlenyomatnak
 const IMPLICIT = ['scripts/vk-test-env/_watchdog.mjs', 'scripts/vk-test-env/_watchdog-hard.cjs']
-export const STATUSES = ['PASS', 'REUSED', 'FAIL', 'TIMEOUT', 'BLOCKED', 'SKIP', 'NOT_RUN']
+export const STATUSES = ['PASS', 'REUSED', 'FAIL', 'TIMEOUT', 'INTERRUPTED', 'BLOCKED', 'SKIP', 'NOT_RUN']
 
 // ── katalógus: stabil azonosító, sorrend, függőség, újrafelhasználhatóság ─────────────────────────────────────────────────
 // kind: infra (mindig fut: a későbbi csoportok előfeltétele) | test. scope: db | app. producer: más csoport használja a kimenetét.
@@ -269,7 +269,7 @@ export function report({ dir, runId }) {
     : { id: g.id, name: String(g.name), status: 'NOT_RUN', seconds: null, note: 'a futás nem jutott el ehhez a csoporthoz', internal: null } })
   for (const [id, r] of recs) if (!CATALOG.some(g => g.id === id)) rows.push({ id, name: r.name ?? id, status: r.status, seconds: r.seconds ?? null, note: 'katalóguson kívüli csoport', internal: r.internal ?? null })
   const counts = Object.fromEntries(STATUSES.map(s => [s, rows.filter(r => r.status === s).length]))
-  const strict = counts.FAIL + counts.TIMEOUT + counts.BLOCKED + counts.SKIP + counts.NOT_RUN === 0 && rows.every(r => !r.internal || r.internal.clean)
+  const strict = counts.FAIL + counts.TIMEOUT + counts.INTERRUPTED + counts.BLOCKED + counts.SKIP + counts.NOT_RUN === 0 && rows.every(r => !r.internal || r.internal.clean)
   return { schema: 'vk-e2e-final/1', run_id: runId, generated_at: new Date().toISOString(), counts, strict_pass: strict, rows }
 }
 export function reportMd(rep) {
