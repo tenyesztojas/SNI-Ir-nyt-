@@ -28,7 +28,7 @@ export default async function AdminVkPilotsPage() {
           <ul className="space-y-2" data-testid="vk-admin-pilots">
             {pilots.map(p => (
               <li key={p.id} className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
-                <Link href={`/admin/vedett-karrier/pilotok/${p.id}`} className="font-semibold underline break-words">{p.title_hu}</Link>
+                <Link prefetch={false} href={`/admin/vedett-karrier/pilotok/${p.id}`} className="font-semibold underline break-words">{p.title_hu}</Link>
                 <span className="text-gray-800"> ({p.code}) · {PILOT_STATUS_HU[p.status]} · {formatDateHu(p.starts_at, false)} – {formatDateHu(p.ends_at, false)} · limit: {p.max_participants} munkakereső / {p.max_employers} munkáltató</span>
               </li>
             ))}

@@ -4,6 +4,9 @@
  * A gyökér-layout már <main> elemet ad, ezért itt <div> (nincs beágyazott main tájékozódási pont).
  */
 import Link from 'next/link'
+// F29: az admin linkek NEM töltenek elő (prefetch={false}). Oldalbetöltésenként 10 előtöltő kérés indult, mindegyik egy
+// dinamikus admin-renderelést (jogosultság + DB) futtatott a hidratálás alatt; egy gépen (szerver + böngésző) ez mérhetően
+// növelte a fő szál blokkolását (F29_ADMIN_PERFORMANCE.md). A navigáció kattintásra változatlan.
 import type { ReactNode } from 'react'
 import VkAdminFlash from './VkAdminFlash'
 
@@ -22,12 +25,12 @@ export default function VkAdminShell({ current, title, intro, children }: { curr
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-8">
       <div className="space-y-3">
-        <Link href="/admin" className="text-sm underline text-gray-700">← Admin</Link>
+        <Link prefetch={false} href="/admin" className="text-sm underline text-gray-700">← Admin</Link>
         <nav aria-label="Védett Karrier admin">
           <ul className="flex flex-wrap gap-2">
             {VK_ADMIN_SECTIONS.map(s => (
               <li key={s.href}>
-                <Link href={s.href} aria-current={s.href === current ? 'page' : undefined}
+                <Link prefetch={false} href={s.href} aria-current={s.href === current ? 'page' : undefined}
                   className={s.href === current
                     ? 'inline-block rounded-full bg-sni-brand-navy px-3 py-1 text-sm font-semibold text-white'
                     : 'inline-block rounded-full border border-gray-300 bg-white px-3 py-1 text-sm text-gray-800 hover:border-sni-brand-teal'}>

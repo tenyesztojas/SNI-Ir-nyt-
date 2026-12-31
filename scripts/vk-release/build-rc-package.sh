@@ -17,20 +17,24 @@ for f in RELEASE_READINESS.md BLOCKERS.md RC_FREEZE.json MASTER_DEVELOPMENT_STAT
 for f in OWNER_UAT_CHECKLIST.md OWNER_DECISION_PACKET.md PRODUCTION_DEPLOYMENT_PLAN.md PRODUCTION_ROLLBACK_PLAN.md; do cp "docs/vedett-karrier/launch/$f" "$O/pkg/"; done
 cp docs/vedett-karrier/launch/PUBLIC_LAUNCH_1_0_LEZARAS.md "$O/pkg/"
 ( cd "$O/pkg"; sha256sum $(ls) > ../sums.tmp; mv ../sums.tmp SHA256SUMS.txt )
-python3 -I - "$O" "$HEAD" "$SH" "$R/scripts/vk-release/rc-launch-template.ps1" <<'PY'
-import sys, pathlib
-o, head, sh, tplp = sys.argv[1:5]
-sums = [l.split('  ') for l in pathlib.Path(o, 'pkg', 'SHA256SUMS.txt').read_text().splitlines()]
-w = max(len(n) for _, n in sums) + 2
-hashes = '\n'.join(f"            '{n}'{' ' * (w - len(n))}= '{h.upper()}'" for h, n in sums)
-tpl = pathlib.Path(tplp).read_text(encoding='utf-8-sig')   # a sablon BOM-os (PS 5.1); a .ps1.txt-be nem kerül BOM-karakter
-for k in ('@@HEAD@@', '@@SH@@', '@@HASHES@@', '@@N@@'): assert k in tpl, k
-out = tpl.replace('@@HEAD@@', head).replace('@@SH@@', sh).replace('@@HASHES@@', hashes).replace('@@N@@', str(len(sums)))
-pathlib.Path(o, 'pkg', 'vk-start-rc.ps1.txt').write_text(out, encoding='utf-8')
-PY
+# F29: először a ZIP készül el, utána az indító – így a külső indítóblokk a TELJES ZIP SHA256-át is tartalmazza, és a
+# kicsomagolás ELŐTT ellenőrzi (az indító ezért nincs a ZIP-ben: a saját csomagjának hash-ét nem tartalmazhatná)
 ( cd "$O/pkg" && python3 -I -c "
 import zipfile, os, sys
 z = zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED)
 [z.write(f) for f in sorted(os.listdir('.'))]; z.close()" "$O/vk-karrier-rc-$SH.zip" )
 ( cd "$O" && sha256sum "vk-karrier-rc-$SH.zip" | tee "vk-karrier-rc-$SH.zip.sha256" )
-cp "$O/pkg/vk-start-rc.ps1.txt" "$O/vk-start-rc-$SH.ps1.txt"
+ZIPSHA=$(cut -c1-64 "$O/vk-karrier-rc-$SH.zip.sha256")
+python3 -I - "$O" "$HEAD" "$SH" "$R/scripts/vk-release/rc-launch-template.ps1" "$ZIPSHA" <<'PY'
+import sys, pathlib
+o, head, sh, tplp, zipsha = sys.argv[1:6]
+sums = [l.split('  ') for l in pathlib.Path(o, 'pkg', 'SHA256SUMS.txt').read_text().splitlines()]
+w = max(len(n) for _, n in sums) + 2
+hashes = '\n'.join(f"            '{n}'{' ' * (w - len(n))}= '{h.upper()}'" for h, n in sums)
+tpl = pathlib.Path(tplp).read_text(encoding='utf-8-sig')   # a sablon BOM-os (PS 5.1); a .ps1.txt-be nem kerül BOM-karakter
+for k in ('@@HEAD@@', '@@SH@@', '@@HASHES@@', '@@N@@', '@@ZIPSHA@@'): assert k in tpl, k
+assert len(zipsha) == 64
+out = tpl.replace('@@HEAD@@', head).replace('@@SH@@', sh).replace('@@HASHES@@', hashes).replace('@@N@@', str(len(sums))).replace('@@ZIPSHA@@', zipsha.upper())
+pathlib.Path(o, f'vk-start-rc-{sh}.ps1.txt').write_text(out, encoding='utf-8')
+PY
+

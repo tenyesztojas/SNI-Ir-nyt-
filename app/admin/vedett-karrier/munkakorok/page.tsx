@@ -32,8 +32,8 @@ export default async function AdminVkJobRolesPage({ searchParams }: { searchPara
       intro="Teendőlista: a kritikus problémák elöl. A jelzések a leírás teljességére vonatkoznak, nem a munkahely minőségére.">
       <p className="text-sm">
         {szuro === 'mind'
-          ? <Link className="underline inline-flex min-h-[44px] items-center" href="/admin/vedett-karrier/munkakorok">Csak a jelzéssel rendelkezők ({rows.filter(r => r.issues.length).length})</Link>
-          : <Link className="underline inline-flex min-h-[44px] items-center" href="/admin/vedett-karrier/munkakorok?szuro=mind">Összes munkakör ({rows.length})</Link>}
+          ? <Link prefetch={false} className="underline inline-flex min-h-[44px] items-center" href="/admin/vedett-karrier/munkakorok">Csak a jelzéssel rendelkezők ({rows.filter(r => r.issues.length).length})</Link>
+          : <Link prefetch={false} className="underline inline-flex min-h-[44px] items-center" href="/admin/vedett-karrier/munkakorok?szuro=mind">Összes munkakör ({rows.length})</Link>}
       </p>
       {shown.length === 0 ? <p className="text-sm text-gray-700">Nincs teendő.</p> : (
         <ul className="space-y-3" data-testid="vk-admin-jobroles">

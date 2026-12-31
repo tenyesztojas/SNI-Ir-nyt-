@@ -465,7 +465,10 @@ foreach ($v in (Get-ChildItem Env:)) { foreach ($d in $Deny) { if ("$($v.Value)"
 if (-not (Get-Command git -ErrorAction SilentlyContinue) -or -not (Get-Command node -ErrorAction SilentlyContinue) -or -not (Get-Command docker -ErrorAction SilentlyContinue)) { Stop-Run 'git, node vagy docker hiányzik' }
 $nvr = Exec 'node' @('-p', "process.versions.node.split('.')[0]"); $nv = 0; [void][int]::TryParse("$($nvr.Out)".Trim(), [ref]$nv)
 if ($nv -lt 22) { Stop-Run "node $nv < 22" }
-Add-Result 'előfeltételek' 'PASS' "node $((Exec 'node' @('-v')).Out.Trim()) · $((Git @('--version')).Out.Trim()) · PowerShell $($PSVersionTable.PSVersion)"
+# F29: az alvásgátlás eredménye a jelentésben (sikertelenség nem érvényteleníti a futást: a felügyelő a felfüggesztést méri,
+# és az érintett csoportot INTERRUPTED-ként – nem PASS-ként – rögzíti)
+$awakeTxt = if ($script:Awake) { 'alvásgátlás: aktív' } else { 'alvásgátlás: NEM sikerült – felfüggesztés esetén az érintett csoport INTERRUPTED (nem PASS)' }
+Add-Result 'előfeltételek' 'PASS' "node $((Exec 'node' @('-v')).Out.Trim()) · $((Git @('--version')).Out.Trim()) · PowerShell $($PSVersionTable.PSVersion) · $awakeTxt"
 $st = Git @('-C', $Repo, 'status', '--porcelain', '--untracked-files=no'); if ($st.Code -ne 0) { Stop-Run "git status sikertelen: $($st.Err.Trim())" }
 $dirty = $st.Out.Trim()
 if ($dirty) { Stop-Run "a repo nem tiszta: $($dirty.Substring(0, [Math]::Min(120, $dirty.Length)))" }

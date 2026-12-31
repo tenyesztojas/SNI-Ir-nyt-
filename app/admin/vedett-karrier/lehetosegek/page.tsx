@@ -68,7 +68,7 @@ export default async function AdminVkOpportunitiesPage({ searchParams }: { searc
         <ul className="flex flex-wrap gap-2">
           {OPPORTUNITY_REVIEW_FILTERS.map(f => (
             <li key={f}>
-              <Link href={href(f)} aria-current={f === filter ? 'page' : undefined}
+              <Link prefetch={false} href={href(f)} aria-current={f === filter ? 'page' : undefined}
                 className={`${tap} rounded-full px-4 text-sm ${f === filter ? 'bg-sni-brand-navy font-semibold text-white' : 'border border-gray-300 bg-white text-gray-800'}`}>
                 {FILTER_HU[f]}
               </Link>
@@ -125,9 +125,9 @@ export default async function AdminVkOpportunitiesPage({ searchParams }: { searc
       {pages > 1 && (
         <nav aria-label="Lapozás" className="flex flex-wrap items-center gap-4 text-sm" data-testid="vk-admin-opps-pager">
           <span className="sr-only">{`${from}–${to}. tétel a(z) ${total} találatból`}</span>
-          {page > 1 && <Link className={`${tap} underline`} href={href(filter, page - 1)}>← Előző oldal</Link>}
+          {page > 1 && <Link prefetch={false} className={`${tap} underline`} href={href(filter, page - 1)}>← Előző oldal</Link>}
           <span aria-hidden="true">{`${from}–${to}. tétel · ${page}/${pages}. oldal`}</span>
-          {page < pages && <Link className={`${tap} underline`} href={href(filter, page + 1)}>Következő oldal →</Link>}
+          {page < pages && <Link prefetch={false} className={`${tap} underline`} href={href(filter, page + 1)}>Következő oldal →</Link>}
         </nav>
       )}
     </VkAdminShell>

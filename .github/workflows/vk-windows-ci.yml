@@ -64,11 +64,27 @@ jobs:
       - run: node node_modules/next/dist/bin/next build
         # RATE_LIMIT_ENV=development: a production rate-limit Upstash-kulcsot követel; a CI-nek nincs titka (a helyi build is így fut).
         env: { NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:55321', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'ci-dummy-not-a-key', RATE_LIMIT_ENV: 'development', NODE_OPTIONS: '--max-old-space-size=4096' }
+      - name: F29 keretrendszer-alapköltség – valódi Edge, nyilvános statikus oldal (1×/4×/8×/16×, 5 ismétlés, hideg/meleg)
+        # az admin oldal a helyi stacket igényli (Windows-futtatón nincs Linux-konténer); a közös alapköltséget (React, Next,
+        # közös layout) a DB nélküli /aszf méri – a Linux-referenciakonténerben ugyanez az admin oldallal azonos nagyságrend
+        shell: powershell
+        env: { NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:55321', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'ci-dummy-not-a-key', RATE_LIMIT_ENV: 'development', E2E_BROWSER_CHANNEL: msedge, VK_APP_URL: 'http://127.0.0.1:3999' }
+        run: |
+          $srv = Start-Process -FilePath node -ArgumentList 'node_modules/next/dist/bin/next', 'start', '-p', '3999' -PassThru -NoNewWindow -RedirectStandardOutput f29-srv.log -RedirectStandardError f29-srv.err
+          try {
+            $ok = $false
+            for ($i = 0; $i -lt 60; $i++) { try { if ((Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 'http://127.0.0.1:3999/aszf').StatusCode -eq 200) { $ok = $true; break } } catch {}; Start-Sleep 2 }
+            if (-not $ok) { Get-Content f29-srv.log, f29-srv.err -ErrorAction SilentlyContinue | Select-Object -Last 20; throw 'a next start nem válaszolt' }
+            Get-CimInstance Win32_Processor | Select-Object -First 1 Name, NumberOfLogicalProcessors | Format-List
+            node scripts/vk-test-env/admin-perf-bench.mjs --public --label=windows-edge --reps=5 --rates=1,4,8,16 --pages=/aszf
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          } finally { Stop-Process -Id $srv.Id -Force -ErrorAction SilentlyContinue }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: vk-windows-ci
           path: |
             unit.tap
+            e2e-results/f29/*.json
             unit-result.json
           retention-days: 14

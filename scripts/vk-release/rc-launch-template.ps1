@@ -81,7 +81,10 @@
 
         # 1. Csomag- és integritásellenőrzés
         if (-not (Test-Path -LiteralPath $zip)) { throw "STOP: nincs meg a ZIP: $zip" }
-        Write-Host "ZIP SHA256: $((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash) (vesd össze a kapott értékkel)"
+        # F29: a TELJES ZIP SHA256-a a kicsomagolás ELŐTT ellenőrzött (eltérésnél semmi nem bomlik ki, semmi nem indul)
+        $zipSha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+        if ($zipSha -ne '@@ZIPSHA@@') { throw "STOP: a ZIP SHA256-a eltér (kapott $zipSha, várt @@ZIPSHA@@) – nem csomagolom ki" }
+        Write-Host "ZIP SHA256: egyezik ($zipSha)"
         Expand-Archive -LiteralPath $zip -DestinationPath $dir
         foreach ($k in $hashes.Keys) {
             $p = Join-Path $dir $k

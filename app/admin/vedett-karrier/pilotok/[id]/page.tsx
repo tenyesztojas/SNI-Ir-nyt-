@@ -42,7 +42,7 @@ export default async function AdminVkPilotPage({ params }: { params: Promise<{ i
   return (
     <VkAdminShell current="/admin/vedett-karrier/pilotok" title={`Pilot: ${pilot.title_hu}`}
       intro={`${pilot.code} · ${PILOT_STATUS_HU[pilot.status]} · ${formatDateHu(pilot.starts_at, false)} – ${formatDateHu(pilot.ends_at, false)}`}>
-      <p className="text-sm"><Link href="/admin/vedett-karrier/pilotok" className="underline">← Összes pilot</Link></p>
+      <p className="text-sm"><Link prefetch={false} href="/admin/vedett-karrier/pilotok" className="underline">← Összes pilot</Link></p>
 
       <section aria-labelledby="h-state" className="space-y-3">
         <h2 id="h-state" className="text-lg font-bold text-gray-900">Állapot</h2>

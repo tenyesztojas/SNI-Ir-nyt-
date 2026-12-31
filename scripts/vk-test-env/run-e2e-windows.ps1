@@ -30,6 +30,7 @@ $PrevConsoleEnc = [Console]::OutputEncoding; [Console]::OutputEncoding = $Utf8; 
 
 . (Join-Path $PSScriptRoot '_vkproc.ps1')   # F28: Job Object-folyamatfelügyelő (korlátos időkorlát, saját folyamatfa)
 $script:Awake = Enable-VkKeepAwake   # F28: a futás alatt ne aludjon el a gép (b8b2197: kb. 1 órás felfüggesztés → hamis TIMEOUT)
+if (-not $script:Awake) { Write-Host 'FIGYELEM: az alvásgátlás nem sikerült – felfüggesztés esetén az érintett csoport INTERRUPTED (nem PASS) lesz; a futás alatt ne altasd a gépet' -ForegroundColor Yellow }
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Base = Join-Path $Root '.vk-test-env'
 $Stack = Join-Path $Base 'supabase-parity'          # a paritásos futtató saját munkakönyvtára
