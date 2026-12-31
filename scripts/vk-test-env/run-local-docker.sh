@@ -210,7 +210,7 @@ step "F38 admin mobil E2E (375 px)" node scripts/vk-test-env/w4-admin-mobile-e2e
 step "F11/F16/F19 fejléc + preferencialap E2E" node scripts/vk-test-env/c1-header-pref-e2e.mjs
 step "F16 útvonal-leltár (zsákutca, hiba-/betöltési állapot)" node scripts/vk-test-env/f16-route-inventory.mjs
 step "F16 teljes felhasználói folyamat E2E (desktop+mobil 320/375, axe)" node scripts/vk-test-env/f16-flow-e2e.mjs
-step "F12 12 munkáltatói forgatókönyv E2E" node scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs
+step "F12 12 munkáltatói forgatókönyv E2E" node scripts/vk-test-env/f12-scenario-units.mjs --out=e2e-results/f12/results.json --unit-timeout=900
 step "CSP-smoke" node scripts/vk-test-env/csp-local-smoke.mjs
 step "UAT-fiókok (szintetikus)" $RG scripts/vk-test-env/uat-setup.mjs --package=$SYN
 step "UAT-füstpróba" node scripts/vk-test-env/uat-smoke.mjs

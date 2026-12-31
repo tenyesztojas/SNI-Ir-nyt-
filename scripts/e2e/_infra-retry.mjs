@@ -24,3 +24,24 @@ export async function withInfraRetry(what, fn, { exists, events, snapshot = asyn
     }
   }
 }
+
+/**
+ * F30: strukturált, maszkolt hibaleírás (a „váratlan hiba – {}” helyett). A supabase-js 502/503/504 esetén a Response objektumot
+ * alakítja üzenetté, ezért az üzenet „{}” – a név (AuthRetryableFetchError) és a status mező hordozza a valódi információt.
+ * Jelszó, token, JWT és e-mail-cím nem kerül a kimenetbe.
+ */
+export const maskText = t => String(t ?? '')
+  .replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '<jwt>')
+  .replace(/("?(?:password|token|secret|apikey|authorization|access_token|refresh_token)"?\s*[:=]\s*)"?[^",\s}]+/gi, '$1<masked>')
+  .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '<email>')
+  .replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, 'postgresql://<masked>')
+export function describeError(e, step) {
+  const d = {
+    step: step ?? null, name: e?.name ?? typeof e, status: e?.status ?? e?.statusCode ?? null, code: e?.code ?? null,
+    message: maskText(e?.message ?? e).slice(0, 400), transient: isTransient(e),
+    cause: e?.cause ? maskText(e.cause?.message ?? e.cause).slice(0, 300) : null,
+    stack: maskText(e?.stack ?? '').split('\n').slice(0, 6).join(' | ').slice(0, 900),
+  }
+  if (d.message === '{}' && d.status) d.note = `a szolgáltatás HTTP ${d.status} választ adott (törzs nélkül) – GoTrue/Kong átjáró`
+  return d
+}

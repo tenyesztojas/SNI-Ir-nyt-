@@ -26,10 +26,12 @@ import { pathToFileURL } from 'node:url'
 
 export const RUNNER = 'scripts/vk-test-env/run-e2e-windows.ps1'
 const SCOPE_DB = ['supabase/migrations', 'supabase/test-env', 'supabase/deploy', 'package.json', 'package-lock.json', '.gitattributes']
-const SCOPE_APP = [...SCOPE_DB, 'app', 'components', 'lib', 'hooks', 'public', 'middleware.ts', 'next.config.mjs', 'tailwind.config.ts', 'postcss.config.js', 'tsconfig.json', 'scripts/e2e', 'scripts/vk-test-env/render']
+const SCOPE_APP = [...SCOPE_DB, 'app', 'components', 'lib', 'hooks', 'public', 'middleware.ts', 'next.config.mjs', 'tailwind.config.ts', 'postcss.config.js', 'tsconfig.json', 'scripts/vk-test-env/render']
+// F30: a 'scripts/e2e' nem hatókör: a csoport ténylegesen használt e2e-szkriptjei az inputClosure-ben (import + szkriptútvonal-literál)
+// szerepelnek, így egy e2e-szkript módosítása csak az azt használó csoportokat érvényteleníti
 // A futtató minden Node-csoportot a watchdoggal indít (Run-Step: --import) → része minden ujjlenyomatnak
 const IMPLICIT = ['scripts/vk-test-env/_watchdog.mjs', 'scripts/vk-test-env/_watchdog-hard.cjs']
-export const STATUSES = ['PASS', 'REUSED', 'FAIL', 'TIMEOUT', 'INTERRUPTED', 'BLOCKED', 'SKIP', 'NOT_RUN']
+export const STATUSES = ['PASS', 'REUSED', 'FAIL', 'TIMEOUT', 'INTERRUPTED', 'BLOCKED', 'SKIP', 'NOT_RUN', 'N/A']
 
 // ── katalógus: stabil azonosító, sorrend, függőség, újrafelhasználhatóság ─────────────────────────────────────────────────
 // kind: infra (mindig fut: a későbbi csoportok előfeltétele) | test. scope: db | app. producer: más csoport használja a kimenetét.
@@ -48,8 +50,9 @@ export const CATALOG = [
   G('ref-v06-dry', 'F8.4 valodi v0.6 csomag: import dry-run (helyi DB)', { scope: 'db', deps: ['db-delta'], ref: ['VK_V06_FILE'] }),
   G('browser', /^bongeszo \(pg \+ playwright /, { kind: 'infra' }),
   G('app-server', /^next (dev|start) \(sajat folyamat/, { kind: 'infra', deps: ['db-delta', 'browser'] }),
-  G('uat-roles', 'UAT: szintetikus szerepkörök (helyi)', { kind: 'infra', deps: ['app-server'] }),
-  G('uat-smoke-early', 'UAT: automatikus füstpróba (minden szerepkör, valódi böngésző)', { kind: 'infra', deps: ['uat-roles'] }),   // csak -Uat módban
+  // F30: csak -Uat módban futnak (a tulajdonosi UAT előkészítése); technikai futásban N/A – NEM NOT_RUN (19c79d1: 2 hamis NOT_RUN)
+  G('uat-roles', 'UAT: szintetikus szerepkörök (helyi)', { kind: 'infra', deps: ['app-server'], mode: 'uat' }),
+  G('uat-smoke-early', 'UAT: automatikus füstpróba (minden szerepkör, valódi böngésző)', { kind: 'infra', deps: ['uat-roles'], mode: 'uat' }),
   G('employer-desktop', 'E2E munkaltatoi folyamat (desktop)', { deps: ['app-server', 'employer-b'], reuse: false }),   // több parancsból álló csoport: mindig fut
   G('employer-mobile', 'E2E munkaltatoi folyamat (mobile)', { deps: ['app-server', 'employer-b'], reuse: false }),
   G('legacy-urls', 'F2 regi VedettMunka URL-ek (HTTP)', { deps: ['app-server'] }),
@@ -114,14 +117,23 @@ export function envAssignments(runnerSrc) {
 }
 /** A parancs által futtatott szkriptek + tranzitív relatív importjaik (az adott reviziónál). */
 export function inputClosure(rev, cmd) {
-  const seen = new Set(); const todo = [...IMPLICIT, ...[...(cmd ?? '').matchAll(/(scripts\/[A-Za-z0-9_./-]+\.(?:mjs|js|ts))/g)].map(m => m[1])]
+  const seen = new Set(), alias = new Set(); const todo = [...IMPLICIT, ...[...(cmd ?? '').matchAll(/(scripts\/[A-Za-z0-9_./-]+\.(?:mjs|js|ts))/g)].map(m => m[1])]
   while (todo.length) {
-    const f = todo.pop(); if (seen.has(f)) continue
-    const src = show(rev, f); if (src == null) { seen.add(`${f}#HIÁNYZIK`); continue }
-    seen.add(f)
+    let f = todo.pop(); if (seen.has(f)) continue
+    // F30: a lib/ TypeScript-modulok kiterjesztés nélkül importálnak (Next/TS-konvenció) – ugyanúgy oldjuk fel, mint a tsx-loader;
+    // korábban ez „HIÁNYZIK”-ként minden ilyen csoport ujjlenyomatát megakadályozta (19c79d1: 0 REUSED egyik oka)
+    let real = f, src = show(rev, f)
+    if (src == null && !/\.(?:mjs|cjs|js|ts|tsx|json)$/.test(f)) {
+      for (const c of [`${f}.ts`, `${f}.tsx`, `${f}.mjs`, `${f}.js`, `${f}/index.ts`, `${f}/index.tsx`]) { const t = show(rev, c); if (t != null) { real = c; src = t; break } }
+    }
+    if (src == null) { seen.add(`${f}#HIÁNYZIK`); continue }
+    if (real !== f) { alias.add(f); seen.add(f); if (seen.has(real)) continue }
+    seen.add(real); f = real
     for (const m of src.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g)) todo.push(posix.normalize(posix.join(posix.dirname(f), m[1])))
+    // F30: a forrásban szereplő, repo-gyökérhez viszonyított szkriptútvonalak (pl. gyermekfolyamatként indított szkript) is bemenetek
+    for (const m of src.matchAll(/['"`](scripts\/[A-Za-z0-9_./-]+\.(?:mjs|js|cjs|ts))['"`]/g)) todo.push(m[1])
   }
-  return [...seen].sort()
+  return [...seen].filter(x => !alias.has(x)).sort()
 }
 const treeHash = (rev, paths) => { const t = git(['ls-tree', '-r', rev, '--', ...paths]); return sha(t) }
 const fileHash = (p) => { try { const st = statSync(p); if (st.isDirectory()) return sha(readdirSync(p).sort().map(f => `${f}:${fileHash(join(p, f))}`).join('\n')); return sha(readFileSync(p)) } catch { return 'nincs' } }
@@ -257,7 +269,7 @@ export function legacyRecords(dir) {
 }
 
 // ── végső jelentés: a katalógus MINDEN csoportja szerepel (NOT_RUN, ha nem jutott el odáig) ──────────────────────────────
-export function report({ dir, runId }) {
+export function report({ dir, runId, uat = false }) {
   const recs = new Map(); const rd = join(groupsDir(dir), `run-${runId}`)
   if (existsSync(rd)) for (const f of readdirSync(rd)) {
     if (!f.endsWith('.json')) continue
@@ -266,6 +278,7 @@ export function report({ dir, runId }) {
     if (x.record.run_id === runId) recs.set(x.record.id, x.record)
   }
   const rows = CATALOG.map(g => { const r = recs.get(g.id); return r ? { id: g.id, name: r.name ?? String(g.name), status: r.status, seconds: r.seconds ?? null, note: r.note ?? r.reused_from ?? null, internal: r.internal ?? null }
+    : g.mode === 'uat' && !uat ? { id: g.id, name: String(g.name), status: 'N/A', seconds: null, note: 'csak -Uat módban fut (a tulajdonosi UAT előkészítése) – technikai futásban nem alkalmazható', internal: null }
     : { id: g.id, name: String(g.name), status: 'NOT_RUN', seconds: null, note: 'a futás nem jutott el ehhez a csoporthoz', internal: null } })
   for (const [id, r] of recs) if (!CATALOG.some(g => g.id === id)) rows.push({ id, name: r.name ?? id, status: r.status, seconds: r.seconds ?? null, note: 'katalóguson kívüli csoport', internal: r.internal ?? null })
   const counts = Object.fromEntries(STATUSES.map(s => [s, rows.filter(r => r.status === s).length]))
@@ -300,7 +313,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       }
       case 'record': { const r = record({ dir, name: a.name, status: a.status, sec: a.sec ?? 0, exit: a.exit ?? -1, log: a.log, runId: a['run-id'], commit: a.commit ?? null }); console.log(`${r.id}\t${r.status}`); break }
       case 'report': {
-        const rep = report({ dir, runId: a['run-id'] })
+        const rep = report({ dir, runId: a['run-id'], uat: a.uat === '1' || a.uat === 'true' })
         if (a.out) atomicWrite(a.out, rep); if (a.md) writeFileSync(a.md, reportMd(rep)); console.log(`E2E VÉGSŐ: ${STATUSES.map(s => `${rep.counts[s]} ${s}`).join(', ')} · szigorú PASS: ${rep.strict_pass ? 'IGEN' : 'NEM'}`)
         process.exit(rep.strict_pass ? 0 : 1)
       }

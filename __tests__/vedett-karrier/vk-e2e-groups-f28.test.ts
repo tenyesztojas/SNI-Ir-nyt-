@@ -66,11 +66,11 @@ test('megszakított futás: a befejezett csoportok megmaradnak, a többi NOT_RUN
   G.record({ dir, name: 'F39 üzemmód DB-teszt', status: 'PASS', sec: 3, exit: 0, log, runId: 'int-1', commit: HEAD })
   G.record({ dir, name: 'F11/F16/F19 fejlec + preferencialap E2E (PDF is)', status: 'TIMEOUT', sec: 1800, exit: 124, log, runId: 'int-1', commit: HEAD })
   const rep = G.report({ dir, runId: 'int-1' })
-  assert.equal(rep.counts.PASS, 1); assert.equal(rep.counts.TIMEOUT, 1); assert.equal(rep.counts.NOT_RUN, G.CATALOG.length - 2)
+  assert.equal(rep.counts.PASS, 1); assert.equal(rep.counts.TIMEOUT, 1); assert.equal(rep.counts.NOT_RUN, G.CATALOG.length - 2 - rep.counts['N/A']); assert.equal(rep.counts['N/A'], 2)   // F30: a 2 csak -Uat módú csoport N/A
   assert.equal(rep.strict_pass, false)
   assert.match(G.reportMd(rep), /NOT_RUN/)
   // egy másik futás rekordjai nem keverednek bele
-  assert.equal(G.report({ dir, runId: 'int-2' }).counts.NOT_RUN, G.CATALOG.length)
+  assert.equal(G.report({ dir, runId: 'int-2' }).counts.NOT_RUN, G.CATALOG.length - 2)
 })
 
 test('folytatás: azonos ujjlenyomatú, belsőleg tiszta korábbi PASS → REUSE (tiszta munkakönyvtárban); belső SKIP vagy WATCHDOG → RUN', () => {

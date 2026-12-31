@@ -32,17 +32,42 @@
             try { $out = (& $exe @argv 2>&1 | Out-String).Trim(); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $prev }
             [pscustomobject]@{ Code = $code; Out = $out }
         }
-        function Invoke-Ps([string]$file, [string[]]$argv) {
-            $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-            # F28: pipe nélkül – a gyermek közvetlenül a konzolt örökli (a b8b2197-ben a pipe-lánc blokkolási kockázat volt)
-            try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file @argv; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $prev }
-            [int]$code
+        #>>> VK-INVOKE-BEGIN (a tesztelt blokk: scripts/vk-test-env/test/launch-invoke.test.ps1)
+        # F30: a gyermek PowerShell-folyamat a konzolt ÖRÖKLI (nincs pipe, nincs kimenet-gyűjtés), a visszatérési érték KIZÁRÓLAG
+        # a numerikus kilépési kód. A 19c79d1 indítójában a `& powershell.exe …` teljes stdout-ja is a függvény kimenetébe került,
+        # így az $rc tömb lett. Start-Process -Wait helyett WaitForExit(): csak a saját folyamatra vár, a leszármazottakra nem
+        # (egy háttérben maradt folyamat nem akaszthatja meg az indítót). Időkorlát esetén a saját folyamatfa leáll, kód 124.
+        function Join-VkArgs([string[]]$argv) {
+            ($argv | ForEach-Object {
+                $a = [string]$_
+                if ($a -eq '') { '""' }
+                elseif ($a -notmatch '[\s"]') { $a }
+                else { '"' + (($a -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"' }
+            }) -join ' '
         }
-        function Invoke-PsInteractive([string]$file, [string[]]$argv) {   # az UAT a konzolt örökli (kérdések láthatók, válaszok beírhatók)
-            $all = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $file) + $argv
-            $p = Start-Process -FilePath 'powershell.exe' -ArgumentList (($all | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' ') -NoNewWindow -Wait -PassThru
+        function Invoke-Ps([string]$file, [string[]]$argv, [int]$TimeoutSec = 0) {
+            $all = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $file) + @($argv)
+            $p = Start-Process -FilePath 'powershell.exe' -ArgumentList (Join-VkArgs $all) -NoNewWindow -PassThru
+            [void]$p.Handle   # PS 5.1: a Handle lekérése nélkül az ExitCode üres maradhat
+            if ($TimeoutSec -gt 0) {
+                if (-not $p.WaitForExit($TimeoutSec * 1000)) {
+                    Write-Host "IDŐTÚLLÉPÉS ($TimeoutSec mp): $([IO.Path]::GetFileName($file)) – a saját folyamatfa leáll" -ForegroundColor Red
+                    & taskkill.exe /PID $p.Id /T /F 2>&1 | Out-Null
+                    [void]$p.WaitForExit(30000)
+                    return 124
+                }
+            } else { $p.WaitForExit() }
+            $p.WaitForExit()   # a kilépési kód véglegesítése
+            if ($null -eq $p.ExitCode) { return -1 }
             [int]$p.ExitCode
         }
+        function Invoke-PsInteractive([string]$file, [string[]]$argv) { Invoke-Ps $file $argv 0 }   # az UAT a konzolt örökli: a kérdések láthatók, a válaszok beírhatók
+        # A futás eredménye alapján: indulhat-e a tulajdonosi UAT (csak teljes technikai PASS-nál)
+        function Get-VkUatGate($rc) {
+            if (-not ($rc -is [int])) { return 'HIBA' }   # nem numerikus visszatérési érték (pl. kimenet-tömb) soha nem nyit kaput
+            if ($rc -eq 0) { 'UAT' } elseif ($rc -eq 3) { 'NEM_TELJES' } else { 'FAIL' }
+        }
+        #<<< VK-INVOKE-END
 
         # 0. Repository-felderítés (F25.7): nincs merev útvonal. Jelölt = git munkakönyvtár (saját .git MAPPÁVAL, nem worktree),
         #    amelyben megvan a production alapcommit (0a57e17…). Keresés: $env:VK_REPO (ha megadod), különben rögzített, korlátos
@@ -105,15 +130,17 @@
 
         # 3. Worktree-biztonsági önteszt (korábbi maradványok, karantén, idegen worktree-k) – csak PASS után indul a runner
         $runner = Join-Path $dir 'vk-master-runner.ps1'; $bundle = Join-Path $dir 'vk-karrier-rc-@@SH@@.bundle'
-        $rc = Invoke-Ps (Join-Path $dir 'master-runner-worktree.test.ps1') @('-Runner', $runner)
+        $rc = Invoke-Ps (Join-Path $dir 'master-runner-worktree.test.ps1') @('-Runner', $runner) 900
         if ($rc -ne 0) { throw "STOP: a worktree-önteszt sikertelen (kód $rc) – a master runner NEM indult" }
 
         # 4–15. Teljes automatizált futás: izolált stack, v0.5 felderítés, O*NET 31.0 (hivatalos, CC BY 4.0), valódi v0.6, licenc,
         #        import, Docker-integráció, referencia-E2E, biztonság, böngészős regresszió, UAT-füstpróba, RC_FREEZE-integritás
         $rc = Invoke-Ps $runner @('-Repo', $repo, '-ExpectedHead', $head, '-Bundle', $bundle, '-FetchOnet')
         $report = Join-Path $repo '.vk-test-env\master-report.md'
-        if ($rc -eq 3) { Write-Host "NEM TELJES: nincs FAIL, de BLOCKED/SKIP lépés van (ez NEM PASS) – UAT NEM indul. Jelentés: $report · diagnosztika: $(Join-Path $repo '.vk-test-env\diag')" -ForegroundColor Yellow; return }
-        if ($rc -ne 0) { Write-Host "FAIL (kilépési kód $rc) – UAT NEM indul. Jelentés: $report · diagnosztika: $(Join-Path $repo '.vk-test-env\diag')" -ForegroundColor Red; return }
+        $gate = Get-VkUatGate $rc
+        if ($gate -eq 'HIBA') { Write-Host "HIBA: a futtató nem numerikus kilépési kódot adott ($rc) – UAT NEM indul" -ForegroundColor Red; return }
+        if ($gate -eq 'NEM_TELJES') { Write-Host "NEM TELJES: nincs FAIL, de BLOCKED/SKIP lépés van (ez NEM PASS) – UAT NEM indul. Jelentés: $report · diagnosztika: $(Join-Path $repo '.vk-test-env\diag')" -ForegroundColor Yellow; return }
+        if ($gate -ne 'UAT') { Write-Host "FAIL (kilépési kód $rc) – UAT NEM indul. Jelentés: $report · diagnosztika: $(Join-Path $repo '.vk-test-env\diag')" -ForegroundColor Red; return }
         Write-Host "Automatizált futás: minden lépés PASS – $report" -ForegroundColor Green
 
         # 16. Tulajdonosi UAT – automatikusan indul (szigorú kapu: azonos commit, teljes PASS, RC_FREEZE, referenciaadat a futásból igazolva)

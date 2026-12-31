@@ -112,7 +112,75 @@ const newCtx = async () => {
 
 async function login(page, acc, next) {
   await loginVia(page, { base: BASE, next, email: acc.email, password: acc.password, T, urlTimeout: 20000 })
+  await settleConsent(page)
   await dismissCookies(page)
+}
+
+/**
+ * F30: a sütisáv (AnalyticsConsent, fixed bottom-0, z-60) a hidratálás UTÁN jelenik meg. A korábbi „ha most látszik, zárd be”
+ * ellenőrzés lassabb gépen megelőzte a megjelenését; mobilon a magas sáv utána letakarta a kérdések alsó címkéit, a kattintás
+ * 30 mp-ig várt, és ezt a vele párhuzamos waitForResponse időtúllépése elfedte (19c79d1 Windows, mobil 7. lépés).
+ * Determinisztikus kezelés: friss kontextusban a sávnak MEG KELL jelennie (ha a döntés még nincs eltárolva); a tesztelő
+ * ténylegesen rákattint a „Csak szükséges sütik” gombra, majd ellenőrzi, hogy a sáv eltűnt és a döntés eltárolódott.
+ */
+async function settleConsent(page) {
+  const stored = await page.evaluate(() => localStorage.getItem('vs-analytics-consent')).catch(() => null)
+  if (stored === 'granted' || stored === 'denied') return
+  const banner = page.getByRole('dialog', { name: 'Süti beállítások' })
+  await banner.waitFor({ state: 'visible', timeout: T(20000) })
+  await banner.getByRole('button', { name: /Csak szükséges sütik/ }).click()
+  await banner.waitFor({ state: 'hidden', timeout: T(10000) })
+  const after = await page.evaluate(() => localStorage.getItem('vs-analytics-consent'))
+  expect(after === 'denied', `a sütidöntés nem tárolódott el (${after})`)
+}
+
+/** F30: folyamatban lévő szerverakció-kérések (Next server action: POST + next-action fejléc) számlálása oldalanként. */
+const INFLIGHT = new WeakMap()
+function trackActions(page) {
+  const st = { inflight: 0, sent: 0, done: 0, failed: [] }; INFLIGHT.set(page, st)
+  const isAction = r => r.method() === 'POST' && r.url().startsWith(BASE) && !!r.headers()['next-action']
+  page.on('request', r => { if (isAction(r)) { st.inflight++; st.sent++ } })
+  page.on('requestfinished', r => { if (isAction(r)) { st.inflight--; st.done++ } })
+  page.on('requestfailed', r => { if (isAction(r)) { st.inflight--; st.failed.push(`${r.failure()?.errorText ?? '?'} ${new URL(r.url()).pathname}`) } })
+  return st
+}
+/** Korlátos várakozás, amíg minden elindított mentés befejeződik. */
+async function actionsIdle(page, ms = T(30000)) {
+  const st = INFLIGHT.get(page); const end = Date.now() + ms
+  while (st.inflight > 0) { if (Date.now() > end) throw new Error(`${st.inflight} mentési kérés ${Math.round(ms / 1000)} mp után is folyamatban`); await page.waitForTimeout(100) }
+  expect(st.failed.length === 0, `megszakadt mentési kérés(ek): ${st.failed.join('; ')}`)
+}
+/**
+ * F30: választás + automatikus mentés, szétválasztott diagnosztikával: (1) a kattintás saját időkorláttal (a Playwright
+ * hibaüzenete megnevezi a takaró elemet), (2) elindult-e mentési kérés, (3) a válasz státusza.
+ */
+async function chooseAndSave(page, label, what) {
+  const st = INFLIGHT.get(page); const before = st.sent
+  const resp = page.waitForResponse(x => x.request().method() === 'POST' && x.url().startsWith(BASE) && !!x.request().headers()['next-action'], { timeout: T(30000) })
+  resp.catch(() => {})
+  try { await label.click({ timeout: T(15000) }) }
+  catch (e) {
+    const box = await label.boundingBox().catch(() => null)
+    const top = box ? await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return el ? `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}.${String(el.className).slice(0, 60)} ${el.closest('[role=dialog]')?.getAttribute('aria-label') ?? ''}` : 'nincs' }, [box.x + box.width / 2, box.y + box.height / 2]).catch(() => '?') : 'nincs doboz'
+    throw new Error(`${what}: a kattintás nem sikerült (a címke közepén: ${top}) – ${String(e.message).split('\n')[0]}`)
+  }
+  let r
+  try { r = await resp }
+  catch { throw new Error(`${what}: a kattintás után ${st.sent === before ? 'NEM indult mentési kérés (a választás nem váltott ki változást)' : 'elindult a mentési kérés, de válasz nem érkezett'} ${Math.round(T(30000) / 1000)} mp alatt`) }
+  expect(r.status() < 400, `${what}: a mentés HTTP ${r.status()} választ adott`)
+}
+/** A kártya kiválasztott értéke a felületen: { name, value } (name = `<típus>-<kód>`). */
+const checkedOf = card => card.locator('input[type="radio"]:checked').first().evaluate(el => ({ name: el.name, value: el.value })).catch(() => null)
+/** F30: adatbázis-visszaolvasás (csak helyi Docker-Supabase; a futtatók mindig megadják). */
+let pgClient = null
+async function dbValue(roleId, name) {
+  if (!env.VK_TEST_DB_URL || env.VK_TEST_TARGET !== 'local') return { skipped: true }
+  if (!pgClient) { const pg = (await import('pg')).default; pgClient = new pg.Client({ connectionString: env.VK_TEST_DB_URL }); await pgClient.connect() }
+  const [type, ...rest] = name.split('-'); const code = rest.join('-')
+  const col = { ordinal: 'ordinal_value', categorical: 'categorical_value', boolean: 'boolean_value', frequency: 'frequency_value' }[type]
+  expect(!!col, `ismeretlen értéktípus: ${type}`)
+  const q = await pgClient.query(`select ${col}::text v from public.job_role_env_values where job_role_id = $1 and sub_dimension_code = $2`, [roleId, code])
+  return { v: q.rows[0]?.v ?? null }
 }
 
 /**
@@ -213,6 +281,8 @@ await step(7, 'Munkakörnyezeti értékek: automatikus mentés, perzisztencia, a
   // Stabil lokátorok: data-testid + szerep; a mentés a szerveroldali POST válaszáig vár (postDone), hibás válasz = FAIL.
   const pct = async () => Number(((await emp.getByText(/\d+% kitöltve/).first().textContent()) ?? '').match(/(\d+)%/)?.[1] ?? NaN)
   const radioCards = () => emp.getByTestId('vk-dimension-card').filter({ has: emp.locator('input[type="radio"]') })
+  if (!INFLIGHT.has(emp)) trackActions(emp)
+  await settleConsent(emp)
   const pctBefore = await pct()
   expect(Number.isFinite(pctBefore), 'a kitöltöttség-jelző nem olvasható')
   const saved = {}
@@ -226,7 +296,7 @@ await step(7, 'Munkakörnyezeti értékek: automatikus mentés, perzisztencia, a
     for (let i = 0; i < n; i++) {
       const card = cards.nth(i)
       const radio = card.locator('input[type="radio"]').first()
-      await postDone(emp, () => card.locator('label:has(input[type="radio"])').first().click())
+      await chooseAndSave(emp, card.locator('label:has(input[type="radio"])').first(), `${s}. lépés ${i + 1}. kérdés`)
       // a folyamatjelző a mentés végén elhagyja a „Mentés…” állapotot; hibaüzenet (role=alert) nem lehet
       await card.getByRole('status').filter({ hasNotText: 'Mentés…' }).waitFor({ timeout: T(15000) })
       expect((await card.getByRole('alert').count()) === 0, `a(z) ${s}. lépés ${i + 1}. kérdésénél mentési hiba`)
@@ -246,6 +316,64 @@ await step(7, 'Munkakörnyezeti értékek: automatikus mentés, perzisztencia, a
       expect((await card.locator('input[type="radio"]:checked').count()) === 1, `újratöltés után a(z) ${code} értéke nem olvasható vissza`)
     }
   }
+  // F30: adatbázis-perzisztencia – minden mentett kártya értéke a job_role_env_values-ban megegyezik a felületen kijelölttel
+  let dbChecked = 0
+  for (let st2 = 2; st2 <= 6; st2++) {
+    await emp.getByRole('button', { name: new RegExp(`^${st2}\\.(\\s|$)`) }).click()
+    for (const code of saved[st2]) {
+      const card = emp.locator(`[data-testid="vk-dimension-card"][data-subdimension="${code}"]`)
+      const ui = await checkedOf(card); expect(!!ui, `a(z) ${code} kártyán nincs kijelölt érték`)
+      const d = await dbValue(state.roleId, ui.name)
+      if (d.skipped) continue
+      expect(d.v !== null && String(d.v) === String(ui.value), `adatbázis-eltérés ${code}: felület ${ui.value}, adatbázis ${d.v}`); dbChecked++
+    }
+  }
+  expect(dbChecked > 0 || !env.VK_TEST_DB_URL, 'egyetlen érték sem lett az adatbázisban ellenőrizve')
+  // F30: gyors, egymást követő módosítás ugyanazon a kártyán – a végül kijelölt érték marad meg (felület = újratöltés = adatbázis)
+  await emp.getByRole('button', { name: /^2\.(\s|$)/ }).click()
+  const cardOf = c => emp.locator(`[data-testid="vk-dimension-card"][data-subdimension="${c}"]`)
+  let rapidCode = null
+  for (const c of saved[2]) if ((await cardOf(c).locator('input[type="radio"]').count()) >= 3) { rapidCode = c; break }
+  expect(!!rapidCode, 'a 2. lépésen nincs legalább 3 válaszlehetőségű kérdés a gyors-módosítási próbához')
+  const rapid = cardOf(rapidCode)
+  const opts = rapid.locator('label:has(input[type="radio"])')
+  await opts.nth(1).click({ timeout: T(15000) }); await opts.nth(2).click({ timeout: T(15000) })
+  await actionsIdle(emp)
+  await rapid.getByRole('status').filter({ hasNotText: 'Mentés…' }).waitFor({ timeout: T(15000) })
+  const rapidUi = await checkedOf(rapid)
+  // F30: lassú hálózat + azonnali továbblépés: a mentés a lépésváltás közben is befejeződik, és megmarad
+  const cdp = await emp.context().newCDPSession(emp)
+  await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 1200, downloadThroughput: 50 * 1024, uploadThroughput: 20 * 1024 })
+  const slowCode = saved[2].filter(c => c !== rapidCode)[0]
+  const slow = emp.locator(`[data-testid="vk-dimension-card"][data-subdimension="${slowCode}"]`)
+  const slowOpts = slow.locator('label:has(input[type="radio"])')
+  const slowPrev = await checkedOf(slow)
+  const slowIdx = (await slowOpts.count()) > 1 && slowPrev && (await slowOpts.nth(0).locator('input').getAttribute('value')) === slowPrev.value ? 1 : 0
+  await slowOpts.nth(slowIdx).click({ timeout: T(15000) })
+  const slowWant = await slowOpts.nth(slowIdx).locator('input').evaluate(el => ({ name: el.name, value: el.value }))
+  await emp.getByRole('button', { name: /Következő/ }).last().click()
+  await emp.getByText(/^3\. /).first().waitFor({ timeout: T(15000) })
+  await actionsIdle(emp, T(60000))
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); await cdp.detach()
+  await emp.reload()
+  await emp.getByRole('button', { name: /^2\.(\s|$)/ }).click()
+  const rapidAfter = await checkedOf(emp.locator(`[data-testid="vk-dimension-card"][data-subdimension="${rapidCode}"]`))
+  expect(rapidAfter?.value === rapidUi?.value, `gyors módosítás: a felületen ${rapidUi?.value} volt kijelölve, újratöltés után ${rapidAfter?.value}`)
+  const slowAfter = await checkedOf(emp.locator(`[data-testid="vk-dimension-card"][data-subdimension="${slowCode}"]`))
+  expect(slowAfter?.value === slowWant.value, `lassú hálózat + továbblépés: a választott ${slowWant.value} helyett újratöltés után ${slowAfter?.value}`)
+  for (const [ui, what] of [[rapidUi, 'gyors módosítás'], [slowWant, 'lassú hálózat']]) {
+    const d = await dbValue(state.roleId, ui.name)
+    if (!d.skipped) expect(String(d.v) === String(ui.value), `${what}: adatbázis ${d.v}, felület ${ui.value}`)
+  }
+  // F30: újbóli bejelentkezés (új böngészőkontextus) után is ugyanazok az értékek
+  const relog = watch(await (await newCtx()).newPage())
+  try {
+    await login(relog, ACC.employer, `/vedett-karrier/munkaltato/munkakorok/${state.roleId}/szerkesztes`)
+    await relog.getByRole('button', { name: /^2\.(\s|$)/ }).click()
+    const r2 = await checkedOf(relog.locator(`[data-testid="vk-dimension-card"][data-subdimension="${rapidCode}"]`))
+    expect(r2?.value === rapidUi?.value, `újbóli bejelentkezés után eltérő érték (${r2?.value} ≠ ${rapidUi?.value})`)
+  } finally { await relog.context().close().catch(() => {}) }
+  state.autosave = { db_checked: dbChecked, rapid: rapidUi, slow: slowWant, mode: env.VK_TEST_DB_URL ? 'db+ui' : 'ui' }
   const pctAfter = await pct()
   expect(pctAfter > pctBefore, `az adatminőség (kitöltöttség) nem nőtt: ${pctBefore}% → ${pctAfter}%`)
   state.quality = { before: pctBefore, after: pctAfter, saved: Object.values(saved).flat().length }
@@ -322,6 +450,7 @@ await step(15, 'A szolgáltatás ismételt működése', anon, async () => {
   results.push({ no: 16, name: 'Nincs CSP-sértés a teljes folyamatban', status: st, ...(st === 'FAIL' ? { error: cspViolations.slice(0, 5).join(' ¦ ') } : {}) })
   console.log(`${st} 16. Nincs CSP-sértés a teljes folyamatban${st === 'FAIL' ? ' – ' + cspViolations.slice(0, 3).join(' ¦ ') : ''}`) }
 await browser.close()
+if (pgClient) await pgClient.end().catch(() => {})
 const summary = {
   viewport: VIEWPORT, base: BASE, run: RUN_ID, generated_at: new Date().toISOString(), evidence: evidence(), timeout_scale: SCALE, browser: env.E2E_BROWSER_CHANNEL || 'chromium',
   pass: results.filter(r => r.status === 'PASS').length,

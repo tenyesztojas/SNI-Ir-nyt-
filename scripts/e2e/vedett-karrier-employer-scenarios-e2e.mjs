@@ -37,6 +37,8 @@ if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(app)) { console.error('
 const arg = k => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3)
 const VIEWPORTS = (arg('viewport') ?? 'both') === 'both' ? ['desktop', 'mobile'] : [arg('viewport')]
 const ONLY = arg('only')?.split(',')
+// F30: a forgatókönyvenkénti egységfuttató (f12-scenario-units.mjs) a nézetszintű negatív ellenőrzéseket külön egységként futtatja
+const NO_GLOBAL = process.argv.includes('--no-global')
 const OUT = arg('out')
 
 const { createClient } = await import('@supabase/supabase-js')
@@ -687,7 +689,7 @@ try {
         console.log(`FAIL  ${viewport}/${w.key} előkészítés: ${String(e?.message ?? e).slice(0, 300)}`)
       }
     }
-    await globalNegatives(viewport, actors)
+    if (!NO_GLOBAL) await globalNegatives(viewport, actors)
   }
 } catch (e) {
   fail++; results.push({ viewport: '-', scenario: '-', name: 'váratlan hiba', status: 'FAIL', error: String(e?.stack ?? e).slice(0, 800) }); console.log('FAIL váratlan hiba:', e)

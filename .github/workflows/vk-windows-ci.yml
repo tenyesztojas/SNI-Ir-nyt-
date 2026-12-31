@@ -30,6 +30,9 @@ jobs:
       - name: RC-indító repository-felderítés önteszt (Windows PowerShell 5.1)
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vk-test-env\test\launch-discovery.test.ps1
+      - name: F30 RC-indító folyamatkezelés és UAT-kapu (Windows PowerShell 5.1, valódi gyermekfolyamatok)
+        shell: cmd
+        run: (echo igen& echo nem) | powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vk-test-env\test\launch-invoke.test.ps1
       - name: F28 folyamatfelügyelő – hibainjektálás (Windows PowerShell 5.1, Job Object, rövidített korlátok)
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vk-test-env\test\vkproc-faults.test.ps1

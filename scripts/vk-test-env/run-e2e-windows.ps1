@@ -1,4 +1,4 @@
-﻿<#
+<#
 Védett Karrier – böngészős E2E natív Windows PowerShell 5.1-en (WSL nélkül), kizárólag helyi Docker-Supabase-en.
   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\vk-test-env\run-e2e-windows.ps1 [-Keep] [-Fresh]
 Folytathatóság: a sikeres előkészítő lépéseket a .vk-test-env\e2e-state.json rögzíti (commit + a saját DB-konténer azonosítója).
@@ -95,6 +95,10 @@ function Run-Cmd([string]$name, [string]$cmdline, [int]$TimeoutSec = 900) {
     $script:GroupTimedOut = $true
     Add-Content -Path $log -Encoding UTF8 -Value "IDŐTÚLLÉPÉS: $TimeoutSec mp után a futtató leállította (csak a saját folyamatfát; leállítás $($r.KillSec) mp, maradék $($r.Remaining))"
     Write-Host "    IDŐTÚLLÉPÉS ($TimeoutSec mp) – $name · utolsó kimenet $($r.LastOutSec) mp-nél: $(Last-Line $log) · leállítás $($r.KillSec) mp alatt" -ForegroundColor Red
+  } elseif ($r.ExitCode -eq 124 -and (Select-String -LiteralPath $log -Pattern '^WATCHDOG:' -Quiet)) {
+    # F30: a Node saját kemény határideje (watchdog, 124) is időtúllépés – nem FAIL (19c79d1: az F12 FAIL-ként rögzült)
+    $script:GroupTimedOut = $true
+    Write-Host "    IDŐTÚLLÉPÉS (watchdog) – $name · $(Last-Line $log)" -ForegroundColor Red
   } elseif ($r.Orphans) { Write-Host "    (${name}: a fő folyamat után $($r.Orphans) saját árva folyamat leállítva)" -ForegroundColor DarkGray }
   return $r.ExitCode
 }
@@ -188,6 +192,7 @@ Set-Location $Root
 $ScopeR = Capture 'node scripts/vk-release/evidence-scope.mjs e2e'; $Scope = if ($ScopeR[0] -eq 0) { "$($ScopeR[1])".Trim() } else { 'e2e:unknown' }
 $State = $null; $Resumed = New-Object System.Collections.ArrayList
 $env:VK_E2E_RUN_ID = $RunId; $env:VK_E2E_COMMIT = $Head; $env:VK_E2E_SCOPE = $Scope
+$env:VK_E2E_NO_REUSE = if ($NoReuse -or $Fresh) { '1' } else { '0' }   # F30: az F12-egységek átvétele is ezt követi
 $cat = Capture 'node scripts/vk-test-env/e2e-groups.mjs catalog'
 if ($cat[0] -ne 0) { Write-Host 'HIBA: a tesztcsoport-katalógus nem olvasható (e2e-groups.mjs)' -ForegroundColor Red; exit 2 }
 $script:Catalog = @("$($cat[1])" | ConvertFrom-Json); $script:CatalogCount = $script:Catalog.Count
@@ -465,14 +470,14 @@ try {
     @('F11/F16/F19 fejlec + preferencialap E2E (PDF is)', 'node scripts/vk-test-env/c1-header-pref-e2e.mjs', ''),
     @('F16 utvonal-leltar (zsakutca, hiba-/betoltesi allapot)', 'node scripts/vk-test-env/f16-route-inventory.mjs', ''),
     @('F16 teljes felhasznaloi folyamat E2E (desktop + mobil 320/375, axe)', 'node scripts/vk-test-env/f16-flow-e2e.mjs', ''),
-    @('F12 12 munkaltatoi forgatokonyv E2E', 'node scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs --out=e2e-results/f12/results.json', ''),
+    @('F12 12 munkaltatoi forgatokonyv E2E', 'node scripts/vk-test-env/f12-scenario-units.mjs --out=e2e-results/f12/results.json --unit-timeout=900', '', 7200),   # F30: 13 önálló egység, egységenként 900 s
     @('megorzesi cleanup (dry-run, helyi)', 'node scripts/vk-test-env/retention-cleanup.mjs', '')
   )
   $env:VK_HTTP_GATE = 'open'
   $script:IntTotal = $Int.Count; $script:IntDone = 0
   foreach ($t in $Int) {
-    $nm = $t[0]; $cl = $t[1]; $dep = $t[2]
-    if ($dep) { Step $nm -Independent -DependsOn $dep { Run-Step $nm $cl 1800 } } else { Step $nm -Independent { Run-Step $nm $cl 1800 } }
+    $nm = $t[0]; $cl = $t[1]; $dep = $t[2]; $to = if ($t.Count -ge 4) { [int]$t[3] } else { 1800 }
+    if ($dep) { Step $nm -Independent -DependsOn $dep { Run-Step $nm $cl $to } } else { Step $nm -Independent { Run-Step $nm $cl $to } }
     $script:IntDone++
   }
   $script:IntTotal = 0
@@ -539,7 +544,7 @@ try {
     if (Test-Path $nd) { Mask-File $nd; $lines += @('', '## next dev napló (utolsó releváns sorok, maszkolva)', '') + @(Get-Content $nd -Tail 400 -Encoding UTF8 | Where-Object { $_ -match 'rror|Unhandled|failed|GET /|POST /' } | Select-Object -Last 25 | ForEach-Object { "    $_" }) }
   }
   # F28: végső, katalógusalapú jelentés (a futás minden csoportja: PASS/REUSED/FAIL/TIMEOUT/BLOCKED/SKIP/NOT_RUN)
-  $fin = Capture "node scripts/vk-test-env/e2e-groups.mjs report --dir=`"$EvDir`" --run-id=$RunId --out=`"$(Join-Path $Base 'e2e-final.json')`" --md=`"$(Join-Path $Base 'e2e-final.md')`""
+  $fin = Capture "node scripts/vk-test-env/e2e-groups.mjs report --dir=`"$EvDir`" --run-id=$RunId --out=`"$(Join-Path $Base 'e2e-final.json')`" --md=`"$(Join-Path $Base 'e2e-final.md')`" --uat=$(if ($Uat) { '1' } else { '0' })"
   $lines += @('', '## Végső csoportjelentés (e2e-final.json / e2e-final.md)', '', "$($fin[1])".Trim())
   if ($fin[0] -ne 0 -and -not $Uat) { $script:Failed = $true; $Failed = $true }   # nem szigorú teljes PASS → nem lehet 0 a kilépési kód
 $lines | Set-Content -Encoding UTF8 (Join-Path $Base 'e2e-report.md')

@@ -33,10 +33,13 @@ const { assessQuality } = await import('../../lib/vedett-karrier/employer/qualit
 const { computeProfileCompletionPct, isCompletionSufficientForActivation } = await import('../../lib/vedett-karrier/employer/completion.ts')
 const SUBS = VKMM_SUB_DIMENSIONS.filter(s => s.is_active)
 
+const { withInfraRetry, describeError } = await import('../e2e/_infra-retry.mjs')
 const db = new pg.Client({ connectionString: dbUrl }); await db.connect()
+const infraEvents = []
+let lastStep = 'indulás'   // F30: a hibadiagnosztikához – az utolsó megkezdett művelet
 let fail = 0, n = 0
 const results = []
-const ok = (c, name, why = '') => { n++; results.push({ name, pass: !!c }); console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${c ? '' : ' – ' + why}`); if (!c) fail++ }
+const ok = (c, name, why = '') => { lastStep = `${name} után`; n++; results.push({ name, pass: !!c }); console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${c ? '' : ' – ' + why}`); if (!c) fail++ }
 const denied = r => !!r.error && /42501|permission denied|row-level security|csak admin|bejelentkezés/i.test(`${r.error.code} ${r.error.message}`)
 const admin = createClient(api, svc, { auth: { persistSession: false } })
 const anon = createClient(api, anonKey, { auth: { persistSession: false } })
@@ -44,10 +47,15 @@ const tag = `vkf1113-${Date.now()}`
 const users = []
 async function mkUser(label) {
   const email = `${tag}-${label.normalize('NFD').replace(/[^a-z0-9-]/gi, '')}@e2e.invalid`, password = `T${tag}!aA1`
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true }); if (error) throw error
+  lastStep = `fiók létrehozása (${label})`
+  // F30: korlátozott (3 kísérlet), idempotens helyreállítás CSAK átmeneti hibára (502/503/504, hálózat); ismétlés előtt ellenőrzi,
+  // hogy az előző kérés nem hozta-e már létre a fiókot. Nem átmeneti hiba (pl. jogosultság) azonnal továbbmegy.
+  const existing = async () => { const r = (await db.query(`select id from auth.users where email = $1`, [email])).rows[0]; return r ? { user: { id: r.id } } : null }
+  const data = await withInfraRetry(`createUser(${label})`, async () => { const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true }); if (error) throw error; return data }, { exists: existing, events: infraEvents })
   let calls = 0
   const c = createClient(api, anonKey, { auth: { persistSession: false }, global: { fetch: (...a) => { calls++; return fetch(...a) } } })
-  const si = await c.auth.signInWithPassword({ email, password }); if (si.error) throw si.error
+  lastStep = `bejelentkezés (${label})`
+  const si = await withInfraRetry(`signIn(${label})`, async () => { const r = await c.auth.signInWithPassword({ email, password }); if (r.error) throw r.error; return r }, { events: infraEvents })
   const u = { id: data.user.id, c, calls: () => calls, reset: () => { calls = 0 } }; users.push(u); return u
 }
 const report = { workplaces: [], pilot: {}, uncertain: {} }
@@ -203,8 +211,13 @@ try {
   ok(!!fbStopped.error, 'F13: leállított pilotba nem küldhető visszajelzés')
   report.pilot = exp.data
 } catch (e) {
-  ok(false, 'váratlan hiba', e.message)
+  const d = describeError(e, lastStep)
+  report.error = d
+  ok(false, `váratlan hiba (${d.step})`, `${d.name}${d.status ? ' HTTP ' + d.status : ''}${d.code ? ' kód ' + d.code : ''}: ${d.message}${d.note ? ' – ' + d.note : ''}${d.cause ? ' · ok: ' + d.cause : ''}`)
+  console.log(`DIAG  ${JSON.stringify(d)}`)
 } finally {
+  report.infra_events = infraEvents
+  if (infraEvents.length) console.log(`INFRA összesen ${infraEvents.length} átmeneti esemény (korlátozott helyreállítás) – a JSON infra_events mezőjében`)
   // takarítás: szintetikus fiókok (kaszkád), tesztpilot; a pilot-kapu visszazárása
   await db.query(`delete from vk_pilot_programs where code like $1`, [`${tag.slice(0, 20)}%`]).catch(() => {})
   await db.query(`update vk_settings set enabled = false where key = 'pilot_enabled'`).catch(() => {})
