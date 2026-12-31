@@ -2,10 +2,10 @@
  "status": "FROZEN_RC",
  "scope": "Védett Karrier 1.0 (F8–F45) – PUBLIC LAUNCH Release Candidate (helyi/CI bizonyítékokkal; production telepítési engedélyt NEM jelent)",
  "frozen_commit_rule": "a befagyasztott commit az, amely ezt a fájlt bevezeti; minden későbbi változás új RC-t igényel",
- "parent_commit": "90e2c6cd2edf2c9397f897f4a1ee66b62330a2b6",
+ "parent_commit": "fb39b367506fc65a407e313b2590cb3e8b944848",
  "production_base_commit": "0a57e17a65cead2ac80b9f82a557ed6786d29d18",
  "branch": "claude/wizardly-ritchie-cqikhn",
- "generated_at": "2026-12-31T13:56:54.260Z",
+ "generated_at": "2026-12-31T20:29:01.538Z",
  "migration_manifest": {
   "order": [
    {
@@ -210,32 +210,32 @@
   "linux_full_fresh_regression": {
    "category": "LINUX-LOCAL",
    "parity": "PG 17.6.1.127, nem superuser",
-   "commit": "18fbb3e (F29)",
+   "commit": "20cdc13 (F30)",
    "playwright_bounds": "előtöltve (NODE_OPTIONS --import _watchdog.mjs)",
    "internal_total": {
-    "pass": 2655,
+    "pass": 2667,
     "fail": 0,
     "skip": 2,
-    "blocked": 0,
     "na": 50,
-    "warn": 3
+    "warn": 3,
+    "blocked": 0
    },
-   "groups_count": 59,
+   "groups_count": 60,
    "groups": [
     {
      "group": "helyi Supabase (Docker)",
      "result": "PASS",
-     "sec": 36
+     "sec": 22
     },
     {
      "group": "manifest és hash",
      "result": "PASS",
-     "sec": 1
+     "sec": 0
     },
     {
      "group": "F1 atomi fájl naprakész",
      "result": "PASS",
-     "sec": 0
+     "sec": 1
     },
     {
      "group": "alap + VK + hotfix",
@@ -250,37 +250,37 @@
     {
      "group": "hotfix önállóan: Auth+PostgREST",
      "result": "PASS",
-     "sec": 1
+     "sec": 0
     },
     {
      "group": "release-paritás (PG 17.6, nem superuser, valódi release-fájl)",
      "result": "PASS",
-     "sec": 0
+     "sec": 1
     },
     {
      "group": "legacy fixture + F1 atomi + F2 (A szakasz)",
      "result": "PASS",
-     "sec": 1
+     "sec": 0
     },
     {
      "group": "indulási delta naprakész",
      "result": "PASS",
-     "sec": 0
+     "sec": 1
     },
     {
      "group": "indulási delta próbafuttatás (A szakasz állapotán)",
      "result": "PASS",
-     "sec": 1
+     "sec": 0
     },
     {
      "group": "Karrier delta migrációk (F9–)",
      "result": "PASS",
-     "sec": 0
+     "sec": 1
     },
     {
      "group": "B munkáltató",
      "result": "PASS",
-     "sec": 1
+     "sec": 0
     },
     {
      "group": "PostgREST/RLS (valódi API)",
@@ -290,7 +290,7 @@
     {
      "group": "referencia-import (szintetikus)",
      "result": "PASS",
-     "sec": 0
+     "sec": 1
     },
     {
      "group": "megőrzési cleanup (dry-run, helyi)",
@@ -298,24 +298,29 @@
      "sec": 0
     },
     {
+     "group": "referenciacsomag (tényleges, helyi)",
+     "result": "SKIP (nincs csomag a VK_REFERENCE_DIR-ben)",
+     "sec": 32
+    },
+    {
      "group": "SQL-jogosultsági tesztek",
      "result": "PASS",
-     "sec": 14
+     "sec": 16
     },
     {
      "group": "Karrier + biztonsági egységtesztek",
      "result": "PASS",
-     "sec": 5
+     "sec": 3
     },
     {
      "group": "typecheck",
      "result": "PASS",
-     "sec": 2
+     "sec": 3
     },
     {
      "group": "lint",
      "result": "PASS",
-     "sec": 30
+     "sec": 31
     },
     {
      "group": "next build",
@@ -325,12 +330,12 @@
     {
      "group": "next build (E2E, helyi stack)",
      "result": "PASS",
-     "sec": 24
+     "sec": 31
     },
     {
      "group": "E2E asztali",
      "result": "PASS",
-     "sec": 60
+     "sec": 58
     },
     {
      "group": "E2E mobil",
@@ -345,12 +350,12 @@
     {
      "group": "Karrieriránytű E2E (asztali+mobil)",
      "result": "PASS",
-     "sec": 0
+     "sec": 1
     },
     {
      "group": "preferencia-fixture (valódi trigger)",
      "result": "PASS",
-     "sec": 1
+     "sec": 0
     },
     {
      "group": "F8 szintetikus v0.6 csomag",
@@ -360,7 +365,7 @@
     {
      "group": "F25.1 O*NET 31.0 forráskompatibilitás (valódi fájl)",
      "result": "PASS",
-     "sec": 1
+     "sec": 0
     },
     {
      "group": "F8 lefedettség v0.5→v0.6 (szintetikus bemenet, SZINTETIKUS jelöléssel)",
@@ -385,7 +390,7 @@
     {
      "group": "F9 munkafelület DB/RLS",
      "result": "PASS",
-     "sec": 2
+     "sec": 3
     },
     {
      "group": "W2 F12 profil + F9 DB-oldali szűrés/tömeges DB/RLS",
@@ -410,42 +415,42 @@
     {
      "group": "F21 negatív biztonsági csomag (nyitott kapu)",
      "result": "PASS",
-     "sec": 74
+     "sec": 73
     },
     {
      "group": "Karrier böngészős E2E (valódi CSS)",
      "result": "PASS",
-     "sec": 81
+     "sec": 82
     },
     {
      "group": "F9 munkafelület E2E",
      "result": "PASS",
-     "sec": 38
+     "sec": 37
     },
     {
      "group": "W2 F12 profilszerkesztés + F9 tömeges további vizsgálat E2E",
      "result": "PASS",
-     "sec": 34
+     "sec": 33
     },
     {
      "group": "F17/F18 E2E",
      "result": "PASS",
-     "sec": 83
+     "sec": 63
     },
     {
      "group": "F13/F20 admin E2E",
      "result": "PASS",
-     "sec": 166
+     "sec": 173
     },
     {
      "group": "F40 akadálymentességi söprés (7 nézet)",
      "result": "PASS",
-     "sec": 1
+     "sec": 2
     },
     {
      "group": "F39 üzemmód DB-teszt",
      "result": "PASS",
-     "sec": 1
+     "sec": 0
     },
     {
      "group": "F41 RLS-/jogosultsági audit",
@@ -455,7 +460,7 @@
     {
      "group": "F39 üzemmód böngészős smoke",
      "result": "PASS",
-     "sec": 50
+     "sec": 52
     },
     {
      "group": "F28–F30 kezdőlap + onboarding + Iránytű E2E",
@@ -465,22 +470,22 @@
     {
      "group": "F34 megosztási token biztonsági teszt",
      "result": "PASS",
-     "sec": 35
+     "sec": 38
     },
     {
      "group": "F32/F34 böngészés + bejelentés + megosztás E2E",
      "result": "PASS",
-     "sec": 26
+     "sec": 29
     },
     {
      "group": "F35/F36/F37 munkáltatói életciklus E2E",
      "result": "PASS",
-     "sec": 16
+     "sec": 17
     },
     {
      "group": "F38 admin mobil E2E (375 px)",
      "result": "PASS",
-     "sec": 108
+     "sec": 116
     },
     {
      "group": "F11/F16/F19 fejléc + preferencialap E2E",
@@ -490,12 +495,12 @@
     {
      "group": "F16 útvonal-leltár (zsákutca, hiba-/betöltési állapot)",
      "result": "PASS",
-     "sec": 40
+     "sec": 45
     },
     {
      "group": "F16 teljes felhasználói folyamat E2E (desktop+mobil 320/375, axe)",
      "result": "PASS",
-     "sec": 383
+     "sec": 575
     },
     {
      "group": "F12 12 munkáltatói forgatókönyv E2E",
@@ -510,27 +515,100 @@
     {
      "group": "UAT-fiókok (szintetikus)",
      "result": "PASS",
-     "sec": 16
+     "sec": 19
     },
     {
      "group": "UAT-füstpróba",
      "result": "PASS",
      "sec": 0
     }
+   ]
+  },
+  "f12_units_final": {
+   "category": "LINUX-LOCAL",
+   "commit": "e145792",
+   "schema": "vk-f12-units/1",
+   "status": null,
+   "units": [
+    {
+     "id": "f12/raktar",
+     "status": "PASS",
+     "seconds": 58
+    },
+    {
+     "id": "f12/iroda-csendes",
+     "status": "PASS",
+     "seconds": 54
+    },
+    {
+     "id": "f12/ugyfelszolgalat",
+     "status": "PASS",
+     "seconds": 55
+    },
+    {
+     "id": "f12/kertészet",
+     "status": "PASS",
+     "seconds": 57
+    },
+    {
+     "id": "f12/konyha",
+     "status": "PASS",
+     "seconds": 54
+    },
+    {
+     "id": "f12/konyvtar",
+     "status": "PASS",
+     "seconds": 53
+    },
+    {
+     "id": "f12/labor",
+     "status": "PASS",
+     "seconds": 35
+    },
+    {
+     "id": "f12/it-tamogatas",
+     "status": "PASS",
+     "seconds": 55
+    },
+    {
+     "id": "f12/gyartosor",
+     "status": "PASS",
+     "seconds": 36
+    },
+    {
+     "id": "f12/bolt",
+     "status": "PASS",
+     "seconds": 37
+    },
+    {
+     "id": "f12/takaritas",
+     "status": "PASS",
+     "seconds": 36
+    },
+    {
+     "id": "f12/ures",
+     "status": "PASS",
+     "seconds": 31
+    },
+    {
+     "id": "f12/negativ",
+     "status": "PASS",
+     "seconds": 13
+    }
    ],
-   "f38": {
-    "lehetosegek_tbt_ms": 43,
-    "szuro_mind_tbt_ms": 54,
-    "cpu_index_ms": 125,
-    "threshold": "TBT < 600 ms @4× (változatlan)"
+   "totals": {
+    "pass": 425,
+    "fail": 0,
+    "skip": 0,
+    "na": 50
    }
   },
   "unit": {
    "category": "LINUX-LOCAL",
-   "tests": 1041,
-   "pass": 1041,
+   "tests": 1051,
+   "pass": 1051,
    "fail": 0,
-   "files": 77
+   "files": 79
   },
   "typecheck": "PASS",
   "lint": "PASS",
@@ -550,8 +628,7 @@
    "note": "automatizált rész; teljes WCAG 2.2 AA megfeleléshez kézi ellenőrzés szükséges; 2.5.8 megállapítások kézi megítélésre"
   },
   "f21_security_negative": {
-   "open_gate": "436 PASS, 0 FAIL, 3 WARN (dokumentált)",
-   "new_targeted": "16 P-eset a W4 moderációs táblákra"
+   "open_gate": "436 PASS, 0 FAIL, 3 WARN (dokumentált B-11: admin-audit álnév megőrzése)"
   },
   "launch_delta_rehearsal": {
    "category": "ALT-DOCKER-PARITY",
@@ -569,77 +646,45 @@
    "security": "20/20",
    "vedett_route": "3146/3154 – a 8 hiba soronként azonos a production 0a57e17-tel (alaphiba)"
   },
-  "react_418_occurrences": 0,
-  "ci": {
-   "windows": "vk-windows-ci zöld (ba0d0ec, run 52927946674): worktree 59/59, felderítés 7/7, F28 felügyelő-hibainjektálás 20/20, F28 böngészőkorlátok valódi msedge 8/8, unit 1041/1041, tsc, lint, build – NEM natív Docker-futás",
-   "linux": "vk-linux-ci zöld (ba0d0ec, run 52927946655) – teljes friss integrált regresszió"
-  },
-  "native_windows": {
-   "status": "NOT_RUN",
-   "note": "tulajdonosi futás; nincs PASS-állítás"
-  },
-  "hosted_supabase": "NINCS – B-03, helyi bizonyíték nem helyettesíti",
-  "f28_b8b2197_diagnosis": {
-   "source": "vk-master-diag-b8b2197-20261231-003640.zip",
-   "groups": {
-    "E2E munkaltatoi folyamat (desktop)": "tesztkód-hiba (versenyhelyzet) – javítva, Linux PASS",
-    "E2E referenciaadat (tenyleges csomag)": "tesztkód-hiba (visszavonási megerősítés) – javítva, natív futás igazolja",
-    "E2E referenciaadat (valodi v0.6 csomag)": "ugyanaz",
-    "F34 megosztasi token": "Windows-futtató környezeti hiba (VK_W3_SERVER_LOG) – javítva",
-    "F38 admin mobil": "környezetfüggő TBT, alkalmazáshiba nem igazolható – a teszt változatlan, diagnosztikai CPU-index",
-    "F11/F16/F19 PDF": "gép felfüggesztése + futtatóhiba – felfüggesztés-tűrés, INTERRUPTED, alvás elleni kérés"
-   },
-   "b8b2197_reuse": "0/41 újrafelhasználható (eltérő ujjlenyomat) – csak diagnosztika",
-   "doc": "docs/vedett-karrier/release/F28_WINDOWS_RUNNER_STABILIZATION.md"
-  },
-  "ci_runs": {
-   "commit": "ba0d0ec",
-   "windows": 52927946674,
-   "linux": 52927946655,
-   "note": "a befagyasztó commitok (b56a03a dokumentáció + RC_FREEZE.json) a files_sha256 alá eső kódfájlokat nem módosítják"
+  "backward_compatibility": {
+   "category": "LINUX-LOCAL",
+   "prod_commit": "0a57e17",
+   "schema": "mind a 16 új migráció",
+   "old_rls": "30/30 PASS",
+   "old_employer_e2e": "desktop 17/17, mobil 17/17 (friss szintetikus fiókok)"
   },
   "windows_ci": {
    "category": "WINDOWS-CI",
-   "run": 52973492521,
-   "commit": "18fbb3e",
+   "run": 53028235786,
+   "commit": "20cdc13",
    "result": "success",
    "worktree": "59/59",
+   "launcher_invoke": "14/14 (PS 5.1)",
    "vkproc": "20/20",
    "pw_bounds": "8/8 (msedge)",
-   "unit": "1043/1043",
-   "tsc": "PASS",
-   "lint": "PASS",
-   "build": "PASS",
-   "f29_edge_aszf_tbt_median_cold": {
-    "1x": 0,
-    "4x": 186,
-    "8x": 551,
-    "16x": 2635
-   },
-   "f29_edge_aszf_tbt_median_warm": {
-    "1x": 0,
-    "4x": 39,
-    "8x": 339,
-    "16x": 2534
-   },
-   "cpu": "Intel Xeon Platinum 8573C, 4 logikai"
+   "unit": "1051/1051"
   },
   "linux_ci": {
    "category": "LINUX-CI",
-   "run": 52973492596,
-   "commit": "18fbb3e",
+   "run": 53028235759,
+   "commit": "20cdc13",
    "result": "success"
   },
-  "local_checks": {
-   "unit": "1043/1043",
-   "tsc": "PASS",
-   "lint": "PASS",
-   "f29_prefetch_regression_test": "PASS (javítás nélkül FAIL)"
+  "f30_19c79d1_diagnosis": {
+   "source": "vk-master-diag-19c79d1-20261231-175218.zip",
+   "E2E munkaltatoi folyamat (mobil) 7. lépés": "tesztkód-hiba (késleltetett süti-sáv takar, 30 s = 30 s időkorlát elfedte) – javítva, DB-ellenőrzéssel bővítve",
+   "F11–F13 DB/RLS": "„{}” = supabase-js AuthRetryableFetchError (5xx) – korlátos idempotens újrapróbálás + teljes diagnosztika; RLS változatlan",
+   "F12 12 forgatókönyv": "nem elakadás: összidő > 1680 s – 13 független egység, TIMEOUT ≠ FAIL",
+   "2 NOT_RUN": "UAT-módú csoportok – technikai módban N/A",
+   "8 SKIP": "mobil 8–15. lépés a 7. függvényében – lefutott, PASS",
+   "indító": "& operátor stdout-tömb – Start-Process + WaitForExit, [int] kód",
+   "0 REUSED": "kiterjesztés nélküli import-lezárás + túl tág hatókör – javítva, ujjlenyomat v2"
   },
-  "f29_ab": {
-   "normal_4core": "zajon belül",
-   "single_core": "TBT medián −1…−28%, max jelentősen csökken; részletek: F29_ADMIN_PERFORMANCE.md"
-  }
+  "native_windows": {
+   "status": "NOT_RUN",
+   "note": "tulajdonosi futás az F30 RC-n; nincs PASS-állítás"
+  },
+  "hosted_supabase": "NINCS – B-03, helyi bizonyíték nem helyettesíti"
  },
  "open_critical_items": [],
  "reference_data_processed": "a tulajdonosi futás igazolja (master-report: F8.4 + v0.6 import + v0.5/v0.6 referencia-E2E PASS) – a UAT-kapu ezt a futásból ellenőrzi",
@@ -654,7 +699,7 @@
  "files_sha256": {
   ".eslintrc.json": "c7401be626a587edf1359c85bb49a14c2a00fca83d992577da19b7369cd25ddd",
   ".github/workflows/vk-linux-ci.yml": "a6a2ea02c07d5c504bb7e8a0ec74c5ff03e18529a33438428563037d600c8ee5",
-  ".github/workflows/vk-windows-ci.yml": "c0960990c882f3ae425ee80e1c40bd9955686effcc95f4e235de403ef36b491a",
+  ".github/workflows/vk-windows-ci.yml": "3387a89ff6567158202104665fa42e41439bfcd90a43f1d42f856a2bf2c9eec9",
   "__tests__/family/child-today-view.test.ts": "ed144e4f7ebf660ddaf5f74394321bf6719e0ca5e2ae736ccf1e1249480594d4",
   "__tests__/family/departure-alerts.test.ts": "4b2ede19514c3e20ab0c8a88163b90739dda515e3c8950d931f9487bd03e34d9",
   "__tests__/family/schedule-location.test.ts": "994200ecef188d4e126755369a94fde10b4b06b7b5d5b7dd4e5520fdc6f807b0",
@@ -689,7 +734,7 @@
   "__tests__/vedett-karrier/vk-compat-properties-w3.test.ts": "086e308ce010e6ac962301180dfa26241eba5dc8fad35e7af7e036f9ff657e90",
   "__tests__/vedett-karrier/vk-cutover-f1-2.test.ts": "7d33269e673a08bc7d71b903e85dfe381b23b2fb5c35a47bff7d1d969290a10e",
   "__tests__/vedett-karrier/vk-discovery-f17-f18.test.ts": "358bdf0f6ba5e9d7f7e67009e0a26a64aac9b60abc2c86c6283f3a73760d7091",
-  "__tests__/vedett-karrier/vk-e2e-groups-f28.test.ts": "4f3daee0b2a83d20ad56628e3a2acd95c05396d99edb223d71ec31803cfb13ca",
+  "__tests__/vedett-karrier/vk-e2e-groups-f28.test.ts": "38dc4b97c96152546b96860a8be79cc10576abab9353b461167c625e792bde2b",
   "__tests__/vedett-karrier/vk-e2e-infra-retry.test.ts": "efbe1160850b752aeb0b52a736243b9e9b13e4c74d856349d164e0f4dbfbf0c3",
   "__tests__/vedett-karrier/vk-employer-lifecycle-f12.test.ts": "062fd0189c362fd31707de7034da5172b51585bc8c59a4399c0fbe5f984e079e",
   "__tests__/vedett-karrier/vk-employer-quality-f12.test.ts": "0d101587405c37f2ef24c58eed6beaa2f45912117877e8779e9cc000942246d3",
@@ -699,6 +744,7 @@
   "__tests__/vedett-karrier/vk-esm-chain-f11.test.ts": "5333abc41a5792ca563af51f430f3bd58a69c7eed32bf5571073b052b372c0e4",
   "__tests__/vedett-karrier/vk-f1-3-registration-gate.test.ts": "014ef051305436d6abf821cde2cacea0283b3447e0f4999472e6c45a4b3b7df9",
   "__tests__/vedett-karrier/vk-f16-route-inventory.test.ts": "b5655bce1b75e62cc82e33606b9f2a723b8ed0b90ad52d6e2dfddbd99e1a2d40",
+  "__tests__/vedett-karrier/vk-f30-runner.test.ts": "a9c821f6396ba4624352948cd5c28d5f8a8f18f38c14310eeb9b7b5b3e7c3866",
   "__tests__/vedett-karrier/vk-f39-launch-gate.test.ts": "f7c895a0963f2aef883f3d467f83805a489b62d986dfffc0c30b33ce4ecddf5d",
   "__tests__/vedett-karrier/vk-f41-safe-log.test.ts": "bd56135a7996f4050fd7de21b881d0d03d02fb47d350a3ee65c9b3028e1e2a4a",
   "__tests__/vedett-karrier/vk-f43-ops.test.ts": "a2e75137af0b398b16b0b7a20c2f1891235ca60ab41ec2206ad9149c7fd629c7",
@@ -1168,13 +1214,13 @@
   "package.json": "a310789a1a5002f667a1ee3556f8021b03a8fc587d522e584c26400b297cba7d",
   "scripts/e2e/_csp.mjs": "0aff870aea1df448d32a56b08f1cc80e58a5f3d98c810897e7d5211b0e95b3bc",
   "scripts/e2e/_evidence.mjs": "2b3ee22e0be16c72dad0598648398341efdd2a8b9bad2fdc68b37e89886b0f75",
-  "scripts/e2e/_infra-retry.mjs": "d9915a2544ca7c4eb44cf82428e47429221f272ded10fdca75cf2e247d8c795c",
+  "scripts/e2e/_infra-retry.mjs": "1a3db00fd3f0fc8a2e0a5a2accc9ac2f8744347cb82481831f4287bd57301be7",
   "scripts/e2e/_login.mjs": "ff5af8112c67dabd5e039e98bf9ef4867b479e4f00f94161543462f4926c9eca",
   "scripts/e2e/_vkmm-preference-fixture.mjs": "099436fed4e294fe33930c7861c8db115bdb9e2f071ce871270985b824fdb608",
   "scripts/e2e/vedett-karrier-a11y-scan.mjs": "2b64de7bd525b0236d9d5a7268fa7f34fb44ab23f3e5a8b3ea397b0aca76b374",
   "scripts/e2e/vedett-karrier-discovery-e2e.mjs": "f14506adef15dad9e07de45dfa430f5de998fe5ca85147615cb471044547d3ca",
-  "scripts/e2e/vedett-karrier-employer-e2e.mjs": "c844fd2fb63e20596afd0d655d1392d4f08c57c004ba4bd8e8c7d6ea3d6736d0",
-  "scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs": "cb018cb77d26246ffcf77f9480ca83fa6f157fa0cfb941628e306a5767388488",
+  "scripts/e2e/vedett-karrier-employer-e2e.mjs": "4c506251bd33b74cd40e5c54ba8ed72b3eb4c080e9ee9d168344773b7527b488",
+  "scripts/e2e/vedett-karrier-employer-scenarios-e2e.mjs": "7157fb26f3fd0d9d293d7ca985cbfa5c640c66426fe169313aa63b2d06754f31",
   "scripts/e2e/vedett-karrier-reference-e2e.mjs": "01ca9edc0af7ffc2448ae5a0a202185c5d9b0a8027c954a361bafb7705c14c9e",
   "scripts/vk-release/alt-evidence.mjs": "b520669ffc2d40d96e0b94ab1798a4a955740c674b20cfaef2663d5b9f28ad89",
   "scripts/vk-release/build-karrier-single-tx.mjs": "74abe2f75bac238b06f16f3b7db26186602b24bfa70867f1e2ee30f66a8a0b9b",
@@ -1190,7 +1236,7 @@
   "scripts/vk-release/prod-backup-preflight.ps1": "3462dd58332a588bbc4b97f7c51e6e12b0f7b7ba47b144b343f9c1244eed7f01",
   "scripts/vk-release/push-ff.mjs": "d94bf24beaea5bf03229c854e9889dbd32698c6d03ab47849a623b6556cff2a1",
   "scripts/vk-release/rc-freeze.mjs": "374db0dd7a1c3409286d52a89461476dadd7c1d311b5dcc3837bcc0453faa105",
-  "scripts/vk-release/rc-launch-template.ps1": "b05f49ba574a90d28825298588c49d35f4c568ea2e2c62c887e3de92de4c4d3e",
+  "scripts/vk-release/rc-launch-template.ps1": "1e8a73a7f637d2f9456288f5b195bce976c5c0981bcb68f1b8f101a11318ddfc",
   "scripts/vk-release/readiness.mjs": "cdf5fa873626d640cb95eb7f4824068788e6b1161a1b234f2a60f1250a492f91",
   "scripts/vk-release/readiness.ps1": "9b1ccaf9eea796444bf3c180011e04301e258e7d3ef20d29d412d44b9641d004",
   "scripts/vk-release/release-check.mjs": "4d81131ace8e6c58d40ffffcba22ce83a59b1ca9a7ce6716d8fa143eaa3e9627",
@@ -1207,7 +1253,7 @@
   "scripts/vk-test-env/_vkproc.ps1": "bf5ee8ace466bd7c09f13ce204a336733448a38ffffa01b0619bb9849993373d",
   "scripts/vk-test-env/_w4-common.mjs": "9fdbb0474bb7147a1f96bb8404c54627b60c08b873265e8c7a28c40aaca52e4d",
   "scripts/vk-test-env/_watchdog-hard.cjs": "169a4c287ef4e4d31a4e3093ae691224403adafd7952087471c4e862d1d49e80",
-  "scripts/vk-test-env/_watchdog.mjs": "ce07b024ec7209f4bd9f648bf1c7701771b38e497dd1cfd079099a5dd8d9f4d9",
+  "scripts/vk-test-env/_watchdog.mjs": "0d3ec74e18b9b7c04498433c92f7da309e6d8e448576af0cfe7e9686ca5017c2",
   "scripts/vk-test-env/a11y-sweep-f40.mjs": "f45e56f6ed71fb1d29d9dab5605e42a3ab1d28ab67ea7aa37860d345d4248f3a",
   "scripts/vk-test-env/admin-perf-bench.mjs": "6be55d393e4e9d4361f219f8b5598c3d0be446386adfd9f9ed4e618cf3db79f3",
   "scripts/vk-test-env/admin-pilot-browser-e2e.mjs": "375b7217fe66d8675f86176a5fcf891fc43539609918b075082182e50f472745",
@@ -1222,8 +1268,9 @@
   "scripts/vk-test-env/discovery-db-test.mjs": "6427c87a0be689ab0a09a239e2acb04b08ad5e2dd9fd4c7a7afdff65894d1f7c",
   "scripts/vk-test-env/discovery-fixtures.mjs": "f472c89c8f94ce8c87e5b0f64422d213aa1295ba3b065bb6d1507725bbbdabf1",
   "scripts/vk-test-env/discovery-request-count.mjs": "903d52c33d98f59e28430397530331fa1ddba289f40a4dbe9d70ebca9cd253d8",
-  "scripts/vk-test-env/e2e-groups.mjs": "a235fafe456e781cf708f08982ca93ce79521092f9ad679f42e0b32512b4cb12",
-  "scripts/vk-test-env/f11-f13-db-test.mjs": "db5efc3cd7ee892124ebe1318e1e2a82a330525e078aacbfccd7aa3c79228248",
+  "scripts/vk-test-env/e2e-groups.mjs": "ac109f91087d97fd412e418f78b266547dd3bb18fea3fb859dfe26b5fab7cbaf",
+  "scripts/vk-test-env/f11-f13-db-test.mjs": "b8fd68ef4975197a8a8b51dcb6c425e629af1f91f67dd3425015c77fde75b4b1",
+  "scripts/vk-test-env/f12-scenario-units.mjs": "58627a68be1f51eea518a33202d45a9c9868805de5cc7a05f3e59e3c762fdb13",
   "scripts/vk-test-env/f16-flow-e2e.mjs": "6d7c5dc1e2e0e717c0ab7bdd2eb921184c7bfdd05809898e5d9a77b949181b63",
   "scripts/vk-test-env/f16-route-inventory.mjs": "36d67edb967ee65ea9d6b7949b4df788d103780d90b840f7d4108b8cc8fc43b4",
   "scripts/vk-test-env/f8-synthetic-package.mjs": "ad2e53def4d8e43fb348cd9a6f90b009476e297de3e64e294b613a53d5d3751d",
@@ -1263,11 +1310,12 @@
   "scripts/vk-test-env/render/register.mjs": "36afd040086633c5ccbeb3b00dbe763ef9dfc4158c9c900034487a458e5504e6",
   "scripts/vk-test-env/render/tsx-loader.mjs": "698a1d4b18aaec4ce703636e31bb6a3c717c785a6518eeb9d34050ecd07444aa",
   "scripts/vk-test-env/retention-cleanup.mjs": "665becb77eb24e15f0758644de6711ecb89839228ff07ae000ce9af1695873dc",
-  "scripts/vk-test-env/run-e2e-windows.ps1": "f6a4c1fd87228bf47442cfd8faccab0700dc6891cca72bc79f7ccfdf557cfa70",
-  "scripts/vk-test-env/run-local-docker.sh": "7d0a151d09ef8efe5aee538d9e82256332905bcf36d8771f9be0672bb2fda401",
+  "scripts/vk-test-env/run-e2e-windows.ps1": "6c5cf206c1bc3fb8123e2fc324241adf512eeb22c2d8e3a888548d1f616aaa14",
+  "scripts/vk-test-env/run-local-docker.sh": "73da136370780a02d1a78893939651b0c5c12b8f43a5b2b14d4fd852a6c1347e",
   "scripts/vk-test-env/run-parity-windows.ps1": "a5b6d7a36673a5dbd0d7059a22e8e174b6e32906aada85cd9a1e7d3d0b24c6f0",
   "scripts/vk-test-env/security-negative-f21.mjs": "b31d900333e73488362cc1689f4a4317b2c320280f3f52725bd83c418a51925a",
   "scripts/vk-test-env/test/launch-discovery.test.ps1": "2c55cdfc1b465ab9827cd282782bb6f5a1a7f336aecdb2e5489833364de703dc",
+  "scripts/vk-test-env/test/launch-invoke.test.ps1": "58a1b2c41fc385ee0978d55ea4352a7b0b8b0eba2d00c94a79e2b4779660b64f",
   "scripts/vk-test-env/test/master-runner-worktree.test.ps1": "607ddb3f666848afdeb4abb58f3ac1167c24e131cbf945e127c1eb2b2a2095cb",
   "scripts/vk-test-env/test/pw-bounds-faults.mjs": "40d8530090d8f61d68c29f39d4997eca5d9afd9033f3bd266489064b3d7480a6",
   "scripts/vk-test-env/test/vkproc-faults.test.ps1": "05222b29abb03c565de806c4927a6224783008b0504c95e54f4ee8cd66fea8fc",
