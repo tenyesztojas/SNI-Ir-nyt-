@@ -612,7 +612,12 @@ async function globalNegatives(viewport, actors) {
     await otherPage.goto(`${app}/vedett-karrier/munkaltato/munkakorok/${actors.otherRole.draftRoleId}/szerkesztes`)
     await otherPage.getByRole('heading', { name: /^\d\. / }).first().waitFor()
     await settleConsent(otherPage)
-    await otherPage.getByRole('button', { name: /^2\.(\s|$)/ }).click()
+    // F30: a lépésváltás a háttérben elmenti az aktuális lépést (saveWizardStep – a törzsében szintén a munkakör-azonosító).
+    // Lassú gépen ez a kérés az átírás telepítése UTÁN indulhatott: az átírás és a válaszvárakozás ezt fogta meg (csendben
+    // elutasítva, hibajelzés nélkül) a dimenziómentés helyett. Ezért a lépésmentést az átírás előtt megvárjuk.
+    const step2 = otherPage.getByRole('heading', { name: /^2\. / })
+    if (!(await step2.isVisible())) await postDone(otherPage, () => otherPage.getByRole('button', { name: /^2\.(\s|$)/ }).click())   // lépésváltás → lépésmentés
+    await step2.waitFor()
     let rewritten = 0
     await otherPage.route('**/*', async route => {
       const req = route.request()
@@ -624,12 +629,19 @@ async function globalNegatives(viewport, actors) {
     const seen = []   // F30: diagnosztika – a válasz státusza és az átírás ténye
     const onResp = (r) => { if (r.request().method() === 'POST' && r.url().startsWith(app)) seen.push(r.status()) }
     otherPage.on('response', onResp)
-    await postDone(otherPage, () => card.locator('label:has(input[type="radio"])').first().click())
+    // csak a dimenziómentés válasza számít (az átírt kérés: a törzsben az aldimenzió-kód is szerepel)
+    const code = await card.getAttribute('data-subdimension').catch(() => null)
+    const [resp] = await Promise.all([
+      otherPage.waitForResponse(x => x.request().method() === 'POST' && x.url().startsWith(app) && (!code || (x.request().postData() ?? '').includes(code)), { timeout: 30000 }),
+      card.locator('label:has(input[type="radio"])').first().click(),
+    ])
+    seen.push(`dim:${resp.status()}`)
     try { await card.getByRole('alert').waitFor({ timeout: 15000 }) }   // az elutasított mentés hibát jelez (a státuszsor ilyenkor üres)
     catch (e) {
       const txt = (await card.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)
       const checked = await card.locator('input[type="radio"]:checked').count().catch(() => -1)
-      throw new Error(`${e.message} · átírt kérés: ${rewritten}, POST-válaszok: [${seen.join(',')}], kijelölt rádió: ${checked}, kártya: „${txt}”`)
+      // a diagnosztika az ELSŐ sorba kerül (a futtatói összesítő csak az első sort mutatja)
+      throw new Error(`nincs hibajelzés 15 s-on belül [átírt kérés: ${rewritten}, POST-válaszok: ${seen.join(',')}, kijelölt rádió: ${checked}, kártya: „${txt}”] – ${String(e.message).split('\n')[0]}`)
     } finally { otherPage.off('response', onResp) }
     await otherPage.unroute('**/*')
     const after = (await db.query(`select count(*)::int n from job_role_env_values where job_role_id=$1`, [victim])).rows[0].n
