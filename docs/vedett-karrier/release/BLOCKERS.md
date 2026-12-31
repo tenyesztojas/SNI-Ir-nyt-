@@ -1,14 +1,15 @@
-# Blokkolók (2026-12-30, PUBLIC LAUNCH 1.0 RC – fejlesztési blokkoló nincs)
+# Blokkolók (2026-12-31, F29 – fejlesztési blokkoló nincs)
 
 | ID | Blokkoló | Típus | Állapot |
 |---|---|---|---|
-| B-01 | Natív Windows-Docker futás (master runner + böngészős E2E) és tulajdonosi UAT az új RC-n | tulajdonosi futás | NYITOTT. Az előző RC (2c00413) futása az admin mobil tesztnél leállt; a gyökérok-javítás (F27: watchdog, korlátos leállítás, QuickEdit-tiltás) Linuxon igazolt, Windowson nem. A diag-ZIP nem érkezett meg. |
-| B-02 | Valódi v0.6 referenciaadat és független szakértői validáció | szakmai | NYITOTT. A helyi Iránytű-E2E 2 SKIP-je ebből ered. Az eszközök elkészültek (F31). |
+| B-01 | Natív Windows-Docker futás (master runner + böngészős E2E) és tulajdonosi UAT az F29 RC-n | tulajdonosi futás | NYITOTT. A b8b2197 hat nem-PASS csoportja azonosítva és javítva (F28); a futtató felfüggesztés-tűrő, minden várakozás korlátos; Windows CI hibainjektálás 20/20 + 8/8 (valódi Edge). |
+| B-17 | F38 admin TBT a tulajdonosi laptopon | teljesítmény (határeset) | RÉSZBEN KEZELVE (F29): admin-előtöltés 10 → 2; közös CPU-n a TBT mediánja −1…−28%, a maximumok jelentősen csökkentek. A maradék kb. 87% a közös keretrendszer alapköltsége (a statikus ÁSZF-en is ugyanekkora). Becslés: az alapnézet várhatóan PASS, a `?szuro=mind` határeset. FAIL esetén csak ez a csoport futtatandó újra (`-Only w4-admin-mobile`). Küszöbkalibráció: tulajdonosi döntés. |
+| B-02 | Valódi v0.6 referenciaadat és független szakértői validáció | szakmai | NYITOTT. A tulajdonosi futás a valódi v0.6 importot és a funkcionális E2E-t elvégzi (a b8b2197-ben 19/20 – az egyetlen FAIL tesztkód-hiba volt, javítva); szakértői validáció: 0 érték. |
 | B-03 | Hosztolt Supabase-bizonyíték | infrastruktúra (0 Ft) | NYITOTT; a helyi és a CI-bizonyíték nem helyettesíti. |
-| B-05 | Jogi kapuk: ÁSZF, adatkezelés, munkáltatói feltételek, DPIA, munkaközvetítési értékelés | jogi | NYITOTT (D4: kimarad). LIMITED_PILOT és PUBLIC_LAUNCH ezek nélkül a kódban is zárt (production-plafon). |
+| B-05 | Jogi kapuk: ÁSZF, adatkezelés, munkáltatói feltételek, DPIA, munkaközvetítési értékelés | jogi | NYITOTT (D4: kimarad). LIMITED_PILOT és PUBLIC_LAUNCH ezek nélkül a kódban is zárt. |
 | B-11 | A fióktörlés után adminisztratív naplókban megmarad az álnév (3 WARN) | dokumentált kivétel | Jogi döntés (megőrzési idő). |
-| ~~B-14~~ | ~~Egyszeri React #418~~ | – | **LEZÁRVA (megfigyelés):** a 3 friss teljes futásban és a CI-ben 0 előfordulás. Újra előfordulás esetén újranyitandó. |
-| B-15 | F12 Windows-hiba (GoTrue 504) gyökéroka | megerősítés | IDEIGLENES marad: a Linux-futások és a CI zöldek, de Windows-diagnosztika nem érkezett. |
-| B-16 | Production telepítés | tulajdonosi jóváhagyás | Az orchestrátor kész (18 lépés), a jóváhagyási szöveget az orchestrátor írja ki. |
+| B-15 | F12 Windows-hiba (GoTrue 504) gyökéroka | megerősítés | IDEIGLENES: a b8b2197-ben az F12-forgatókönyvek nem buktak el; a tulajdonosi futás megerősíti. |
+| B-16 | Production telepítés | tulajdonosi jóváhagyás | Az orchestrátor kész; a jóváhagyási szöveget az orchestrátor írja ki. |
+| B-18 | Bejelentéslista lapozása (`listOpportunityReports` 200-as korlát, lapozás nélkül) | skálázás | MEGFIGYELÉS: az F38-at nem érinti; a lapozás új RPC-paramétert (migrációt) igényel – külön feladat. |
 
-Lezárva korábban: B-04, B-06–B-10, B-12, B-13 (lásd a git-előzményben).
+Lezárva: B-04, B-06–B-10, B-12, B-13, B-14 (lásd a git-előzményben).

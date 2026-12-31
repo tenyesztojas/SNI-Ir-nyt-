@@ -117,4 +117,35 @@ A változatokat ideiglenes, nem commitolt kísérleti build mérte.
 
 A `vk-windows-ci` az admin oldalt nem tudja mérni, mert Windows-futtatón nincs Linux-konténer, így helyi Supabase-stack sem. Helyette a DB nélküli `/aszf` oldalon méri a keretrendszer-alapköltséget valódi Edge-dzsel: 1×/4×/8×/16×, 5 ismétlés, hideg és meleg betöltés. Az eredmény JSON-ként CI-artefakt (`e2e-results/f29/admin-perf-windows-edge.json`). A Linux-referencia ugyanerre az oldalra (4×/8×/16×, TBT-medián): 75 / 218 / 461 ms.
 
-A Windows CI eredménye: lásd 7. pont (a befagyasztás előtt kitöltve).
+## 7. Windows CI eredmény (run 52973492521, 18fbb3e)
+
+Gép: Intel Xeon Platinum 8573C, 4 logikai processzor; Edge (headless); `/aszf`; 5 ismétlés; TBT-medián / max, ms.
+
+| Lassítás | Windows/Edge – hideg | Windows/Edge – meleg | Linux/Chromium – hideg (referencia) |
+|---|---|---|---|
+| 1× | 0 / 0 | 0 / 0 | 0 / 0 |
+| 4× | **186** / 309 | 39 / 43 | 75 / 129 |
+| 8× | **551** / 585 | 339 / 449 | 218 / 387 |
+| 16× | **2635** / 2772 | 2534 / 3079 | 461 / 526 |
+
+**Értelmezés.**
+- Lassítás nélkül mindkét platformon 0 ms.
+- A CDP CPU-lassítás alatt viszont ugyanaz a statikus oldal hasonló hardveren Windows/Edge alatt hideg betöltésnél 2,5× (4×) – 5,7× (16×) nagyobb TBT-t ad. A CDP-feladatidő Windowson közben *kisebb* (4×: 353 ms, Linuxon 624 ms).
+- A lassítás-emuláció tehát platformfüggő, ezért az F38 4×-es TBT-je Windowson nem azonos mérce a Linux-referenciával.
+- A meleg betöltés (gyorsítótárazott JS, a `?szuro=mind` mérés helyzete) Windowson 39 ms, a Linux-értéknél is kisebb. Ez összhangban van azzal, hogy a b8b2197 második mérését főleg a szerveroldali versengés (előtöltések, TTFB 745 ms) terhelte; ezt az F29 csökkenti.
+- **A követelmény nem változott.** A mérés-módszertani különbség tulajdonosi döntési pont (B-17).
+
+
+## 8. F28 lezárási pontok (F29.4)
+
+| # | Pont | Bizonyíték / állapot |
+|---|---|---|
+| 1 | Az alvás miatti 4012 s | F28 dokumentum, 0. pont, 6. sor. A futtató 30 mp-es életjelsora 308 s után egyszer sem jelent meg; a Node-watchdog és a PS-időkorlát egyszerre, a folytatáskor jelzett; a Docker-naplókban nincs bejegyzés az időszakra. **Erős közvetett bizonyíték, nem közvetlen** (a b8b2197 nem mérte a felfüggesztést). Mostantól a felügyelő méri: `QueryUnbiasedInterruptTime` és `GetTickCount64` különbsége, csoportonként `SuspendedSec`. |
+| 2 | Alvásgátlás sikeressége és hibakezelése | `SetThreadExecutionState(ES_CONTINUOUS \| ES_SYSTEM_REQUIRED)`. A Windows CI-ben elfogadva és visszaállítva (vkproc 16. eset). Az eredmény a master-jelentés „előfeltételek” sorában. Sikertelenségnél figyelmeztetés a master és a futtató konzolján; a futás érvényes marad, mert a felfüggesztést a felügyelő méri, és az érintett csoport INTERRUPTED (nem PASS). |
+| 3 | Az időkorlátok kikényszeríthetősége | Windows CI 20/20: végtelen ciklus, áradat, leválasztott unoka, jelzéseket figyelmen kívül hagyó fa, öröklött pipe, időzítőszál – a határidő a hívó ciklusa nélkül is érvényesül. Böngészőkorlátok valódi Edge-dzsel 8/8: evaluate, pdf, networkidle, close, blokkolt eseményhurok (kemény határidő). |
+| 4 | Részleges eredmények megszakítás után | Atomi csoportrekordok (`groups/<id>.json`, `record_sha256`). A futás azonosítója szerinti archívum. A végső jelentést (`e2e-final.json/.md`) a master megszakítás után is elkészíti, NOT_RUN állapottal együtt. Teszt: `pw-bounds-faults` 8. eset, `vk-e2e-groups-f28`. |
+| 5 | Önálló csoportfolytatás | `-Only <id,…>` (ismeretlen azonosító: kilépési kód 2). Függőséggráf a katalógusban (PASS vagy REUSED előfeltétel). Teszt: `vk-e2e-groups-f28` (NOT_RUN, folytatás). |
+| 6 | Biztonságos újrafelhasználás | Ujjlenyomat a parancsból, a bemeneti import-lezártból, a watchdogból, a környezeti változókból, a DB/app hatókörből, a referenciaadat-hash-ekből és a Node főverzióból. Csak tiszta fa, belsőleg is tiszta PASS esetén, és ha az azonos ujjlenyomatú utolsó kísérlet nem nem-PASS (az első hiba megőrződik). b8b2197: 0/41 – hiányzó bizonyíték miatt elfogadva. **Az új futás eredményei megmaradnak:** a következő indításkor archiválódnak (valódi b8b2197-adattal kipróbálva). |
+| 7 | A hat korábbi nem-PASS csoport | `employer-desktop` (tesztkód, javítva, Linux PASS) · `ref-e2e-v05` és `ref-e2e-v06` (tesztkód, javítva; igazolás csak a tulajdonosi gépen, mert a privát csomag hiányzik) · `w3-share-security` (futtatókörnyezet, javítva) · `w4-admin-mobile` (F29: optimalizálva, határeset) · `c1-header-pref` (felfüggesztés; felfüggesztés-tűrés és INTERRUPTED) |
+| 8 | F34 tényleges sikeressége | Linux friss regresszió: `w3-share-security` **25/25 PASS**, köztük a H7, amely a szervernaplóban ténylegesen keresi a tokeneket, nem csak a naplót adja át. A Windows-oldali igazolás a tulajdonosi futás. |
+| 9 | BLOCKERS.md és RELEASE_READINESS.md | aktualizálva (F29) |
