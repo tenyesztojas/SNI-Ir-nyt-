@@ -28,7 +28,7 @@ helyi futásban kötelező); gyors egymás utáni módosítás (UI = újratölt�
 1200 ms késleltetés, kiválasztás után azonnali „Következő”) – a függő mentés befejeződik, nincs adatvesztés; kijelentkezés
 nélküli új munkamenet (újrabejelentkezés) után ugyanaz az érték. Bizonyíték a `results.json` `autosave` mezőjében.
 
-**Eredmény (LINUX-LOCAL, 61ce84f):** munkáltatói E2E desktop 17/17, mobil 17/17, 0 SKIP.
+**Eredmény (LINUX-LOCAL, 61ce84f és a végső 20cdc13 regresszió):** munkáltatói E2E desktop 17/17, mobil 17/17, 0 SKIP.
 
 ## 2. F30.2 – F11–F13 DB/RLS „váratlan hiba – {}”
 
@@ -130,7 +130,20 @@ ref-e2e-v06, onet) és minden más, amelynek bemenete változott.
   regressziós csoportok PASS.
 - **Technikai P0/P1:** nincs nyitott (a natív Windows-futás és az UAT tulajdonosi lépés).
 
-## 8. Külső jóváhagyások (külön státusz, helyi PASS nem helyettesíti)
+## 8. Végső bizonyíték (F30 RC)
+
+| Ellenőrzés | Szint | Eredmény |
+|---|---|---|
+| Teljes friss regresszió (20cdc13, PG 17.6.1.127 paritás) | LINUX-LOCAL | 60 csoport; 2667 PASS, 0 FAIL, 2 SKIP (privát referenciacsomag helyben nincs), 50 N/A, 3 WARN (B-11) |
+| F12 egységenként, a végső kódon (e145792) | LINUX-LOCAL | 13/13 egység PASS – 425 PASS, 0 FAIL, 0 SKIP, 50 N/A; ideiglenes fájl nem maradt |
+| Unit (közös manifest) | LINUX-LOCAL / WIN-CI | 1051/1051 / 1051/1051 |
+| TSC, lint, build | LINUX-LOCAL | PASS |
+| Windows CI (20cdc13, 53028235786) | WIN-CI | zöld: worktree 59/59, indító-folyamatkezelés 14/14, felügyelő 20/20, böngészőkorlátok 8/8 |
+| Linux CI (20cdc13, 53028235759) | LINUX-CI | zöld |
+| Visszafelé-kompatibilitás (0a57e17 kód, új séma) | LINUX-LOCAL | RLS 30/30, munkáltatói E2E 17/17 + 17/17 |
+| Natív Windows (tulajdonosi gép) | WIN-OWNER | NEM FUTOTT az F30 RC-n – nincs PASS-állítás |
+
+## 9. Külső jóváhagyások (külön státusz, helyi PASS nem helyettesíti)
 
 1. Natív Windows-futás az F30 RC-n (WIN-OWNER) és tulajdonosi UAT – az indító teljes technikai PASS-nál automatikusan indítja.
 2. Valódi v0.6 referenciaadat + független szakértői validáció (jelenleg 0 validált érték).
