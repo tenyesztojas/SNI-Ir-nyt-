@@ -21,7 +21,10 @@ Kilépés: 0 = minden lépés PASS · 3 = nincs FAIL, de van BLOCKED/BLOCKED_DEP
 #>
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$Repo, [Parameter(Mandatory = $true)][string]$ExpectedHead, [string]$Bundle = '',
-      [string]$Branch = 'claude/wizardly-ritchie-cqikhn', [switch]$FetchOnet, [switch]$Fresh, [switch]$Keep, [switch]$Uat)
+      [string]$Branch = 'claude/wizardly-ritchie-cqikhn', [switch]$FetchOnet, [switch]$Fresh, [switch]$Keep, [switch]$Uat,
+      [int]$E2ETimeoutSec = 14400, [string[]]$Only = @())
+# F28: -E2ETimeoutSec: a teljes E2E-szakasz felső korlátja (a csoportok saját, kikényszerített korláttal futnak; megszakítás után a
+#      kész csoportok bizonyítéka megmarad és a következő futás folytatja). -Only: csak a megadott csoportazonosítók.
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
@@ -36,17 +39,11 @@ function Add-Result($name, $status, $detail) { [void]$results.Add([pscustomobjec
 # MINDEN natív parancs ezen megy át (Process API): PS 5.1 alatt az `& exe 2>$null` + ErrorActionPreference=Stop
 # a natív stderr-t NativeCommandError-rá alakítja és megszakít (7b2a6d6 Windows-futás: `git worktree remove` nem létező worktree-n).
 function Exec([string]$file, [string[]]$argv, [int]$timeoutSec = 120) {
-  $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = $file; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
-  $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
-  $psi.StandardOutputEncoding = $Utf8; $psi.StandardErrorEncoding = $Utf8   # UTF-8 gyermekkimenet (különben OEM-kódlap → hibás ékezetek)
-  $psi.Arguments = ($argv | ForEach-Object { if ($_ -eq '' -or $_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
-  try { $p = [System.Diagnostics.Process]::Start($psi) } catch { return [pscustomobject]@{ Code = 127; Out = ''; Err = "nem indítható: $file" } }
-  $p.StandardInput.Close()
-  $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
-  if (-not $p.WaitForExit($timeoutSec * 1000)) { try { $p.Kill() } catch {}; return [pscustomobject]@{ Code = 124; Out = ''; Err = "időtúllépés ($timeoutSec mp): $file" } }
-  $p.WaitForExit()
-  [pscustomobject]@{ Code = $p.ExitCode; Out = $o.Result; Err = $e.Result }
+  # F28: Job Object-felügyelet, kimenet fájlba (stdout/stderr külön) – a régi pipe + ReadToEnd egy, a pipe-ot öröklő unoka
+  # miatt korlátlanul várhatott az EOF-ra. Időkorlát időzítőszálon; a saját folyamatfa maradéka korlátos időn belül leáll.
+  $q = { param($a) if ($a -eq '' -or $a -match '[\s"&|<>^()]') { '"' + ($a -replace '"', '\"') + '"' } else { $a } }
+  $cl = ((@($file) + @($argv)) | ForEach-Object { & $q $_ }) -join ' '
+  Invoke-VkCapture $cl (Get-Location).Path $timeoutSec
 }
 function Git([string[]]$argv, [int]$timeoutSec = 120) { Exec 'git' $argv $timeoutSec }
 function Norm-Path([string]$p) {   # git Windows-on C:/… alakot ad; összehasonlítás kis-nagybetű-függetlenül, záró perjel nélkül
@@ -54,6 +51,9 @@ function Norm-Path([string]$p) {   # git Windows-on C:/… alakot ad; összehaso
   try { $f = [IO.Path]::GetFullPath(($p -replace '/', [IO.Path]::DirectorySeparatorChar)) } catch { $f = $p }
   $f = $f.TrimEnd('\', '/'); if ($env:OS -eq 'Windows_NT') { $f.ToLowerInvariant() } else { $f }
 }
+$vkProc = Join-Path $PSScriptRoot '_vkproc.ps1'
+if (-not (Test-Path -LiteralPath $vkProc)) { Write-Host "HIBA: hiányzik a folyamatfelügyelő: $vkProc (a csomag része)"; exit 2 }
+. $vkProc
 $qeHelper = Join-Path $PSScriptRoot '_quickedit.ps1'
 if (Test-Path -LiteralPath $qeHelper) { . $qeHelper } else { function Disable-VkQuickEdit { $null }; function Restore-VkQuickEdit($o) { } }
 # F27: a gyermek E2E-futtató életjele (e2e-heartbeat.json) – csendes szakaszban megkülönbözteti a „fut, de nem ír” és a „megállt” állapotot
@@ -65,33 +65,25 @@ function Heartbeat-Info([string]$cwd) {
   } catch { '' }
 }
 function Invoke-Native([string]$file, [string[]]$argv, [string]$cwd, [int]$timeoutSec, [string]$log, [string]$label) {
-  $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = $file; $psi.WorkingDirectory = $cwd; $psi.UseShellExecute = $false
-  $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
-  $psi.StandardOutputEncoding = $Utf8; $psi.StandardErrorEncoding = $Utf8   # UTF-8 gyermekkimenet (különben OEM-kódlap → hibás ékezetek)
-  $psi.Arguments = ($argv | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
-  $p = [System.Diagnostics.Process]::Start($psi); $p.StandardInput.Close()
-  # F25.7: élő, maszkolt közvetítés soronként (nem puffereljük a teljes kimenetet); a napló folyamatosan íródik (flush)
-  $w = New-Object IO.StreamWriter($log, $false, $Utf8); $w.AutoFlush = $true
-  $sw = [Diagnostics.Stopwatch]::StartNew(); $last = 0; $next = 30
-  $to = $p.StandardOutput.ReadLineAsync(); $te = $p.StandardError.ReadLineAsync(); $outOpen = $true; $errOpen = $true
-  try {
-    while ($outOpen -or $errOpen) {
-      $any = $false
-      if ($outOpen -and $to.IsCompleted) { $l = $to.Result; if ($null -eq $l) { $outOpen = $false } else { $m = Mask $l; $w.WriteLine($m); Write-Host ("  │ {0,5}s {1}" -f [int]$sw.Elapsed.TotalSeconds, $(if ($m.Length -gt 230) { $m.Substring(0, 230) + '…' } else { $m })); $to = $p.StandardOutput.ReadLineAsync(); $any = $true; $last = $sw.Elapsed.TotalSeconds } }
-      if ($errOpen -and $te.IsCompleted) { $l = $te.Result; if ($null -eq $l) { $errOpen = $false } else { $m = Mask $l; $w.WriteLine("[stderr] $m"); Write-Host ("  │ {0,5}s [stderr] {1}" -f [int]$sw.Elapsed.TotalSeconds, $(if ($m.Length -gt 230) { $m.Substring(0, 230) + '…' } else { $m })) -ForegroundColor DarkYellow; $te = $p.StandardError.ReadLineAsync(); $any = $true; $last = $sw.Elapsed.TotalSeconds } }
-      if (-not $any) {
-        if ($sw.Elapsed.TotalSeconds -ge $timeoutSec) {
-          [void](Exec 'taskkill.exe' @('/PID', "$($p.Id)", '/T', '/F') 30)   # csak a saját folyamatfa
-          $w.WriteLine("IDOTULLEPES ($timeoutSec mp) – utolsó kimenet $([int]$last) mp-nél"); Write-Host "    IDŐTÚLLÉPÉS ($label, $timeoutSec mp; utolsó kimenet $([int]$last) mp-nél)" -ForegroundColor Red; return 124
-        }
-        if ($sw.Elapsed.TotalSeconds -ge $next) { if (($sw.Elapsed.TotalSeconds - $last) -ge 30) { $hb = Heartbeat-Info $cwd; Write-Host ("    … {0} fut: {1} mp · nincs új kimenet 30 mp óta · időkorlát {2} mp{3}" -f $label, [int]$sw.Elapsed.TotalSeconds, $timeoutSec, $hb) }; $next += 30 }
-        Start-Sleep -Milliseconds 150
-      }
+  # F28: Job Object-felügyelet (_vkproc.ps1): a határidőt időzítőszál kényszeríti ki – a megjelenítés lassúsága vagy egy
+  # blokkoló konzol sem késlelteti; pipe nincs (a gyermek kimenete közvetlenül a naplóba megy, csak NUL + napló öröklődik);
+  # a leállítás a teljes SAJÁT folyamatfát éri (unokák, böngészők, szerverek), idegen folyamatot nem.
+  $q = { param($a) if ($a -eq '' -or $a -match '[\s"&|<>^()]') { '"' + ($a -replace '"', '\"') + '"' } else { $a } }
+  $cl = ((@($file) + @($argv)) | ForEach-Object { & $q $_ }) -join ' '
+  $script:NativeNext = 30
+  $tick = {
+    param($el, $lastOut, $lastLine)
+    if ($el -ge $script:NativeNext) {
+      $script:NativeNext = $el + 30
+      if (($el - $lastOut) -ge 30) { Write-Host ("    … {0} fut: {1} mp · nincs új kimenet 30 mp óta · időkorlát {2} mp{3}" -f $label, $el, $timeoutSec, (Heartbeat-Info $cwd)) -ForegroundColor DarkGray }
     }
-    $p.WaitForExit()
-  } finally { $w.Dispose() }
-  return $p.ExitCode
+  }
+  $r = Invoke-VkSupervised $label $cl $cwd $log $timeoutSec -OnTick $tick -Prefix '  │'
+  if ($r.Status -eq 'TIMEOUT') {
+    Add-Content -LiteralPath $log -Encoding UTF8 -Value "IDOTULLEPES ($timeoutSec mp) – utolsó kimenet $($r.LastOutSec) mp-nél; leállítás $($r.KillSec) mp alatt, maradék folyamat: $($r.Remaining)"
+    Write-Host "    IDŐTÚLLÉPÉS ($label, $timeoutSec mp; utolsó kimenet $($r.LastOutSec) mp-nél; a saját folyamatfa $($r.KillSec) mp alatt leállítva, maradék: $($r.Remaining))" -ForegroundColor Red
+  } elseif ($r.Orphans) { Write-Host "    (${label}: a fő folyamat után $($r.Orphans) saját árva folyamat leállítva)" -ForegroundColor DarkGray }
+  return $r.ExitCode
 }
 # ── v3 worktree-biztonság ────────────────────────────────────────────────────────────────────────────────────────
 # Elvek: (1) globális `git worktree prune` SOHA – csak a saját, igazolt admin-bejegyzés törlődik; (2) törlés csak érvényes,
@@ -456,6 +448,15 @@ if ($ExpectedHead -notmatch '^[0-9a-f]{40}$') { Write-Host 'HIBA: -ExpectedHead 
 $Repo = (Resolve-Path $Repo).Path
 $script:Base = Join-Path $Repo '.vk-test-env'; New-Item -ItemType Directory -Force -Path $script:Base | Out-Null
 $Logs = Join-Path $script:Base 'master-logs'; New-Item -ItemType Directory -Force -Path $Logs | Out-Null
+# F28: az előző futás bizonyítékainak archiválása MINDEN más lépés előtt (a master-report.json, master-logs\e2e.log és a
+# csoportnaplók az új futásban felülíródnának). Sértetlenségi SHA256-tal; a döntést az e2e-groups.mjs hozza (ujjlenyomat).
+$script:EvArchive = 'nem futott'
+try {
+  $wtLogsBase = Join-Path (Join-Path $script:Base 'wt-master') '.vk-test-env'
+  $ar = Exec 'node' @((Join-Path $PSScriptRoot 'e2e-groups.mjs'), 'archive', "--run-dir=$($script:Base)", "--wt-dir=$wtLogsBase") 120
+  $script:EvArchive = "$($ar.Out)$($ar.Err)".Trim()
+  Write-Host "Előző futás bizonyítékai: $($script:EvArchive)" -ForegroundColor DarkGray
+} catch { $script:EvArchive = "archiválás sikertelen: $($_.Exception.Message)" }
 try { $script:RunLock = Open-RunLock $script:Base } catch { Stop-Run $_.Exception.Message }
 $script:QeOrig = Disable-VkQuickEdit   # F27: kattintás a konzolablakba ne fagyassza le a futást
 $script:Ckpt = Join-Path $script:Base 'master-checkpoint.json'; $script:Done = @()
@@ -645,8 +646,18 @@ if ($Uat) {
   # 7–15. helyi Docker-Supabase + build + E2E/axe/CSP – a meglévő futtató (saját ellenőrzőpontjaival)
   $log = Join-Path $Logs 'e2e.log'
   $e2eArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Wt 'scripts\vk-test-env\run-e2e-windows.ps1'))
-  if ($Fresh) { $e2eArgs += '-Fresh' }; if ($Keep) { $e2eArgs += '-Keep' }
-  $rc = Invoke-Native 'powershell.exe' $e2eArgs $Wt 7200 $log 'helyi stack + E2E'
+  if ($Fresh) { $e2eArgs += '-Fresh' }; if ($Keep) { $e2eArgs += '-Keep' }; if (@($Only).Count) { $e2eArgs += @('-Only', ($Only -join ',')) }
+  # F28: a futásazonosítót a master adja (a végső jelentés a gyermek leállítása után is ebből készül); a csoportrekordok és az
+  # archivált bizonyítékok a repó .vk-test-env mappájában vannak (a worktree újraépítése nem semmisíti meg őket)
+  $script:E2ERunId = [guid]::NewGuid().ToString('N')
+  $env:VK_E2E_RUN_ID_IN = $script:E2ERunId; $env:VK_E2E_EVIDENCE_DIR = $script:Base
+  try { $rc = Invoke-Native 'powershell.exe' $e2eArgs $Wt $E2ETimeoutSec $log 'helyi stack + E2E' }
+  finally { Remove-Item Env:VK_E2E_RUN_ID_IN, Env:VK_E2E_EVIDENCE_DIR -ErrorAction SilentlyContinue }
+  # F28: végső csoportjelentés MINDIG (időtúllépés / megszakítás után is): katalógus ∪ csoportrekordok; hiányzó = NOT_RUN
+  $fr = Exec 'node' @((Join-Path $Wt 'scripts\vk-test-env\e2e-groups.mjs'), 'report', "--dir=$($script:Base)", "--run-id=$($script:E2ERunId)", "--out=$(Join-Path $script:Base 'e2e-final.json')", "--md=$(Join-Path $script:Base 'e2e-final.md')") 120
+  $finLine = "$($fr.Out)".Trim()
+  Add-Result 'E2E végső csoportjelentés (katalógus, NOT_RUN is)' $(if ($fr.Code -eq 0) { 'PASS' } else { 'FAIL' }) "$finLine · e2e-final.md · előző futás: $($script:EvArchive)"
+  if ($rc -eq 124) { Add-Result 'helyi stack + E2E (időkorlát)' 'FAIL' "a teljes E2E-szakasz $E2ETimeoutSec mp után leállítva (saját folyamatfa); a kész csoportok bizonyítéka megmaradt – újraindításkor folytatódik" }
   $rep = Join-Path $Wt '.vk-test-env\e2e-report.md'
   if (Test-Path $rep) {
     Copy-Item -Force $rep (Join-Path $script:Base 'e2e-report.md')

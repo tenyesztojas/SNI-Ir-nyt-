@@ -18,13 +18,17 @@ projekt konténereihez/folyamataihoz nem nyúl; a saját stacket a végén leál
 Kimenet: .vk-test-env\e2e-report.md (commit, lépésenként PASS/FAIL/SKIP). Kilépési kód: 0 = minden PASS.
 #>
 [CmdletBinding()]
-param([switch]$Keep, [switch]$Fresh, [switch]$DevServer, [switch]$Uat)
+param([switch]$Keep, [switch]$Fresh, [switch]$DevServer, [switch]$Uat, [string[]]$Only = @(), [switch]$NoReuse)
+# F28: -Only <azonosító,...>: csak a megadott tesztcsoportok (és az infrastruktúra) futnak; a többi NOT_RUN.
+#      -NoReuse: a bizonyítékalapú újrafelhasználás kikapcsolása (minden csoport fut).
 if ($env:VK_E2E_DEV_SERVER -eq "1") { $DevServer = [switch]$true }
+$Only = @($Only | ForEach-Object { "$_" -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })   # -File módban egyetlen vesszős sztring
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
 $PrevConsoleEnc = [Console]::OutputEncoding; [Console]::OutputEncoding = $Utf8; $OutputEncoding = $Utf8
 
+. (Join-Path $PSScriptRoot '_vkproc.ps1')   # F28: Job Object-folyamatfelügyelő (korlátos időkorlát, saját folyamatfa)
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Base = Join-Path $Root '.vk-test-env'
 $Stack = Join-Path $Base 'supabase-parity'          # a paritásos futtató saját munkakönyvtára
@@ -40,14 +44,8 @@ New-Item -ItemType Directory -Force -Path $Base, $Logs | Out-Null
 Get-ChildItem $Logs -Filter 'e2e-*.log' -ErrorAction SilentlyContinue | Remove-Item -Force
 Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Base 'e2e-report.md')
 
-function Mask-File([string]$p) {
-  if (Test-Path $p) {
-    $t = [IO.File]::ReadAllText($p)
-    $t = [regex]::Replace($t, '(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+', '$1***')
-    $t = [regex]::Replace($t, '(postgres(ql)?://[^:\s]+:)[^@\s]+@', '$1***@')
-    $t = [regex]::Replace($t, '("?E2E_[A-Z0-9_]*PASSWORD"?\s*[:=]\s*)"?[^\s",]+', '$1***')
-    [IO.File]::WriteAllText($p, $t)
-  }
+function Mask-File([string]$p) {   # F28: streamelő, korlátos (64 MB felett a közepe kihagyva, jelölve) – azonos minták (_vkproc.ps1 LogTools)
+  if (Test-Path -LiteralPath $p) { try { [VkProc.LogTools]::MaskFile($p, 67108864) } catch { Write-Host "    FIGYELEM: maszkolás sikertelen ($p): $($_.Exception.Message)" -ForegroundColor Yellow } }
 }
 function Mask-Line([string]$l) {   # F25.7: élő közvetítés – soronkénti maszkolás (ugyanazok a minták, mint a Mask-File-ban)
   $l = [regex]::Replace("$l", '(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+', '$1***')
@@ -76,45 +74,48 @@ function Last-Line([string]$p) {   # a futó folyamat naplójának utolsó nem �
   } catch { return '' }
 }
 function Run-Cmd([string]$name, [string]$cmdline, [int]$TimeoutSec = 900) {
-  # cmd /s /c: nincs PS 5.1 stderr-csapda; stdin = nul (interaktív kérdés nem akaszthatja meg); időkorlát; csak a saját PID-fa áll le
+  # F28: Job Object-felügyelet (_vkproc.ps1) – határidő időzítőszálon (a megjelenítéstől független), pipe nélküli napló,
+  # csak NUL + napló öröklődik, a leállítás a teljes saját folyamatfát éri korlátos időn belül; idegen folyamatot nem.
   $log = Join-Path $Logs "e2e-$name.log"
-  $p = Start-Process -FilePath 'cmd.exe' -ArgumentList "/d /s /c `"($cmdline) < nul > `"$log`" 2>&1`"" -PassThru -WindowStyle Hidden
-  $null = $p.Handle   # PS 5.1: a kilépési kód csak gyorsítótárazott handle mellett olvasható
-  $sw = [Diagnostics.Stopwatch]::StartNew(); $next = 30; $pos = [long]0; $rest = ''
-  # F25.7: a gyermek kimenete soronként, maszkolva, élőben látszik (nem csak 30 mp-es életjel); a napló folyamatosan íródik
-  $show = { foreach ($l in @(Read-NewLines $log ([ref]$pos) ([ref]$rest))) { $m = Mask-Line $l; if ($m.Length -gt 220) { $m = $m.Substring(0, 220) + '…' }; Write-Host ("    │ {0,5}s {1}" -f [int]$sw.Elapsed.TotalSeconds, $m); $script:LastOut = $sw.Elapsed.TotalSeconds } }
-  $script:LastOut = 0
-  while (-not $p.WaitForExit(2000)) {
-    & $show
-    try { [IO.File]::WriteAllText($script:Heartbeat, (@{ at = (Get-Date).ToString('s'); step = $name; elapsed = [int]$sw.Elapsed.TotalSeconds; last_out = [int]$script:LastOut } | ConvertTo-Json -Compress)) } catch {}
-    if ($sw.Elapsed.TotalSeconds -ge $TimeoutSec) {
-      # F27: korlátos leállítás – a taskkill sem várhat korlátlanul; utána a saját fa maradékát egyenként állítjuk le
-      $tk = Start-Process -FilePath 'taskkill.exe' -ArgumentList "/PID $($p.Id) /T /F" -PassThru -WindowStyle Hidden
-      if (-not $tk.WaitForExit(30000)) { try { $tk.Kill() } catch {} ; Write-Host '    taskkill 30 mp alatt nem végzett – folyamatonkénti leállítás' -ForegroundColor Yellow }
-      try { if (-not $p.HasExited) { $p.Kill() } } catch {}
-      Mask-File $log
-      Add-Content -Path $log -Encoding UTF8 -Value "IDŐTÚLLÉPÉS: $TimeoutSec mp után a futtató leállította (csak a saját folyamatfát)"
-      Write-Host "    IDŐTÚLLÉPÉS ($TimeoutSec mp) – $name · utolsó kimenet $([int]$script:LastOut) mp-nél: $(Last-Line $log)" -ForegroundColor Red; return 124
-    }
-    if ($sw.Elapsed.TotalSeconds -ge $next) { if (($sw.Elapsed.TotalSeconds - $script:LastOut) -ge 30) { Write-Host ("    … {0,4} mp · nincs új kimenet 30 mp óta · időkorlát {1} mp" -f [int]$sw.Elapsed.TotalSeconds, $TimeoutSec) }; $next += 30 }
+  $script:LastOut = 0; $script:QuietNext = 30
+  $tick = {
+    param($el, $lastOut, $lastLine)
+    $script:LastOut = $lastOut
+    try { [IO.File]::WriteAllText($script:Heartbeat, (@{ at = (Get-Date).ToString('s'); step = $name; group = $script:CurGroup; elapsed = $el; last_out = $lastOut; last_line = [VkProc.LogTools]::MaskLine("$lastLine"); remaining_groups = $script:Remaining } | ConvertTo-Json -Compress)) } catch {}
+    if ($el -ge $script:QuietNext) { $script:QuietNext = $el + 30; if (($el - $lastOut) -ge 30) { Write-Host ("    … {0,4} mp · nincs új kimenet 30 mp óta · időkorlát {1} mp · utolsó: {2}" -f $el, $TimeoutSec, (Last-Line $log)) -ForegroundColor DarkGray } }
   }
-  $p.WaitForExit(); & $show; if ($rest.Trim()) { Write-Host ("    │ {0}" -f (Mask-Line $rest)) }
-  $rc = $p.ExitCode; Mask-File $log; return $rc
+  $r = Invoke-VkSupervised $name $cmdline (Get-Location).Path $log $TimeoutSec -OnTick $tick
+  if ($r.Status -eq 'TIMEOUT') {
+    $script:GroupTimedOut = $true
+    Add-Content -Path $log -Encoding UTF8 -Value "IDŐTÚLLÉPÉS: $TimeoutSec mp után a futtató leállította (csak a saját folyamatfát; leállítás $($r.KillSec) mp, maradék $($r.Remaining))"
+    Write-Host "    IDŐTÚLLÉPÉS ($TimeoutSec mp) – $name · utolsó kimenet $($r.LastOutSec) mp-nél: $(Last-Line $log) · leállítás $($r.KillSec) mp alatt" -ForegroundColor Red
+  } elseif ($r.Orphans) { Write-Host "    (${name}: a fő folyamat után $($r.Orphans) saját árva folyamat leállítva)" -ForegroundColor DarkGray }
+  return $r.ExitCode
 }
 function Capture([string]$cmdline) {
-  $tmp = Join-Path $Base ("cap-" + [guid]::NewGuid().ToString('N') + '.tmp')
-  try { & cmd.exe /d /s /c "`"($cmdline) > `"$tmp`" 2>nul`""; $rc = $LASTEXITCODE; $t = if (Test-Path $tmp) { [IO.File]::ReadAllText($tmp) } else { '' }; return @($rc, $t) }
-  finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+  # F28: pipe nélkül, felügyelve (a régi `& cmd.exe` a futtató összes örökölhető handle-jét továbbadta)
+  $r = Invoke-VkCapture $cmdline (Get-Location).Path 600
+  return @($r.Code, $r.Out)
 }
 $Times = New-Object System.Collections.ArrayList
 . (Join-Path $PSScriptRoot '_quickedit.ps1'); $script:QeOrig = Disable-VkQuickEdit
+$EvDir = if ($env:VK_E2E_EVIDENCE_DIR -and (Test-Path -LiteralPath $env:VK_E2E_EVIDENCE_DIR)) { $env:VK_E2E_EVIDENCE_DIR } else { $Base }   # F28: csoportrekordok + archívum (tartós)
 $script:Heartbeat = Join-Path $Base 'e2e-heartbeat.json'   # F27: életjel – a master runner csendes szakaszban ebből látja, hogy a futtató él-e
 $script:GroupNo = 0; $script:IntTotal = 0; $script:IntDone = 0; $script:LastOut = 0
 $RunStart = Get-Date
-$RunId = [guid]::NewGuid().ToString('N')   # futásazonosító: a strukturált eredmények ehhez kötöttek (nem fájl-időbélyeghez)
+$RunId = if ("$env:VK_E2E_RUN_ID_IN" -match '^[0-9a-f]{32}$') { $env:VK_E2E_RUN_ID_IN } else { [guid]::NewGuid().ToString('N') }   # F28: a master adhatja   # futásazonosító: a strukturált eredmények ehhez kötöttek (nem fájl-időbélyeghez)
 # StrictMode-biztos mezőolvasás (hiányzó JSON-mező nem kivétel)
 function JProp($o, [string]$n) { if ($null -ne $o -and $o.PSObject.Properties[$n]) { $o.$n } else { $null } }
 function Lf([string]$n) { ($n -replace '[^A-Za-z0-9]+', '_') }
+$script:DoneGroups = 0; $script:CurGroup = ''; $script:Remaining = 0; $script:GroupTimedOut = $false
+# F28: stabil csoportazonosítók a katalógusból (e2e-groups.mjs); a katalógus a teljes tervet adja (NOT_RUN-hoz)
+$script:Catalog = @(); $script:CatalogCount = 0
+function Group-Id([string]$n) { foreach ($g in $script:Catalog) { if (($g.name -match '^/.*/$' -and $n -match $g.name.Trim('/')) -or $g.name -eq $n) { return $g.id } }; return (Lf $n) }
+function Rec-Group([string]$name, [string]$status, [int]$sec = 0) {   # F28: atomi csoportrekord (SKIP/BLOCKED is – a végső jelentés ne NOT_RUN-nak mutassa)
+  $glog = Join-Path $Logs ("e2e-" + (Lf $name) + '.log')
+  $r = Capture "node scripts/vk-test-env/e2e-groups.mjs record --dir=`"$EvDir`" --run-id=$RunId --commit=$Head --name=`"$name`" --status=$status --sec=$sec --exit=$(if ($status -eq 'PASS') { 0 } else { 1 }) --log=`"$glog`""
+  if ($r[0] -ne 0) { Write-Host "    FIGYELEM: a csoportrekord nem íródott ki ($("$($r[1])".Trim()))" -ForegroundColor Yellow }
+}
 $script:UatKeep = @('F8 szintetikus v0.6 csomag (valodi pipeline)')   # UAT-ban is kell: a szakértői köteg forrása
 function Step([string]$name, [scriptblock]$body, [switch]$Independent, [string]$DependsOn) {
   # -Independent: önálló, izolált fixture-ű tesztcsoport – egy másik TESZTcsoport hibája nem hagyja ki,
@@ -122,22 +123,37 @@ function Step([string]$name, [scriptblock]$body, [switch]$Independent, [string]$
   # -Uat: tulajdonosi elfogadási mód – a stack, a migrációk, a fiókok és az alkalmazás elindul, az automatizált
   # tesztcsoportok (ezeket a master runner már lefuttatta) NEM futnak; az eredményük nem PASS, hanem „UAT mód – nem futott”.
   if ($Uat -and $Independent -and $name -notin $script:UatKeep) { [void]$Results.Add(@($name, 'UAT mód – nem futott')); return }
-  if ($script:InfraFailed -or ($script:Failed -and -not $Independent)) { [void]$Results.Add(@($name, 'SKIP (előfeltétel-hiba)')); Write-Host ("{0,-58} SKIP" -f $name); return }
-  $script:GroupNo++; $np = @($Results | Where-Object { $_[1] -ne 'PASS' }).Count
+  if ($script:InfraFailed -or ($script:Failed -and -not $Independent)) { [void]$Results.Add(@($name, 'SKIP (előfeltétel-hiba)')); Rec-Group $name 'SKIP'; Write-Host ("{0,-58} SKIP" -f $name); return }
+  $script:GroupNo++; $np = @($Results | Where-Object { $_[1] -notmatch '^(PASS|REUSED)' }).Count
+  $script:Remaining = [Math]::Max(0, $script:CatalogCount - $script:DoneGroups)
   $left = if ($script:IntTotal) { " · integrált csomag $($script:IntDone + 1)/$($script:IntTotal), hátra $($script:IntTotal - $script:IntDone - 1)" } else { '' }
-  Write-Host ("▶ #{0} {1} · eddig {2} PASS / {3} nem PASS · eltelt {4:mm\:ss}{5}" -f $script:GroupNo, $name, (@($Results).Count - $np), $np, ((Get-Date) - $RunStart), $left) -ForegroundColor Cyan
+  Write-Host ("▶ #{0} {1} · eddig {2} PASS / {3} nem PASS · hátra kb. {6}/{7} csoport · eltelt {4:hh\:mm\:ss}{5}" -f $script:GroupNo, $name, (@($Results).Count - $np), $np, ((Get-Date) - $RunStart), $left, $script:Remaining, $script:CatalogCount) -ForegroundColor Cyan
   # -DependsOn: a függő tesztcsoport csak az előfeltétel tényleges PASS-a után fut; különben BLOCKED_DEPENDENCY (nem PASS,
   # és nem önálló alkalmazáshiba – a jelentés külön mutatja)
   if ($DependsOn) {
     $dep = @($Results | Where-Object { $_[0] -eq $DependsOn } | Select-Object -Last 1)
-    if (-not $dep.Count -or $dep[0][1] -ne 'PASS') {
-      $script:Blocked = $true; [void]$Results.Add(@($name, "BLOCKED_DEPENDENCY – előfeltétel nem PASS: $DependsOn")); Write-Host ("{0,-58} BLOCKED_DEPENDENCY ({1})" -f $name, $DependsOn) -ForegroundColor Yellow; return
+    if (-not $dep.Count -or $dep[0][1] -notin 'PASS', 'REUSED') {
+      $script:Blocked = $true; [void]$Results.Add(@($name, "BLOCKED_DEPENDENCY – előfeltétel nem PASS: $DependsOn")); Rec-Group $name 'BLOCKED'; Write-Host ("{0,-58} BLOCKED_DEPENDENCY ({1})" -f $name, $DependsOn) -ForegroundColor Yellow; return
     }
   }
+  # F28: -Only – a kiválasztáson kívüli TESZTcsoport nem fut (NOT_RUN); az infrastruktúra mindig fut
+  $gid = Group-Id $name
+  if (@($Only).Count -and $Independent -and $gid -notin $Only) { [void]$Results.Add(@($name, 'NOT_RUN (kiválasztáson kívül)')); Write-Host ("{0,-58} NOT_RUN (kiválasztáson kívül)" -f $name) -ForegroundColor DarkGray; return }
+  # F28: bizonyítékalapú újrafelhasználás – csak azonos ujjlenyomatú, sértetlen, belsőleg tiszta korábbi PASS (e2e-groups.mjs)
+  if ($Independent -and -not $NoReuse -and -not $Fresh) {
+    $d = Capture "node scripts/vk-test-env/e2e-groups.mjs reuse --dir=`"$EvDir`" --run-id=$RunId --commit=$Head --name=`"$name`""
+    if ($d[0] -eq 0) { [void]$Results.Add(@($name, 'REUSED')); $script:DoneGroups++; Write-Host ("{0,-58} REUSED – {1}" -f $name, ("$($d[1])".Trim() -split "`t" | Select-Object -Skip 1) -join ' · ') -ForegroundColor Green; return }
+  }
+  $script:CurGroup = $name; $script:GroupTimedOut = $false
   $ok = $false; $why = ''; Write-Host ("== {0}  ({1})" -f $name, (Get-Date).ToString('HH:mm:ss')) -ForegroundColor Cyan
   $sw = [Diagnostics.Stopwatch]::StartNew()
   try { $ok = [bool](& $body) } catch { $why = $_.Exception.Message }
-  $res = if ($ok) { 'PASS' } elseif ($why) { "FAIL – $why" } else { 'FAIL' }
+  $res = if ($script:GroupTimedOut) { 'TIMEOUT' } elseif ($ok) { 'PASS' } elseif ($why) { "FAIL – $why" } else { 'FAIL' }
+  if ($script:GroupTimedOut) { $ok = $false }
+  # F28: atomi csoportrekord azonnal a csoport után (a későbbi megszakítás nem semmisíti meg)
+  $st = if ($res -match '^(PASS|TIMEOUT)') { $Matches[1] } else { 'FAIL' }
+  Rec-Group $name $st ([int]$sw.Elapsed.TotalSeconds)
+  $script:DoneGroups++
   [void]$Times.Add(("- {0}: {1} mp" -f $name, [int]$sw.Elapsed.TotalSeconds))
   [void]$Results.Add(@($name, $res)); Write-Host ("{0,-58} {1}  ({2} mp)" -f $name, $res, [int]$sw.Elapsed.TotalSeconds)
   if (-not $ok) {
@@ -161,11 +177,17 @@ function Run-Step([string]$name, [string]$cmdline, [int]$TimeoutSec = 900) {
 }
 # ---- folytathatóság: csak azonos commit + ugyanaz a (még futó) saját DB-konténer esetén ----
 $StatePath = Join-Path $Base 'e2e-state.json'
-$Head = (& git -C $Root rev-parse HEAD 2>$null)
+$Head = (Invoke-VkCapture "git -C `"$Root`" rev-parse HEAD" $Root 60).Out.Trim()   # F28: felügyelt, pipe nélkül
 Set-Location $Root
 $ScopeR = Capture 'node scripts/vk-release/evidence-scope.mjs e2e'; $Scope = if ($ScopeR[0] -eq 0) { "$($ScopeR[1])".Trim() } else { 'e2e:unknown' }
 $State = $null; $Resumed = New-Object System.Collections.ArrayList
 $env:VK_E2E_RUN_ID = $RunId; $env:VK_E2E_COMMIT = $Head; $env:VK_E2E_SCOPE = $Scope
+$cat = Capture 'node scripts/vk-test-env/e2e-groups.mjs catalog'
+if ($cat[0] -ne 0) { Write-Host 'HIBA: a tesztcsoport-katalógus nem olvasható (e2e-groups.mjs)' -ForegroundColor Red; exit 2 }
+$script:Catalog = @("$($cat[1])" | ConvertFrom-Json); $script:CatalogCount = $script:Catalog.Count
+$bad = @($Only | Where-Object { $_ -and $_ -notin @($script:Catalog | ForEach-Object { $_.id }) })
+if ($bad.Count) { Write-Host "HIBA: ismeretlen csoportazonosító(k) az -Only-ban: $($bad -join ', ')" -ForegroundColor Red; exit 2 }
+Write-Host ("Futás {0} · katalógus: {1} csoport{2}{3}" -f $RunId, $script:CatalogCount, $(if (@($Only).Count) { " · csak: $($Only -join ', ')" } else { '' }), $(if ($NoReuse -or $Fresh) { ' · újrafelhasználás KI' } else { ' · bizonyítékalapú újrafelhasználás BE' }))
 function Db-ContainerId { $r = Capture "docker inspect -f `"{{.Id}}`" supabase_db_$ProjectId"; if ($r[0] -eq 0) { $r[1].Trim() } else { '' } }
 function Save-State { $script:State | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 $StatePath }
 function Resumable([string]$name, [scriptblock]$body) {
@@ -211,7 +233,7 @@ function Invoke-Uat {
   Write-Host "Jegyzőkönyv: $(Join-Path $Base 'uat-report.md')"
   if (-not $accepted) { $script:Blocked = $true }
 }
-function Exec-Git([string[]]$a) { $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; try { (& git @a 2>&1 | Out-String) } finally { $ErrorActionPreference = $prev } }
+function Exec-Git([string[]]$a) { $cl = 'git ' + (($a | ForEach-Object { if ($_ -match '[\s"]') { '"' + $_ + '"' } else { $_ } }) -join ' '); $r = Invoke-VkCapture $cl $Root 120; "$($r.Out)$($r.Err)" }   # F28: felügyelt
 function Load-Creds { Get-Content (Join-Path $Base 'credentials.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json }
 $SecretEnv = 'VK_TEST_DB_URL', 'VK_TEST_ANON_KEY', 'VK_TEST_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
   'E2E_EMPLOYER_EMAIL', 'E2E_EMPLOYER_PASSWORD', 'E2E_EMPLOYER2_EMAIL', 'E2E_EMPLOYER2_PASSWORD', 'E2E_ADMIN_EMAIL', 'E2E_ADMIN_PASSWORD'
@@ -315,12 +337,12 @@ try {
       # a build a HELYI stack nyilvános adataival készül (NEXT_PUBLIC_* beégetve); időmérés külön lépésként a naplóban
       $bw = [Diagnostics.Stopwatch]::StartNew()
       $rc = Run-Cmd 'next-build' 'npx --no-install next build' 1800
-      & git -C $Root checkout -- next-env.d.ts 2>$null | Out-Null   # a build ne hagyja piszkosan (a *.tsbuildinfo nem követett)
+      [void](Invoke-VkCapture "git -C `"$Root`" checkout -- next-env.d.ts" $Root 60)   # a build ne hagyja piszkosan (felügyelt)
       [void]$Times.Add(("- next build (E2E, helyi stack): {0} mp" -f [int]$bw.Elapsed.TotalSeconds))
       if ($rc -ne 0) { throw 'next build hiba – lásd logs\e2e-next-build.log' }
     }
     $log = Join-Path $Logs 'e2e-next-dev.log'
-    $script:Dev = Start-Process -FilePath 'cmd.exe' -ArgumentList "/d /s /c `"npx --no-install next $Mode -p $($script:DevPort) > `"$log`" 2>&1`"" -PassThru -WindowStyle Hidden
+    $script:Dev = Start-VkProc "npx --no-install next $Mode -p $($script:DevPort)" $Root $log 0   # F28: saját job – a leállítás a teljes fát éri
     $ok = $false
     for ($i = 0; $i -lt 90; $i++) {
       Start-Sleep -Seconds 3
@@ -456,7 +478,7 @@ try {
 } catch {
   $Failed = $true; Write-Host "MEGSZAKÍTVA: $($_.Exception.Message)" -ForegroundColor Red
 } finally {
-  if ($Dev -and -not $Dev.HasExited) { & taskkill.exe /PID $Dev.Id /T /F 2>$null | Out-Null }   # csak a saját folyamatfa
+  if ($script:Dev) { try { $script:Dev.Kill('futás vége'); [void]$script:Dev.WaitGone(30000) } finally { $script:Dev.Dispose() } }   # csak a saját job (korlátos)
   foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'VK_E2E_RUN_ID', 'VK_E2E_COMMIT', 'VK_E2E_SCOPE', 'E2E_TIMEOUT_SCALE', 'VK_HTTP_GATE', 'VK_CHROMIUM_PATH', 'NEXT_PUBLIC_SITE_URL', 'RATE_LIMIT_ENV', 'VK_APP_URL')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
   if ($StackUp -and -not $Keep -and -not $Failed) { Remove-Item -Force -ErrorAction SilentlyContinue $StatePath }   # leállított stackre nem lehet folytatni
   if ($StackUp -and $Failed -and -not $Keep) {
@@ -465,7 +487,7 @@ try {
   } elseif ($StackUp -and -not $Keep) {   # a CLI a project_id alapján csak a saját konténereket/volumeneket kezeli; --all SOHA
     [void](Run-Cmd 'stop' "$SB stop --project-id $ProjectId --no-backup --workdir `"$Stack`"")
   }
-  $commit = (& git -C $Root rev-parse HEAD 2>$null)
+  $commit = (Invoke-VkCapture "git -C `"$Root`" rev-parse HEAD" $Root 60).Out.Trim()
   $lines = @('# Védett Karrier – böngészős E2E (natív Windows, helyi Docker)', '', "Futás: $((Get-Date).ToUniversalTime().ToString('s'))Z  ·  commit: $commit", "Futásazonosító: $RunId  ·  kezdés: $($RunStart.ToUniversalTime().ToString('s'))Z", "Hatókör: $Scope", '',
     'Cél: helyi Docker (nem hosztolt; production-bizonyítékként nem fogadható el) · bizonyítékkategória: LOCAL-DOCKER-E2E', '',
     '| Lépés | Eredmény |', '|---|---|') + ($Results | ForEach-Object { "| $($_[0]) | $($_[1]) |" }) + @('',
@@ -509,7 +531,11 @@ try {
     $nd = Join-Path $Logs 'e2e-next-dev.log'
     if (Test-Path $nd) { Mask-File $nd; $lines += @('', '## next dev napló (utolsó releváns sorok, maszkolva)', '') + @(Get-Content $nd -Tail 400 -Encoding UTF8 | Where-Object { $_ -match 'rror|Unhandled|failed|GET /|POST /' } | Select-Object -Last 25 | ForEach-Object { "    $_" }) }
   }
-  $lines | Set-Content -Encoding UTF8 (Join-Path $Base 'e2e-report.md')
+  # F28: végső, katalógusalapú jelentés (a futás minden csoportja: PASS/REUSED/FAIL/TIMEOUT/BLOCKED/SKIP/NOT_RUN)
+  $fin = Capture "node scripts/vk-test-env/e2e-groups.mjs report --dir=`"$EvDir`" --run-id=$RunId --out=`"$(Join-Path $Base 'e2e-final.json')`" --md=`"$(Join-Path $Base 'e2e-final.md')`""
+  $lines += @('', '## Végső csoportjelentés (e2e-final.json / e2e-final.md)', '', "$($fin[1])".Trim())
+  if ($fin[0] -ne 0 -and -not $Uat) { $script:Failed = $true; $Failed = $true }   # nem szigorú teljes PASS → nem lehet 0 a kilépési kód
+$lines | Set-Content -Encoding UTF8 (Join-Path $Base 'e2e-report.md')
   if ($Failed) {
     # Egyetlen maszkolt diagnosztikai csomag: jelentés, maszkolt naplók, results.json, képernyőképek (szintetikus adatok).
     # SOHA: credentials.local.json, .env*, kulcs, jelszó.

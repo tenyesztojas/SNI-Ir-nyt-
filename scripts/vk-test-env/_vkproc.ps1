@@ -87,7 +87,10 @@ namespace VkProc {
 
     /// cmdline: a teljes parancssor (pl. cmd.exe /d /s /c "..."); a kimenet (stdout+stderr) a log fájlba megy; stdin = NUL.
     /// timeoutMs > 0: a határidőt egy időzítőszál kényszeríti ki (a hívó szálától függetlenül). append: a naplót folytatja.
-    public static Supervisor Start(string cmdline, string cwd, string logPath, int timeoutMs, bool append) {
+    public static Supervisor Start(string cmdline, string cwd, string logPath, int timeoutMs, bool append) { return Start(cmdline, cwd, logPath, null, timeoutMs, append); }
+
+    /// errPath != null: a stderr külön fájlba megy (a stdout a logPath-ba).
+    public static Supervisor Start(string cmdline, string cwd, string logPath, string errPath, int timeoutMs, bool append) {
       Supervisor s = new Supervisor(); s.LogPath = logPath;
       s.job = CreateJobObject(IntPtr.Zero, null); Check(s.job != IntPtr.Zero, "CreateJobObject");
       EXT_LIMIT lim = new EXT_LIMIT(); lim.Basic.LimitFlags = KILL_ON_JOB_CLOSE;   // nincs BREAKAWAY_OK: a gyermek nem léphet ki
@@ -99,16 +102,22 @@ namespace VkProc {
       IntPtr hLog = append ? CreateFile(logPath, FILE_APPEND_DATA | SYNCHRONIZE, SHARE_ALL, ref sa, OPEN_ALWAYS, 0x80, IntPtr.Zero)
                            : CreateFile(logPath, GENERIC_WRITE, SHARE_ALL, ref sa, CREATE_ALWAYS, 0x80, IntPtr.Zero);
       if (hLog == (IntPtr)(-1)) { CloseHandle(hNul); Check(false, "CreateFile log"); }
+      IntPtr hErr = hLog;
+      if (errPath != null) {
+        hErr = CreateFile(errPath, GENERIC_WRITE, SHARE_ALL, ref sa, CREATE_ALWAYS, 0x80, IntPtr.Zero);
+        if (hErr == (IntPtr)(-1)) { CloseHandle(hNul); CloseHandle(hLog); Check(false, "CreateFile err"); }
+      }
+      int nh = errPath != null ? 3 : 2;
 
       IntPtr size = IntPtr.Zero; InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref size);
-      IntPtr attrs = Marshal.AllocHGlobal(size); IntPtr handles = Marshal.AllocHGlobal(IntPtr.Size * 2);
+      IntPtr attrs = Marshal.AllocHGlobal(size); IntPtr handles = Marshal.AllocHGlobal(IntPtr.Size * 3);
       try {
         Check(InitializeProcThreadAttributeList(attrs, 1, 0, ref size), "InitializeProcThreadAttributeList");
-        Marshal.WriteIntPtr(handles, 0, hNul); Marshal.WriteIntPtr(handles, IntPtr.Size, hLog);
-        // CSAK ez a két handle öröklődik (a hívó többi örökölhető handle-je – pl. a master pipe-ja – NEM)
-        Check(UpdateProcThreadAttribute(attrs, 0, HANDLE_LIST, handles, (IntPtr)(IntPtr.Size * 2), IntPtr.Zero, IntPtr.Zero), "UpdateProcThreadAttribute");
+        Marshal.WriteIntPtr(handles, 0, hNul); Marshal.WriteIntPtr(handles, IntPtr.Size, hLog); if (nh == 3) Marshal.WriteIntPtr(handles, IntPtr.Size * 2, hErr);
+        // CSAK ezek a handle-ök öröklődnek (a hívó többi örökölhető handle-je – pl. a master pipe-ja – NEM)
+        Check(UpdateProcThreadAttribute(attrs, 0, HANDLE_LIST, handles, (IntPtr)(IntPtr.Size * nh), IntPtr.Zero, IntPtr.Zero), "UpdateProcThreadAttribute");
         STARTUPINFOEX si = new STARTUPINFOEX(); si.StartupInfo.cb = Marshal.SizeOf(typeof(STARTUPINFOEX)); si.lpAttributeList = attrs;
-        si.StartupInfo.dwFlags = (int)STARTF_USESTDHANDLES; si.StartupInfo.hStdInput = hNul; si.StartupInfo.hStdOutput = hLog; si.StartupInfo.hStdError = hLog;
+        si.StartupInfo.dwFlags = (int)STARTF_USESTDHANDLES; si.StartupInfo.hStdInput = hNul; si.StartupInfo.hStdOutput = hLog; si.StartupInfo.hStdError = hErr;
         PROCESS_INFORMATION pi;
         bool ok = CreateProcess(null, new StringBuilder(cmdline), IntPtr.Zero, IntPtr.Zero, true,
           CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, IntPtr.Zero, cwd, ref si, out pi);
@@ -120,7 +129,7 @@ namespace VkProc {
         ResumeThread(s.thread);
       } finally {
         DeleteProcThreadAttributeList(attrs); Marshal.FreeHGlobal(attrs); Marshal.FreeHGlobal(handles);
-        CloseHandle(hNul); CloseHandle(hLog);   // a szülő nem tartja nyitva a naplót – csak a job folyamatai
+        CloseHandle(hNul); CloseHandle(hLog); if (nh == 3) CloseHandle(hErr);   // a szülő nem tartja nyitva a naplót – csak a job folyamatai
       }
       if (timeoutMs > 0) s.deadlineTimer = new Timer(delegate { s.Kill("időtúllépés"); }, null, timeoutMs, Timeout.Infinite);
       return s;
@@ -255,19 +264,19 @@ function Show-VkNew($Sup, [ref]$Pos, [ref]$Rest, [int]$MaxBytes = 65536, [int]$M
 # Egy parancs teljes, korlátos felügyelete. Visszaad: objektum (ExitCode, Status PASS/FAIL/TIMEOUT, ElapsedSec, Orphans, KillSec, LastLine).
 # A határidőt az időzítőszál kényszeríti ki; ez a ciklus csak megjelenít és életjelet ír – ha bármi miatt lassú, a határidő akkor is érvényes.
 function Invoke-VkSupervised([string]$Name, [string]$CmdLine, [string]$Cwd, [string]$Log, [int]$TimeoutSec, [scriptblock]$OnTick = $null,
-                             [int]$KillWaitSec = 30, [int]$OrphanGraceSec = 10, [int]$MaxLogBytes = 67108864, [switch]$Quiet) {
+                             [int]$KillWaitSec = 30, [int]$OrphanGraceSec = 10, [int]$MaxLogBytes = 67108864, [string]$Prefix = '    │', [switch]$Quiet) {
   $sup = Start-VkProc $CmdLine $Cwd $Log $TimeoutSec
   $pos = [long]0; $rest = ''; $lastOutSec = 0; $lastLine = ''
   try {
     while (-not $sup.WaitExit(1000)) {
-      if (-not $Quiet) { $r = Show-VkNew $sup ([ref]$pos) ([ref]$rest); if ($r.Count) { $lastOutSec = [int]($sup.ElapsedMs / 1000); if ($r.Last) { $lastLine = $r.Last } } }
+      if (-not $Quiet) { $r = Show-VkNew $sup ([ref]$pos) ([ref]$rest) -Prefix $Prefix; if ($r.Count) { $lastOutSec = [int]($sup.ElapsedMs / 1000); if ($r.Last) { $lastLine = $r.Last } } }
       if ($OnTick) { try { & $OnTick ([int]($sup.ElapsedMs / 1000)) $lastOutSec $lastLine } catch {} }
       # tartalék: ha az időzítőszál valamiért nem ért volna célba, a ciklus is leállít (a korlát kétszeresen kikényszerített)
       if ($TimeoutSec -gt 0 -and $sup.ElapsedMs -ge ($TimeoutSec * 1000 + 5000)) { $sup.Kill('időtúllépés') }
     }
     $orphans = 0
     if ($sup.KillAtMs -ge 0) { $left = $sup.WaitGone($KillWaitSec * 1000) } else { $orphans = $sup.Finish($OrphanGraceSec * 1000, $KillWaitSec * 1000); $left = $sup.ActiveProcesses }
-    if (-not $Quiet) { [void](Show-VkNew $sup ([ref]$pos) ([ref]$rest) 1048576 200) }
+    if (-not $Quiet) { [void](Show-VkNew $sup ([ref]$pos) ([ref]$rest) 1048576 200 $Prefix) }
     $killSec = if ($sup.KillAtMs -ge 0) { [math]::Round(($sup.ElapsedMs - $sup.KillAtMs) / 1000, 1) } else { 0 }
     $status = if ($sup.TimedOut) { 'TIMEOUT' } elseif ($sup.ExitCode -eq 0) { 'PASS' } else { 'FAIL' }
     $code = if ($sup.TimedOut) { 124 } else { $sup.ExitCode }
@@ -277,4 +286,23 @@ function Invoke-VkSupervised([string]$Name, [string]$CmdLine, [string]$Cwd, [str
     $sup.Dispose()
     try { [void][VkProc.LogTools]::MaskFile($Log, $MaxLogBytes) } catch { Write-Host "    (napló-maszkolás sikertelen: $($_.Exception.Message))" -ForegroundColor Yellow }
   }
+}
+
+# Rövid natív parancs kimenettel (stdout és stderr külön), pipe nélkül: a kimenetet egy unoka sem tarthatja nyitva.
+# Visszaad: [pscustomobject] Code/Out/Err (a régi Exec-tel azonos alakban). Időtúllépés: Code 124.
+function Invoke-VkCapture([string]$CmdLine, [string]$Cwd, [int]$TimeoutSec = 120, [int]$OrphanGraceSec = 3) {
+  $id = [guid]::NewGuid().ToString('N'); $tmpDir = [IO.Path]::GetTempPath()
+  $out = Join-Path $tmpDir "vkcap-$id.out"; $err = Join-Path $tmpDir "vkcap-$id.err"
+  $sup = $null
+  try {
+    $sup = [VkProc.Supervisor]::Start("cmd.exe /d /s /c `"$CmdLine`"", $(if ($Cwd) { $Cwd } else { (Get-Location).Path }), $out, $err, [Math]::Max(1, $TimeoutSec) * 1000, $false)
+    while (-not $sup.WaitExit(500)) { }
+    if ($sup.KillAtMs -ge 0) { [void]$sup.WaitGone(15000) } else { [void]$sup.Finish($OrphanGraceSec * 1000, 15000) }
+    $code = if ($sup.TimedOut) { 124 } else { $sup.ExitCode }
+    $o = if (Test-Path -LiteralPath $out) { [IO.File]::ReadAllText($out, [Text.Encoding]::UTF8) } else { '' }
+    $e = if (Test-Path -LiteralPath $err) { [IO.File]::ReadAllText($err, [Text.Encoding]::UTF8) } else { '' }
+    if ($sup.TimedOut) { $e = "időtúllépés ($TimeoutSec mp): $CmdLine`n$e" }
+    [pscustomobject]@{ Code = $code; Out = $o; Err = $e }
+  } catch { [pscustomobject]@{ Code = 127; Out = ''; Err = "nem indítható: $($_.Exception.Message)" } }
+  finally { if ($sup) { $sup.Dispose() }; Remove-Item -LiteralPath $out, $err -Force -ErrorAction SilentlyContinue }
 }

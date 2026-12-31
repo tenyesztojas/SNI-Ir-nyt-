@@ -76,6 +76,19 @@ Write-Output "inner:`$(`$r.Status)"
   $t = [IO.File]::ReadAllText((Join-Path $Tmp 'mask.log'))
   Ok ($t -notmatch 'titok' -and $t -notmatch 'eyJabc' -and $t -match '\*\*\*') 'maszkolás: jelszó és JWT nem marad a naplóban' $t
 
+  # 12. rövid parancs kimenettel (a master Exec / a futtató Capture helyett): stdout és stderr külön, kilépési kód, pipe nélkül
+  $c = Invoke-VkCapture (NodeCmd "process.stdout.write('KI-OUT');process.stderr.write('KI-ERR');process.exit(7)") $Tmp 20
+  Ok ($c.Code -eq 7 -and $c.Out -eq 'KI-OUT' -and $c.Err -eq 'KI-ERR') 'Invoke-VkCapture: stdout/stderr külön, kilépési kód' "$($c.Code) [$($c.Out)] [$($c.Err)]"
+  # 13. rövid parancs, amelynek leválasztott unokája tovább fut: a hívó nem vár rá (nincs öröklött pipe), az unoka leáll
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  $gp = Join-Path $Tmp 'cap-gc.pid'
+  $c = Invoke-VkCapture (NodeCmd "const c=require('child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{detached:true,stdio:'ignore'});require('fs').writeFileSync(String.raw``$gp``,String(c.pid));c.unref();console.log('kesz')") $Tmp 20 -OrphanGraceSec 1
+  $gpid = [int](Get-Content -LiteralPath $gp -Raw)
+  Ok ($c.Code -eq 0 -and $c.Out.Trim() -eq 'kesz' -and $sw.Elapsed.TotalSeconds -le 20 -and -not (Alive $gpid)) 'Invoke-VkCapture: leválasztott unoka nem tartja fel a hívót, és leáll' "$($c.Code) $([int]$sw.Elapsed.TotalSeconds) s, unoka él: $(Alive $gpid)"
+  # 14. rövid parancs időtúllépése
+  $sw = [Diagnostics.Stopwatch]::StartNew(); $c = Invoke-VkCapture (NodeCmd 'for(;;){}') $Tmp 2
+  Ok ($c.Code -eq 124 -and $sw.Elapsed.TotalSeconds -le 8) 'Invoke-VkCapture: időtúllépés → 124, korlátos' "$($c.Code) $([int]$sw.Elapsed.TotalSeconds) s"
+
   # 11. idegen folyamat érintetlen
   Ok (Alive $foreign.Id) 'idegen folyamat (ping) a teljes teszt után is fut' ''
 } finally {

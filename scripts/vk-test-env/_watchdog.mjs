@@ -9,6 +9,8 @@
  *    folyamatos, atomi (tmp + rename) eredménymentés. Az első sikertelenség nem íródik felül (újrapróba nem rejti el).
  */
 import { writeFileSync, renameSync, mkdirSync } from 'node:fs'
+import { Worker } from 'node:worker_threads'
+import { installPlaywrightBounds } from './_pwbounds.mjs'
 import { dirname } from 'node:path'
 
 const g = globalThis
@@ -34,7 +36,10 @@ export function atomicWriteJson(file, obj) {
 
 /** Folyamatosan mentett eredménynapló: minden eset után atomi írás; az első FAIL megmarad (`first_failure`). */
 export class ResultLog {
-  constructor(file, meta = {}) { this.file = file; this.meta = meta; this.results = []; this.firstFailure = null; this.status = 'RUNNING' }
+  constructor(file, meta = {}) {
+    this.file = file; this.meta = meta; this.results = []; this.firstFailure = null; this.status = 'RUNNING'
+    onWatchdog(() => { if (this.status === 'RUNNING') this.flush('WATCHDOG') })   // F28: a leállítás előtt az utolsó megkezdett eset is rögzül
+  }
   add(name, pass, why = '', extra = {}) {
     const r = { name, pass: !!pass, at: new Date().toISOString(), ms: W.current?.name === name ? Date.now() - W.current.at : null, ...(pass ? {} : { why: String(why).slice(0, 2000) }), ...extra }
     this.results.push(r); if (!pass && !this.firstFailure) this.firstFailure = r
@@ -59,4 +64,14 @@ if (Number.isFinite(maxSec) && maxSec > 0 && !W.timer) {
     process.exit(124)
   }, maxSec * 1000)
   W.timer.unref?.()
+  // F28: eseményhurok-független végső határidő. Ha a fő szál blokkol (szinkron kód, végtelen ciklus), a fenti időzítő nem fut le;
+  // ez a külön szál (Atomics.wait) maxSec + 30 s után szinkron WATCHDOG-sort ír és a SAJÁT folyamatot leállítja. A böngésző-
+  // gyermekeket a futtató Job Objectje / folyamatcsoportja állítja le. A szál nem tartja életben a folyamatot (unref).
+  if (!W.hard && process.env.VK_E2E_HARD_DEADLINE !== '0') {
+    const graceSec = Number(process.env.VK_E2E_HARD_GRACE_SEC ?? 30)
+    W.hard = new Worker(new URL('./_watchdog-hard.cjs', import.meta.url), { execArgv: [], workerData: { ms: (maxSec + graceSec) * 1000, pid: process.pid } })
+    W.hard.unref()
+  }
 }
+// F28: böngészőszintű korlátok (evaluate/pdf/close) – csak ha a csoport playwrightot használ
+if (!W.pw && process.env.VK_PW_BOUNDS !== '0') { W.pw = installPlaywrightBounds() }
