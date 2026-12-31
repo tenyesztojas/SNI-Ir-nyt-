@@ -205,7 +205,10 @@ try {
   $rc = Invoke-Native 'node' @($js) $tmp 60 $slog 'stream'
   $st = [IO.File]::ReadAllText($slog)
   Ok ($rc -eq 5) 'élő közvetítés: a gyermek kilépési kódja megmarad' "rc=$rc"
-  Ok (($st -match 'sor 1') -and ($st -match 'sor 4') -and ($st -match '\[stderr\] hiba-sor')) 'élő közvetítés: stdout és stderr soronként a naplóban'
+  # F28: a Job Object-felügyelő pipe nélkül, ugyanabba a fájlba irányítja a stdout-ot és a stderr-t (a pipe-lánc volt a blokkolási
+  # kockázat) – a '[stderr]' előtag így nem állítható elő; helyette a stderr-sor megléte ÉS időrendi helye ellenőrzött
+  $i3 = $st.IndexOf('sor 3'); $ie = $st.IndexOf('hiba-sor'); $i4 = $st.IndexOf('sor 4')
+  Ok (($st -match 'sor 1') -and $i3 -ge 0 -and $ie -gt $i3 -and $i4 -gt $ie) 'élő közvetítés: stdout és stderr soronként, időrendben a naplóban' "sor3=$i3 stderr=$ie sor4=$i4"
   Ok (($st -notmatch 'eyJabcdefghijkl\.abcdefghijkl') -and ($st -match 'eyJ\*\*\*')) 'élő közvetítés: a token maszkolva (napló és konzol)'
   if ($env:OS -eq 'Windows_NT') {
     [IO.File]::WriteAllText($js, "setTimeout(()=>{},20000)", $Utf8)
