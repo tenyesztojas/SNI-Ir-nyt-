@@ -72,10 +72,14 @@ működik; regressziós teszt (javítás nélkül FAIL, vele PASS).
 **Eredmény (LINUX-LOCAL):** 13/13 egység PASS – 425 PASS, 0 FAIL, 0 SKIP, 50 N/A (12 forgatókönyv × desktop + mobil,
 egységenként 28–58 s, összesen kb. 10 perc). Az 50 N/A kizárólag dokumentált üzleti feltétel: a 80% alatti kitöltöttségű
 munkakör nem aktiválható, ezért lehetőség sem hozható létre hozzá (`labor`, `gyartosor`, `bolt`, `takaritas`, `ures`;
-az aktiválás tiltását a 11., a lehetőség tiltását a 19. lépés PASS-ként ellenőrzi). A globális negatív egység a Linux
-CI-n egyszer mobilon elbukott (az elutasított mentés hibajelzése 15 s-on belül nem jelent meg); helyben 7/7 futás PASS,
-nem reprodukálható. Újrapróbálás helyett: a süti-sáv rendezése a lépés előtt (az F30.1 gyökéroka ugyanígy érintheti az új
-kontextust) és részletes hibadiagnosztika (átírt kérés, POST-válaszok, kijelölt rádió, kártyaszöveg).
+az aktiválás tiltását a 11., a lehetőség tiltását a 19. lépés PASS-ként ellenőrzi). A globális negatív egység („szerverművelet-paraméter átírása”) a Linux CI-n
+időnként elbukott (az elutasított mentés hibajelzése nem jelent meg), helyben 13/13 futás PASS (egy magon is).
+**Gyökérok – tesztszinkron (versenyhelyzet):** a varázsló lépésváltáskor a háttérben elmenti az aktuális lépést
+(`saveWizardStep`, törzsében szintén a munkakör-azonosítóval). Lassú gépen ez a kérés az átírás telepítése UTÁN indult: az
+átírás és a válaszvárakozás ezt fogta meg (a szerver csendben elutasította – hibajelzés nélkül), nem a dimenziómentést.
+A termék helyesen viselkedett (a másik munkáltató munkakörébe nem írt). **Javítás:** a lépésmentést az átírás előtt
+bevárjuk, és csak a dimenziómentés (aldimenzió-kódot tartalmazó kérés) válasza számít; a hibadiagnosztika (átírt kérés,
+válaszok, kijelölt rádió, kártyaszöveg) az első sorban jelenik meg. Követelmény nem lazult.
 
 ## 4. F30.4 – 2 NOT_RUN és 8 SKIP
 
@@ -135,7 +139,7 @@ ref-e2e-v06, onet) és minden más, amelynek bemenete változott.
 | Ellenőrzés | Szint | Eredmény |
 |---|---|---|
 | Teljes friss regresszió (20cdc13, PG 17.6.1.127 paritás) | LINUX-LOCAL | 60 csoport; 2667 PASS, 0 FAIL, 2 SKIP (privát referenciacsomag helyben nincs), 50 N/A, 3 WARN (B-11) |
-| F12 egységenként, a végső kódon (e145792) | LINUX-LOCAL | 13/13 egység PASS – 425 PASS, 0 FAIL, 0 SKIP, 50 N/A; ideiglenes fájl nem maradt |
+| F12 egységenként, a végső kódon (6d3a4dd) | LINUX-LOCAL | 13/13 egység PASS – 425 PASS, 0 FAIL, 0 SKIP, 50 N/A; ideiglenes fájl nem maradt |
 | Unit (közös manifest) | LINUX-LOCAL / WIN-CI | 1051/1051 / 1051/1051 |
 | TSC, lint, build | LINUX-LOCAL | PASS |
 | Windows CI (20cdc13, 53028235786) | WIN-CI | zöld: worktree 59/59, indító-folyamatkezelés 14/14, felügyelő 20/20, böngészőkorlátok 8/8 |
