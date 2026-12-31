@@ -18,7 +18,7 @@
  */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { atomicWrite, findGroup, fingerprint, dirtyInputs, recordHash } from './e2e-groups.mjs'
 import { caseStart } from './_watchdog.mjs'
@@ -93,6 +93,7 @@ async function main() {
       raw = existsSync(tmpRaw) ? (() => { try { return JSON.parse(readFileSync(tmpRaw, 'utf8')) } catch { return null } })() : null
       const rawText = raw ? JSON.stringify(raw, null, 2) + '\n' : null
       if (rawText) writeFileSync(rawFile, rawText)
+      rmSync(tmpRaw, { force: true })   // a gyermek ideiglenes kimenete átmásolva – nem marad hátra
       const status = unitStatus({ ...r, raw })
       rec = {
         schema: 'vk-f12-unit/1', unit, id: `f12/${unit}`, status, exit_code: r.exit, timed_out: r.timedOut, timeout_sec: UNIT_SEC,
