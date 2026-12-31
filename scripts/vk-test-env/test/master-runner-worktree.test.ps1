@@ -36,6 +36,7 @@ try {
   Set-Content (Join-Path $repo 'a.txt') 'b'; [void](Git @('-C', $repo, 'commit', '-qam', 'b')); $c2 = (Git @('-C', $repo, 'rev-parse', 'HEAD')).Out.Trim()
   $nmRepo = Join-Path $repo 'node_modules'; New-Item -ItemType Directory $nmRepo | Out-Null; Set-Content (Join-Path $nmRepo 'keep.txt') 'x'
   $script:Base = Join-Path $repo '.vk-test-env'; New-Item -ItemType Directory $script:Base | Out-Null
+  $script:Quarantined = @(); $script:QuarantineDir = $null   # mint a master 32. sora (StrictMode a felügyelő betöltése óta aktív)
   $wt = Join-Path $script:Base 'wt-master'
   $nmCount = { @(Get-ChildItem -LiteralPath $nmRepo -Force -Name).Count }
   $nmOk = { (Test-Path (Join-Path $nmRepo 'keep.txt')) -and ((& $nmCount) -eq 1) }
