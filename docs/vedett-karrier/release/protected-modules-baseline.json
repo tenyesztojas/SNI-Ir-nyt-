@@ -1,0 +1,22 @@
+{
+ "schema": "vk-protected-baseline/1",
+ "production_commit": "0a57e17a65cead2ac80b9f82a557ed6786d29d18",
+ "note": "A Védett Útvonal tesztkészletének a production 0a57e17 kódján is ismerten sikertelen tesztjei (natív iOS/Android forrásszintű ellenőrzések, RPC-szerződés). A Karrier ezeket nem érinti (a modul diffje 0). Új sikertelenség = FAIL.",
+ "known_failing": [
+  "RPC names/params match the SQL contract",
+  "__tests__/vedett-route/ios-native-oauth-callback.test.ts",
+  "a beállítás a natív háttér-figyelmeztetésre is érvényes; alapból KI, navigáció végén KI",
+  "a natív út is a meglévő speechAnnouncer dedupe-döntése UTÁN fut; QUEUE_FLUSH (nincs elavult várólista)",
+  "audio focus",
+  "authenticate regisztrálva, ASWebAuthenticationSession, csak https + saját séma",
+  "be- és kikapcsolás minden felolvasási úton",
+  "ellenőrzött init: READY csak sikeres motor + hu-HU nyelv esetén; hiányzó adat / nem támogatott nyelv -> UNAVAILABLE",
+  "leállítás felolvasás közben, erőforrások",
+  "magyar nyelvű natív hangutasítás (Android)",
+  "natív iOS oldal (forrás-szint; a fordítást az iOS Build Check végzi)",
+  "navigáció leállítása: TTS stop, szolgáltatás leállásakor shutdown",
+  "route: identity, RPC contract, no admin chain",
+  "rövid, duckolós navigációs fókusz; felolvasás után elengedve",
+  "sorrend és duplikációmentesség"
+ ]
+}

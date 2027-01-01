@@ -1,8 +1,8 @@
-# Blokkolók (2026-12-31, F30 – fejlesztési blokkoló nincs)
+# Blokkolók (2027-01-01, F31 – fejlesztési blokkoló nincs)
 
 | ID | Blokkoló | Típus | Állapot |
 |---|---|---|---|
-| B-01 | Natív Windows-Docker futás és tulajdonosi UAT az F30 RC-n | tulajdonosi futás | NYITOTT. A 19c79d1 tulajdonosi futás 3 FAIL + 2 NOT_RUN + 8 SKIP tétele azonosítva és javítva (F30_FINAL_STABILIZATION.md); az indító csak a nem igazolt csoportokat futtatja újra, teljes technikai PASS-nál az UAT automatikusan indul. |
+| B-01 | Natív Windows FAST_RELEASE_GATE PASS és tulajdonosi UAT az F31 RC-n (TECHNICAL_DEPLOY_GO feltétele) | tulajdonosi futás | NYITOTT. F31: a d897fea futás 2 FAIL csoportjának 4 belső hibája a diagnosztikai ZIP hiányában nem azonosított; a 2 INTERRUPTED környezeti (felfüggesztés/böngészőbezárás). Korábbi: A 19c79d1 tulajdonosi futás 3 FAIL + 2 NOT_RUN + 8 SKIP tétele azonosítva és javítva (F30_FINAL_STABILIZATION.md); az indító csak a nem igazolt csoportokat futtatja újra, teljes technikai PASS-nál az UAT automatikusan indul. |
 | B-17 | F38 admin TBT a tulajdonosi laptopon | teljesítmény (határeset) | RÉSZBEN KEZELVE (F29): admin-előtöltés 10 → 2; közös CPU-n a TBT mediánja −1…−28%, a maximumok jelentősen csökkentek. A maradék kb. 87% a közös keretrendszer alapköltsége (a statikus ÁSZF-en is ugyanekkora). Becslés: az alapnézet várhatóan PASS, a `?szuro=mind` határeset. FAIL esetén csak ez a csoport futtatandó újra (`-Only w4-admin-mobile`). Küszöbkalibráció: tulajdonosi döntés. |
 | B-02 | Valódi v0.6 referenciaadat és független szakértői validáció | szakmai | NYITOTT. A tulajdonosi futás a valódi v0.6 importot és a funkcionális E2E-t elvégzi (a b8b2197-ben 19/20 – az egyetlen FAIL tesztkód-hiba volt, javítva); szakértői validáció: 0 érték. |
 | B-03 | Hosztolt Supabase-bizonyíték | infrastruktúra (0 Ft) | NYITOTT; a helyi és a CI-bizonyíték nem helyettesíti. |

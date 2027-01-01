@@ -20,10 +20,23 @@ export function bounded(p, ms, what) {
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d }
 export const LIMITS = { evalMs: num(process.env.VK_PW_EVAL_MS, 90000), pdfMs: num(process.env.VK_PW_PDF_MS, 120000), closeMs: num(process.env.VK_PW_CLOSE_MS, 30000) }
 
+/** F31: lezárási (cleanup) időtúllépés – KÜLÖN státusz. A már lefutott ellenőrzések eredményét nem írja felül: nem dob kivételt,
+ *  hanem `VK_CLEANUP_FAIL` sort ír (a csoportrekord `cleanup: 'FAIL'`), a szkript pedig folytatódik, és a SAJÁT ellenőrzési
+ *  eredményével lép ki (minden böngészős szkript explicit process.exit-tel zár). Kényszerített kilépés NINCS: egy még futó
+ *  szkript idő előtti 0-s kódja hamis PASS lenne. A függő böngészőt a futtató saját folyamatfa-leállítása zárja le.
+ *  Az ellenőrzések (evaluate/pdf) továbbra is dobnak. */
+export function boundedCleanup(p, ms, what, { log = m => process.stderr.write(m + '\n') } = {}) {
+  return bounded(p, ms, what).catch(e => {
+    if (e?.code !== 'VK_TIMEOUT') throw e
+    log(`VK_CLEANUP_FAIL ${what}: ${e.message} – az üzleti eredmény megőrizve, a folyamatfát a futtató zárja le`)
+    return undefined
+  })
+}
+const CLEANUP = new Set(['page.close', 'context.close', 'browser.close'])
 function wrap(proto, name, ms, what) {
   const orig = proto?.[name]
   if (typeof orig !== 'function' || orig.__vkBounded) return false
-  const f = function (...a) { return bounded(orig.apply(this, a), ms, what) }
+  const f = CLEANUP.has(what) ? function (...a) { return boundedCleanup(orig.apply(this, a), ms, what) } : function (...a) { return bounded(orig.apply(this, a), ms, what) }
   f.__vkBounded = true; proto[name] = f; return true
 }
 

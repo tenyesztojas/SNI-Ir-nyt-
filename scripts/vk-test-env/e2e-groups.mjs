@@ -33,11 +33,15 @@ const SCOPE_APP = [...SCOPE_DB, 'app', 'components', 'lib', 'hooks', 'public', '
 const IMPLICIT = ['scripts/vk-test-env/_watchdog.mjs', 'scripts/vk-test-env/_watchdog-hard.cjs']
 const BOOKKEEPING = new Set(['VK_E2E_RUN_ID', 'VK_E2E_COMMIT', 'VK_E2E_SCOPE', 'VK_E2E_NO_REUSE'])
 export const FP_VERSION = 2   // F30: az ujjlenyomat-algoritmus változata (a rekordban fingerprint_v)
-export const STATUSES = ['PASS', 'REUSED', 'FAIL', 'TIMEOUT', 'INTERRUPTED', 'BLOCKED', 'SKIP', 'NOT_RUN', 'N/A']
+export const STATUSES = ['PASS', 'REUSED', 'FAIL', 'TIMEOUT', 'INTERRUPTED', 'BLOCKED', 'SKIP', 'NOT_RUN', 'OUT_OF_SCOPE', 'N/A']
 
 // ── katalógus: stabil azonosító, sorrend, függőség, újrafelhasználhatóság ─────────────────────────────────────────────────
 // kind: infra (mindig fut: a későbbi csoportok előfeltétele) | test. scope: db | app. producer: más csoport használja a kimenetét.
-const G = (id, name, o = {}) => ({ id, name, kind: 'test', scope: 'app', deps: [], ref: [], producer: false, ...o })
+// F31: kockázati szint (TEST_RISK_CLASSIFICATION.md): RELEASE_CRITICAL = minden kiadás előtt kötelező (FAST_RELEASE_GATE);
+// REGRESSION = CI-ben / az érintett funkció változásakor; DIAGNOSTIC = teljesítmény, környezet, teljes söprés. Infra: előfeltétel.
+// Tesztet nem törlünk: a teljes regresszió (alapmód) továbbra is MINDEN csoportot futtat.
+export const TIERS = ['RELEASE_CRITICAL', 'REGRESSION', 'DIAGNOSTIC']
+const G = (id, name, o = {}) => ({ id, name, kind: 'test', scope: 'app', deps: [], ref: [], producer: false, tier: o.kind === 'infra' ? 'INFRA' : undefined, ...o })
 export const CATALOG = [
   G('env-guard', 'env-fajl-or (nincs hosztolt Supabase a .env* fajlokban)', { kind: 'infra' }),
   G('stack', 'paritasos futtato -Keep (valtozatlan, sajat stack)', { kind: 'infra' }),
@@ -46,57 +50,57 @@ export const CATALOG = [
   G('delta-rehearsal', 'indulási delta próbafuttatás', { kind: 'infra', deps: ['db-a-stage'] }),
   G('db-delta', 'Karrier delta migrációk (apply-db)', { kind: 'infra', deps: ['delta-rehearsal'] }),
   G('employer-b', 'B munkaltato (helyi GoTrue)', { kind: 'infra', deps: ['db-delta'] }),
-  G('rls-f2', 'PostgREST/RLS (valodi API, F2)', { scope: 'db', deps: ['db-delta'] }),
-  G('ref-import-syn', 'referencia-import (szintetikus)', { scope: 'db', deps: ['db-delta'] }),
-  G('ref-v05-db', 'v0.5 referenciacsomag (helyi DB: FK, tartomany, ismetelt import)', { scope: 'db', deps: ['db-delta'], ref: ['VK_V05_FILE'], producer: true }),
-  G('ref-v06-dry', 'F8.4 valodi v0.6 csomag: import dry-run (helyi DB)', { scope: 'db', deps: ['db-delta'], ref: ['VK_V06_FILE'] }),
+  G('rls-f2', 'PostgREST/RLS (valodi API, F2)', { scope: 'db', deps: ['db-delta'], tier: 'RELEASE_CRITICAL' }),
+  G('ref-import-syn', 'referencia-import (szintetikus)', { scope: 'db', deps: ['db-delta'], tier: 'REGRESSION' }),
+  G('ref-v05-db', 'v0.5 referenciacsomag (helyi DB: FK, tartomany, ismetelt import)', { scope: 'db', deps: ['db-delta'], ref: ['VK_V05_FILE'], producer: true, tier: 'REGRESSION' }),
+  G('ref-v06-dry', 'F8.4 valodi v0.6 csomag: import dry-run (helyi DB)', { scope: 'db', deps: ['db-delta'], ref: ['VK_V06_FILE'], tier: 'REGRESSION' }),
   G('browser', /^bongeszo \(pg \+ playwright /, { kind: 'infra' }),
   G('app-server', /^next (dev|start) \(sajat folyamat/, { kind: 'infra', deps: ['db-delta', 'browser'] }),
   // F30: csak -Uat módban futnak (a tulajdonosi UAT előkészítése); technikai futásban N/A – NEM NOT_RUN (19c79d1: 2 hamis NOT_RUN)
   G('uat-roles', 'UAT: szintetikus szerepkörök (helyi)', { kind: 'infra', deps: ['app-server'], mode: 'uat' }),
   G('uat-smoke-early', 'UAT: automatikus füstpróba (minden szerepkör, valódi böngésző)', { kind: 'infra', deps: ['uat-roles'], mode: 'uat' }),
-  G('employer-desktop', 'E2E munkaltatoi folyamat (desktop)', { deps: ['app-server', 'employer-b'], reuse: false }),   // több parancsból álló csoport: mindig fut
-  G('employer-mobile', 'E2E munkaltatoi folyamat (mobile)', { deps: ['app-server', 'employer-b'], reuse: false }),
-  G('legacy-urls', 'F2 regi VedettMunka URL-ek (HTTP)', { deps: ['app-server'] }),
-  G('compass', 'E2E Karrieriranytu (asztali + mobil)', { deps: ['app-server'] }),
-  G('pref-fixture', 'preferencia-fixture (valodi trigger, ROLLBACK)', { scope: 'db', deps: ['db-delta'] }),
-  G('ref-e2e-v05', 'E2E referenciaadat (tenyleges csomag)', { deps: ['app-server', 'ref-v05-db'], ref: ['VK_V05_FILE'] }),
-  G('ref-e2e-v06', 'E2E referenciaadat (valodi v0.6 csomag: import + funkcionalis)', { deps: ['app-server'], ref: ['VK_V06_FILE'] }),
-  G('f11-f13-db', 'F11-F13 DB/RLS (valodi API)', { scope: 'db', deps: ['db-delta'] }),
-  G('f8-synthetic', 'F8 szintetikus v0.6 csomag (valodi pipeline)', { scope: 'db', deps: ['db-delta'], producer: true }),
-  G('onet', 'F25.1 O*NET 31.0 forraskompatibilitas (valodi fajl)', { scope: 'db', ref: ['VK_ONET_DIR'] }),
-  G('f9-f12-browser', 'F9-F12 bongeszo E2E (valodi CSS, axe, lablec)', { deps: ['app-server', 'f8-synthetic'] }),
-  G('f9-axe', 'F9 szakertoi felulet axe (lablec is)', { deps: ['f9-f12-browser'] }),
-  G('f8-coverage', 'F8 lefedettseg v0.5->v0.6 (szintetikus, SZINTETIKUS jelolessel)', { scope: 'db', deps: ['f8-synthetic'] }),
-  G('f8-alternatives', 'F8 alternativ jeloltek: import -> validacios koteg (DB/RLS)', { scope: 'db', deps: ['f8-synthetic'] }),
-  G('f9-validation-db', 'F9 validacio DB/RLS', { scope: 'db', deps: ['f8-synthetic'] }),
-  G('f9-workspace-db', 'F9 munkafelulet DB/RLS', { scope: 'db', deps: ['db-delta'] }),
-  G('w2-f12-f9-db', 'W2 F12 profil + F9 DB-oldali szures/tomeges DB/RLS', { scope: 'db', deps: ['db-delta'] }),
-  G('f17-f18-db', 'F17/F18 DB/RLS', { scope: 'db', deps: ['db-delta'] }),
-  G('f13-f20-db', 'F13/F20 admin DB/RLS', { scope: 'db', deps: ['db-delta'] }),
-  G('f19-pref-db', 'F19 preferencialap v2 DB/RLS', { scope: 'db', deps: ['db-delta'] }),
-  G('f21-security', 'F21 negativ biztonsagi csomag (nyitott kapu)', { deps: ['app-server'] }),
-  G('f9-workspace-e2e', 'F9 munkafelulet E2E', { deps: ['app-server'] }),
-  G('w2-f12-f9-e2e', 'W2 F12 profilszerkesztes + F9 tomeges E2E', { deps: ['app-server'] }),
-  G('f17-f18-e2e', 'F17/F18 E2E', { deps: ['app-server'] }),
-  G('f13-f20-admin-e2e', 'F13/F20 admin E2E', { deps: ['app-server'] }),
-  G('f40-a11y', 'F40 akadálymentességi söprés (7 nézet)', { deps: ['app-server'] }),
-  G('f39-db', 'F39 üzemmód DB-teszt', { scope: 'db', deps: ['db-delta'] }),
-  G('f41-rls-audit', 'F41 RLS-/jogosultsági audit', { scope: 'db', deps: ['db-delta'] }),
-  G('f39-browser', 'F39 üzemmód böngészős smoke', { deps: ['app-server'] }),
-  G('w2-onboarding', 'F28–F30 kezdőlap + onboarding + Iránytű E2E', { deps: ['app-server'] }),
-  G('w3-share-security', 'F34 megosztási token biztonsági teszt', { deps: ['app-server'] }),
-  G('w3-browse-share', 'F32/F34 böngészés + bejelentés + megosztás E2E', { deps: ['app-server'] }),
-  G('w4-employer', 'F35/F36/F37 munkáltatói életciklus E2E', { deps: ['app-server'] }),
-  G('w4-admin-mobile', 'F38 admin mobil E2E (375 px)', { deps: ['app-server'] }),
-  G('c1-header-pref', 'F11/F16/F19 fejlec + preferencialap E2E (PDF is)', { deps: ['app-server'] }),
-  G('f16-inventory', 'F16 utvonal-leltar (zsakutca, hiba-/betoltesi allapot)', { deps: ['app-server'] }),
-  G('f16-flow', 'F16 teljes felhasznaloi folyamat E2E (desktop + mobil 320/375, axe)', { deps: ['app-server'] }),
-  G('f12-scenarios', 'F12 12 munkaltatoi forgatokonyv E2E', { deps: ['app-server', 'employer-b'] }),
-  G('retention', 'megorzesi cleanup (dry-run, helyi)', { scope: 'db', deps: ['db-delta'] }),
+  G('employer-desktop', 'E2E munkaltatoi folyamat (desktop)', { deps: ['app-server', 'employer-b'], reuse: false, tier: 'RELEASE_CRITICAL' }),   // több parancsból álló csoport: mindig fut
+  G('employer-mobile', 'E2E munkaltatoi folyamat (mobile)', { deps: ['app-server', 'employer-b'], reuse: false, tier: 'RELEASE_CRITICAL' }),
+  G('legacy-urls', 'F2 regi VedettMunka URL-ek (HTTP)', { deps: ['app-server'], tier: 'RELEASE_CRITICAL' }),
+  G('compass', 'E2E Karrieriranytu (asztali + mobil)', { deps: ['app-server'], tier: 'REGRESSION' }),
+  G('pref-fixture', 'preferencia-fixture (valodi trigger, ROLLBACK)', { scope: 'db', deps: ['db-delta'], tier: 'REGRESSION' }),
+  G('ref-e2e-v05', 'E2E referenciaadat (tenyleges csomag)', { deps: ['app-server', 'ref-v05-db'], ref: ['VK_V05_FILE'], tier: 'REGRESSION' }),
+  G('ref-e2e-v06', 'E2E referenciaadat (valodi v0.6 csomag: import + funkcionalis)', { deps: ['app-server'], ref: ['VK_V06_FILE'], tier: 'REGRESSION' }),
+  G('f11-f13-db', 'F11-F13 DB/RLS (valodi API)', { scope: 'db', deps: ['db-delta'], tier: 'RELEASE_CRITICAL' }),
+  G('f8-synthetic', 'F8 szintetikus v0.6 csomag (valodi pipeline)', { scope: 'db', deps: ['db-delta'], producer: true, tier: 'REGRESSION' }),
+  G('onet', 'F25.1 O*NET 31.0 forraskompatibilitas (valodi fajl)', { scope: 'db', ref: ['VK_ONET_DIR'], tier: 'DIAGNOSTIC' }),
+  G('f9-f12-browser', 'F9-F12 bongeszo E2E (valodi CSS, axe, lablec)', { deps: ['app-server', 'f8-synthetic'], tier: 'REGRESSION' }),
+  G('f9-axe', 'F9 szakertoi felulet axe (lablec is)', { deps: ['f9-f12-browser'], tier: 'REGRESSION' }),
+  G('f8-coverage', 'F8 lefedettseg v0.5->v0.6 (szintetikus, SZINTETIKUS jelolessel)', { scope: 'db', deps: ['f8-synthetic'], tier: 'REGRESSION' }),
+  G('f8-alternatives', 'F8 alternativ jeloltek: import -> validacios koteg (DB/RLS)', { scope: 'db', deps: ['f8-synthetic'], tier: 'REGRESSION' }),
+  G('f9-validation-db', 'F9 validacio DB/RLS', { scope: 'db', deps: ['f8-synthetic'], tier: 'REGRESSION' }),
+  G('f9-workspace-db', 'F9 munkafelulet DB/RLS', { scope: 'db', deps: ['db-delta'], tier: 'REGRESSION' }),
+  G('w2-f12-f9-db', 'W2 F12 profil + F9 DB-oldali szures/tomeges DB/RLS', { scope: 'db', deps: ['db-delta'], tier: 'REGRESSION' }),
+  G('f17-f18-db', 'F17/F18 DB/RLS', { scope: 'db', deps: ['db-delta'], tier: 'REGRESSION' }),
+  G('f13-f20-db', 'F13/F20 admin DB/RLS', { scope: 'db', deps: ['db-delta'], tier: 'RELEASE_CRITICAL' }),
+  G('f19-pref-db', 'F19 preferencialap v2 DB/RLS', { scope: 'db', deps: ['db-delta'], tier: 'REGRESSION' }),
+  G('f21-security', 'F21 negativ biztonsagi csomag (nyitott kapu)', { deps: ['app-server'], tier: 'RELEASE_CRITICAL' }),
+  G('f9-workspace-e2e', 'F9 munkafelulet E2E', { deps: ['app-server'], tier: 'REGRESSION' }),
+  G('w2-f12-f9-e2e', 'W2 F12 profilszerkesztes + F9 tomeges E2E', { deps: ['app-server'], tier: 'REGRESSION' }),
+  G('f17-f18-e2e', 'F17/F18 E2E', { deps: ['app-server'], tier: 'REGRESSION' }),
+  G('f13-f20-admin-e2e', 'F13/F20 admin E2E', { deps: ['app-server'], tier: 'REGRESSION' }),
+  G('f40-a11y', 'F40 akadálymentességi söprés (7 nézet)', { deps: ['app-server'], tier: 'DIAGNOSTIC' }),
+  G('f39-db', 'F39 üzemmód DB-teszt', { scope: 'db', deps: ['db-delta'], tier: 'RELEASE_CRITICAL' }),
+  G('f41-rls-audit', 'F41 RLS-/jogosultsági audit', { scope: 'db', deps: ['db-delta'], tier: 'RELEASE_CRITICAL' }),
+  G('f39-browser', 'F39 üzemmód böngészős smoke', { deps: ['app-server'], tier: 'RELEASE_CRITICAL' }),
+  G('w2-onboarding', 'F28–F30 kezdőlap + onboarding + Iránytű E2E', { deps: ['app-server'], tier: 'REGRESSION' }),
+  G('w3-share-security', 'F34 megosztási token biztonsági teszt', { deps: ['app-server'], tier: 'RELEASE_CRITICAL' }),
+  G('w3-browse-share', 'F32/F34 böngészés + bejelentés + megosztás E2E', { deps: ['app-server'], tier: 'REGRESSION' }),
+  G('w4-employer', 'F35/F36/F37 munkáltatói életciklus E2E', { deps: ['app-server'], tier: 'RELEASE_CRITICAL' }),
+  G('w4-admin-mobile', 'F38 admin mobil E2E (375 px)', { deps: ['app-server'], tier: 'DIAGNOSTIC' }),
+  G('c1-header-pref', 'F11/F16/F19 fejlec + preferencialap E2E (PDF is)', { deps: ['app-server'], tier: 'REGRESSION' }),
+  G('f16-inventory', 'F16 utvonal-leltar (zsakutca, hiba-/betoltesi allapot)', { deps: ['app-server'], tier: 'RELEASE_CRITICAL' }),
+  G('f16-flow', 'F16 teljes felhasznaloi folyamat E2E (desktop + mobil 320/375, axe)', { deps: ['app-server'], tier: 'RELEASE_CRITICAL' }),
+  G('f12-scenarios', 'F12 12 munkaltatoi forgatokonyv E2E', { deps: ['app-server', 'employer-b'], tier: 'REGRESSION' }),
+  G('retention', 'megorzesi cleanup (dry-run, helyi)', { scope: 'db', deps: ['db-delta'], tier: 'RELEASE_CRITICAL' }),
   G('uat-accounts', 'UAT-fiokok (szintetikus) – automatikus', { kind: 'infra', deps: ['f8-synthetic', 'app-server'] }),
-  G('uat-smoke', 'UAT-fustproba – automatikus', { deps: ['uat-accounts'] }),
-  G('csp-smoke', 'CSP-smoke (sajat next start)', { deps: ['browser'] }),
+  G('uat-smoke', 'UAT-fustproba – automatikus', { deps: ['uat-accounts'], tier: 'RELEASE_CRITICAL' }),
+  G('csp-smoke', 'CSP-smoke (sajat next start)', { deps: ['browser'], tier: 'RELEASE_CRITICAL' }),
 ]
 
 export const findGroup = (name) => CATALOG.find(g => (g.name instanceof RegExp ? g.name.test(name) : g.name === name)) ?? null
@@ -200,6 +204,7 @@ export function record({ dir, name, status, sec, exit, log, runId, commit, env =
     schema: 'vk-e2e-group/1', id, name, status, exit_code: Number(exit), seconds: Number(sec), run_id: runId, commit,
     fingerprint: fpr && !dirtyInputs(g, fpr.inputs) ? fpr.fp : null, fingerprint_v: FP_VERSION, recorded_at: new Date().toISOString(),
     log_sha256: logText == null ? null : sha(logText), internal: logText == null ? null : internalOf(logText),
+    cleanup: logText == null ? null : /^VK_CLEANUP_FAIL\b/m.test(logText) ? 'FAIL' : 'OK',   // F31: külön státusz, az üzleti eredményt nem írja felül
   }
   r.record_sha256 = recordHash(r)
   atomicWrite(runFile(dir, runId, id), r); atomicWrite(recFile(dir, id), r); return r
@@ -278,24 +283,38 @@ export function legacyRecords(dir) {
 }
 
 // ── végső jelentés: a katalógus MINDEN csoportja szerepel (NOT_RUN, ha nem jutott el odáig) ──────────────────────────────
-export function report({ dir, runId, uat = false }) {
-  const recs = new Map(); const rd = join(groupsDir(dir), `run-${runId}`)
+/** F31: FAST_RELEASE_GATE kiválasztás – a RELEASE_CRITICAL tesztcsoportok + a futásukhoz szükséges (nem infra) tesztcsoport-
+ *  előfeltételek tranzitív lezártja (pl. uat-smoke → uat-accounts → f8-synthetic). Az infra mindig fut. */
+export function fastSelection(catalog = CATALOG) {
+  const byId = new Map(catalog.map(g => [g.id, g])); const out = new Set()
+  const visit = id => { const g = byId.get(id); if (!g) throw new Error(`ismeretlen függőség: ${id}`); for (const d of g.deps) visit(d); if (g.kind !== 'infra') out.add(id) }
+  for (const g of catalog) if (g.tier === 'RELEASE_CRITICAL') visit(g.id)
+  return catalog.filter(g => out.has(g.id)).map(g => g.id)
+}
+export function report({ dir, runId, uat = false, fast = false }) {
+  const recs = new Map(); const rd = join(groupsDir(dir), `run-${runId}`); const fastSel = new Set(fast ? fastSelection() : [])
   if (existsSync(rd)) for (const f of readdirSync(rd)) {
     if (!f.endsWith('.json')) continue
     const x = readRecord(join(rd, f)); const id = f.replace(/\.json$/, '')
     if (x.error) { recs.set(id, { status: 'FAIL', note: x.error }); continue }
     if (x.record.run_id === runId) recs.set(x.record.id, x.record)
   }
-  const rows = CATALOG.map(g => { const r = recs.get(g.id); return r ? { id: g.id, name: r.name ?? String(g.name), status: r.status, seconds: r.seconds ?? null, note: r.note ?? r.reused_from ?? null, internal: r.internal ?? null }
+  const rows = CATALOG.map(g => { const r = recs.get(g.id); return r ? { id: g.id, name: r.name ?? String(g.name), status: r.status, seconds: r.seconds ?? null, note: [r.note ?? r.reused_from ?? null, r.cleanup === 'FAIL' ? 'CLEANUP_FAIL: a böngésző/erőforrás lezárása időkorlátba futott – az üzleti eredmény (fenti állapot) megőrizve' : null].filter(Boolean).join(' · ') || null, internal: r.internal ?? null, cleanup: r.cleanup ?? null }
     : g.mode === 'uat' && !uat ? { id: g.id, name: String(g.name), status: 'N/A', seconds: null, note: 'csak -Uat módban fut (a tulajdonosi UAT előkészítése) – technikai futásban nem alkalmazható', internal: null }
+    : fast && g.kind !== 'infra' && !fastSel.has(g.id) ? { id: g.id, name: String(g.name), status: 'OUT_OF_SCOPE', seconds: null, note: `FAST_RELEASE_GATE: ${g.tier} – nem része a gyors kapunak, NEM futott (nem PASS; a teljes regresszió futtatja)`, internal: null }
     : { id: g.id, name: String(g.name), status: 'NOT_RUN', seconds: null, note: 'a futás nem jutott el ehhez a csoporthoz', internal: null } })
   for (const [id, r] of recs) if (!CATALOG.some(g => g.id === id)) rows.push({ id, name: r.name ?? id, status: r.status, seconds: r.seconds ?? null, note: 'katalóguson kívüli csoport', internal: r.internal ?? null })
   const counts = Object.fromEntries(STATUSES.map(s => [s, rows.filter(r => r.status === s).length]))
-  const strict = counts.FAIL + counts.TIMEOUT + counts.INTERRUPTED + counts.BLOCKED + counts.SKIP + counts.NOT_RUN === 0 && rows.every(r => !r.internal || r.internal.clean)
-  return { schema: 'vk-e2e-final/1', run_id: runId, generated_at: new Date().toISOString(), counts, strict_pass: strict, rows }
+  const clean = counts.FAIL + counts.TIMEOUT + counts.INTERRUPTED + counts.BLOCKED + counts.SKIP + counts.NOT_RUN === 0 && rows.every(r => !r.internal || r.internal.clean)
+  // F31: a gyors kapu sikere SOHA nem teljes regressziós PASS (OUT_OF_SCOPE > 0 → strict_pass = false)
+  const strict = clean && counts.OUT_OF_SCOPE === 0
+  const cleanup_fail = rows.filter(r => r.cleanup === 'FAIL').map(r => r.id)
+  return { schema: 'vk-e2e-final/1', run_id: runId, generated_at: new Date().toISOString(), mode: fast ? 'FAST_RELEASE_GATE' : 'FULL', counts, strict_pass: strict,
+    fast_gate_pass: fast ? clean : null, cleanup_fail, rows }
 }
 export function reportMd(rep) {
-  const L = [`# E2E végső jelentés (futás ${rep.run_id})`, '', `Szigorú teljes PASS: **${rep.strict_pass ? 'IGEN' : 'NEM'}**`, '',
+  const L = [`# E2E végső jelentés (futás ${rep.run_id})`, '', ...(rep.mode === 'FAST_RELEASE_GATE' ? [`Mód: **FAST_RELEASE_GATE** (csak RELEASE_CRITICAL + előfeltételek; ez NEM teljes regresszió) · gyors kapu: **${rep.fast_gate_pass ? 'PASS' : 'NEM PASS'}**`, ''] : []),
+    `Szigorú teljes PASS: **${rep.strict_pass ? 'IGEN' : 'NEM'}**`, '', ...(rep.cleanup_fail?.length ? [`CLEANUP_FAIL (külön státusz, üzleti eredmény megőrizve): ${rep.cleanup_fail.join(', ')}`, ''] : []),
     STATUSES.map(s => `${s}: ${rep.counts[s]}`).join(' · '), '', '| # | Azonosító | Csoport | Állapot | mp | Megjegyzés |', '|---|---|---|---|---|---|']
   rep.rows.forEach((r, i) => L.push(`| ${i + 1} | ${r.id} | ${r.name} | ${r.status} | ${r.seconds ?? ''} | ${(r.note ?? '').toString().replace(/\|/g, '/')}${r.internal && !r.internal.clean ? ` (belső: ${r.internal.fail} FAIL, ${r.internal.skip} SKIP, ${r.internal.blocked} BLOCKED${r.internal.watchdog ? ', WATCHDOG' : ''})` : ''} |`))
   return L.join('\n') + '\n'
@@ -322,11 +341,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       }
       case 'record': { const r = record({ dir, name: a.name, status: a.status, sec: a.sec ?? 0, exit: a.exit ?? -1, log: a.log, runId: a['run-id'], commit: a.commit ?? null }); console.log(`${r.id}\t${r.status}`); break }
       case 'report': {
-        const rep = report({ dir, runId: a['run-id'], uat: a.uat === '1' || a.uat === 'true' })
-        if (a.out) atomicWrite(a.out, rep); if (a.md) writeFileSync(a.md, reportMd(rep)); console.log(`E2E VÉGSŐ: ${STATUSES.map(s => `${rep.counts[s]} ${s}`).join(', ')} · szigorú PASS: ${rep.strict_pass ? 'IGEN' : 'NEM'}`)
-        process.exit(rep.strict_pass ? 0 : 1)
+        const fast = a.fast === '1' || a.fast === 'true' || a.fast === true
+        const rep = report({ dir, runId: a['run-id'], uat: a.uat === '1' || a.uat === 'true', fast })
+        if (a.out) atomicWrite(a.out, rep); if (a.md) writeFileSync(a.md, reportMd(rep)); console.log(`E2E VÉGSŐ: ${STATUSES.map(s => `${rep.counts[s]} ${s}`).join(', ')} · szigorú PASS: ${rep.strict_pass ? 'IGEN' : 'NEM'}${fast ? ` · FAST_RELEASE_GATE: ${rep.fast_gate_pass ? 'PASS' : 'NEM PASS'} (nem teljes regresszió)` : ''}${rep.cleanup_fail.length ? ` · CLEANUP_FAIL: ${rep.cleanup_fail.join(',')}` : ''}`)
+        process.exit((fast ? rep.fast_gate_pass : rep.strict_pass) ? 0 : 1)
       }
       case 'archive': { const r = archive({ runDir: a['run-dir'] ?? dir, wtDir: a['wt-dir'] }); console.log(r.archived ? `ARCHIVÁLVA\t${r.dir}\t${r.files} fájl` : `NINCS ARCHIVÁLÁS\t${r.reason}`); break }
+      case 'fast-ids': console.log(fastSelection().join(',')); break
       case 'catalog': console.log(JSON.stringify(CATALOG.map(g => ({ ...g, name: String(g.name) })), null, 1)); break
       default: console.error('ismeretlen parancs'); process.exit(2)
     }

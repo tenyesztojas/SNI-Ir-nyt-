@@ -1,18 +1,19 @@
-# Védett Karrier 1.0 – tulajdonosi elfogadási ellenőrzőlista (45–60 perc)
+# Védett Karrier 1.0 – tulajdonosi elfogadási ellenőrzőlista (20–30 perc)
 
-A Windows-indító (`vk-start-rc-<sha>.ps1`) a technikai futás után `-Uat` módban megnyitja a böngészőt a helyi
-szerveren, szintetikus fiókokkal (`.vk-test-env/uat-accounts.local.md`). SQL, Docker vagy parancssori lépés nincs.
-Csak emberi megítélést igénylő kérdések; a gépi ellenőrzéseket a futás már elvégezte.
+A Windows-indító a **FAST_RELEASE_GATE** PASS-a után `-Uat` módban megnyitja a böngészőt a saját, izolált helyi
+szerveren, **szintetikus fiókokkal** (`.vk-test-env/uat-accounts.local.md`; nem production-fiókok). SQL, Docker vagy
+parancssori lépés nincs. Csak emberi megítélést igénylő kérdések – a gépi ellenőrzéseket a gyors kapu már elvégezte.
+Ha a gyors kapu nem PASS, az indító felajánlja a **felfedező** kipróbálást: ugyanez a lista, de az eredmény NEM elfogadás.
 
 | Idő | Blokk | Mit nézz meg | Kérdés |
 |---|---|---|---|
-| 0–8 perc | Kezdőlap és első benyomás | `/vedett-karrier` asztali és mobil nézetben; „Hogyan működik”, „Mit nem csinál”, GYIK | Érthető-e első használatra, illeszkedik-e a Védett Sarok hangneméhez? |
-| 8–20 perc | Álláskeresői út | hozzájárulás → munkaprofil (szakítsd meg, gyere vissza: folytatódik) → képességek → Iránytű → fejlődési terv → mentett lehetőségek | Logikus-e, nem infantilizáló, nem diagnosztizáló? |
-| 20–28 perc | Böngészés és kompatibilitás | lehetőségek: keresés, szűrő, lapozás, vissza gomb, összehasonlítás, bejelentés; egy lehetőség kompatibilitási magyarázata | Hasznos-e, őszinte-e az ismeretlen adatok jelzése? |
-| 28–34 perc | Preferencialap | kiválasztás, előnézet, PDF, megosztás (1/3/7 nap), visszavonás → a link megszűnik | Vállalható-e a megosztás és az adatvédelmi szöveg? |
-| 34–44 perc | Munkáltatói út | munkakör-varázsló a súgószövegekkel, „Nem tudjuk / Helyzettől függ”, lehetőség előnézet, közzététel, archiválás | Használható-e egy átlagos HR-es számára? |
-| 44–52 perc | Admin és szakértő | admin kezdőlap (üzemmód-tábla), lehetőségek moderálása (visszaküldés javításra, bejelentések), szakértői munkafelület – mobilon is | Átlátható-e, biztonságosnak érzed-e a moderálást? |
-| 52–60 perc | Saját adatok | hozzájárulás visszavonása és saját adatok törlése (megerősítéssel) | Egyértelmű-e, mi törlődik és mi marad? |
+| 0–4 perc | Első benyomás | `/vedett-karrier` asztali és mobil nézetben; „Hogyan működik”, „Mit nem csinál” | Érthető-e, illeszkedik-e a Védett Sarok hangneméhez? |
+| 4–10 perc | Álláskeresői út | hozzájárulás → munkaprofil (szakítsd meg, gyere vissza) → képességek → Iránytű | Logikus-e, nem infantilizáló, nem diagnosztizáló? |
+| 10–14 perc | Böngészés | lehetőségek: keresés, szűrő, egy kompatibilitási magyarázat | Őszinte-e az ismeretlen adatok jelzése? |
+| 14–20 perc | Munkáltatói út | munkakör-varázsló (súgó, „Nem tudjuk / Helyzettől függ”), előnézet, közzététel-kérés | Használható-e egy átlagos HR-es számára? |
+| 20–25 perc | Admin | admin kezdőlap (üzemmód-tábla), a munkáltatói lehetőség jóváhagyása vagy visszaküldése | Átlátható-e, biztonságosnak érzed-e? |
+| 25–30 perc | Saját adatok | preferencialap megosztása, majd visszavonása; hozzájárulás visszavonása és törlés (megerősítéssel) | Egyértelmű-e, mi törlődik és mi marad? |
 
-A végén a futtató rögzíti az I/R/N válaszokat (`uat-report.md`). A tulajdonosi elfogadás **nem** production-telepítési
-engedély; a jogi, szakértői és production-kapuk változatlanok.
+A futtató rögzíti az I/R/N válaszokat (`uat-report.md`). A tulajdonosi elfogadás **nem** production-telepítési
+engedély; a jogi, szakértői és production-kapuk változatlanok. Részletes (45–60 perces) bejárás a teljes regresszió
+utáni opcionális mély ellenőrzésre: `docs/vedett-karrier/release/UAT_ELLENORZOLISTA.md`.

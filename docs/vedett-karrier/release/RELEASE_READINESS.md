@@ -1,7 +1,11 @@
-# Release readiness – Védett Karrier 1.0 (2026-12-31, F30)
+# Release readiness – Védett Karrier 1.0 (2027-01-01, F31)
 
 **Ítélet: TECHNICAL GO (Linux + CI) – natív Windows-futás és külső jóváhagyások függőben.**
 - Production main `0a57e17`; minden production-kapu zárva; production érintetlen.
+- **F31 – gyorsított, kockázatalapú kiadás** (`F31_FAST_RELEASE_GATE.md`): a kiadási kapu a **FAST_RELEASE_GATE** (17 RELEASE_CRITICAL
+  csoport + infra + unit + Védett Család/Útvonal érintetlenség; ≈ 35–40 perc Windowson); a teljes regresszió külön mód, a gyors kapu
+  sikere nem teljes PASS. Indulás fokozatokban: `launch/LAUNCH_STAGE_DECISIONS.md`. A d897fea futás 4 belső hibája a diag-ZIP
+  hiányában NEM AZONOSÍTOTT.
 
 | Állapot | Teljesül? | Bizonyíték / hiányzó feltétel |
 |---|---|---|

@@ -22,7 +22,7 @@ Kilépés: 0 = minden lépés PASS · 3 = nincs FAIL, de van BLOCKED/BLOCKED_DEP
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$Repo, [Parameter(Mandatory = $true)][string]$ExpectedHead, [string]$Bundle = '',
       [string]$Branch = 'claude/wizardly-ritchie-cqikhn', [switch]$FetchOnet, [switch]$Fresh, [switch]$Keep, [switch]$Uat,
-      [int]$E2ETimeoutSec = 14400, [string[]]$Only = @())
+      [int]$E2ETimeoutSec = 14400, [string[]]$Only = @(), [switch]$Fast, [switch]$Explore)
 # F28: -E2ETimeoutSec: a teljes E2E-szakasz felső korlátja (a csoportok saját, kikényszerített korláttal futnak; megszakítás után a
 #      kész csoportok bizonyítéka megmarad és a következő futás folytatja). -Only: csak a megadott csoportazonosítók.
 Set-StrictMode -Version 2
@@ -322,8 +322,12 @@ function Test-UatGate($wt) {
   if (-not (Test-Path -LiteralPath $mr)) { return 'nincs korábbi teljes automatizált futás (master-report.json)' }
   $j = $null; try { $j = Get-Content -LiteralPath $mr -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return 'olvashatatlan master-report.json' }
   if ("$($j.commit)" -ne $ExpectedHead) { return "a legutóbbi teljes futás más commitra vonatkozik ($($j.commit))" }
-  $bad = @($j.results | Where-Object { $_.status -ne 'PASS' -and $_.name -notlike 'UAT*' })
-  if ("$($j.overall)" -ne 'PASS' -or $bad.Count) { return "a teljes futás nem PASS (nem PASS lépés: $($bad.Count); pl. $(if ($bad.Count) { $bad[0].name + ' = ' + $bad[0].status } else { $j.overall }))" }
+  # F31: elfogadási alap a teljes futás (PASS) VAGY a gyors kiadási kapu (FAST_GATE_PASS) – mindkettő azonos commiton;
+  # REUSED = bizonyítékkal átvett PASS; CLEANUP_FAIL = külön lezárási jelzés; OUT_OF_SCOPE csak gyors kapunál megengedett
+  $fastBase = "$($j.mode)" -eq 'FAST_RELEASE_GATE'
+  $okSt = @('PASS', 'REUSED', 'CLEANUP_FAIL'); if ($fastBase) { $okSt += 'OUT_OF_SCOPE' }
+  $bad = @($j.results | Where-Object { $_.status -notin $okSt -and $_.name -notlike 'UAT*' })
+  if ("$($j.overall)" -ne $(if ($fastBase) { 'FAST_GATE_PASS' } else { 'PASS' }) -or $bad.Count) { return "a teljes futás nem PASS (nem PASS lépés: $($bad.Count); pl. $(if ($bad.Count) { $bad[0].name + ' = ' + $bad[0].status } else { $j.overall }))" }
   $fz = Join-Path $wt 'docs\vedett-karrier\release\RC_FREEZE.json'
   if (-not (Test-Path -LiteralPath $fz)) { return 'nincs befagyasztott Release Candidate (RC_FREEZE.json hiányzik)' }
   $f = $null; try { $f = Get-Content -LiteralPath $fz -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return 'olvashatatlan RC_FREEZE.json' }
@@ -333,6 +337,7 @@ function Test-UatGate($wt) {
   # valódi v0.6 csomag előállítása, importja a helyi DB-be és a tényleges csomag funkcionális E2E-je – mind PASS
   $int = @($j.results | Where-Object { "$($_.name)" -eq 'Belső eredmények (minden tesztcsoport)' } | Select-Object -Last 1)
   if (-not $int.Count -or "$($int[0].status)" -ne 'PASS') { return "a tesztcsoportok belső eredménye nem PASS vagy hiányzik ($(if ($int.Count) { $int[0].status } else { 'nincs' }))" }
+  if ($fastBase) { return '' }   # gyors kapu: a referenciaadat-feldolgozás OUT_OF_SCOPE (az UAT-jegyzőkönyv ezt jelzi); a teljes mód követeli
   foreach ($req in (Get-UatRequiredSteps)) {
     $hit = @($j.results | Where-Object { "$($_.name)" -eq $req } | Select-Object -Last 1)
     if (-not $hit.Count) { return "a referenciaadatok technikai feldolgozása nincs igazolva – hiányzó lépés: $req" }
@@ -360,11 +365,16 @@ function Get-OwnResources {
   try { if ($Wt) { $wl = (Norm-Path $Wt); $procs = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $_.ProcessId -ne $PID -and "$($_.CommandLine)".ToLowerInvariant().Contains($wl) } | ForEach-Object { "$($_.Name)#$($_.ProcessId)" }) } } catch { $procs = @('folyamatlista nem olvasható') }
   [pscustomobject]@{ Containers = $cont; Processes = $procs }
 }
+# F31: nem PASS, nem is FAIL állapotok. A NOT_RUN mindig blokkol; az OUT_OF_SCOPE csak a -Fast módban megengedett (ott a gyors kapu
+# definíciója), teljes módban blokkol. A CLEANUP_FAIL külön jelzés (az üzleti eredményt nem írja felül), nem blokkol.
+function Get-BlockingStatuses { $b = @('BLOCKED', 'BLOCKED_DEPENDENCY', 'SKIP', 'NOT_RUN', 'INTERRUPTED'); if (-not $Fast) { $b += 'OUT_OF_SCOPE' }; $b }
+function Get-Overall([int]$fails, [int]$blk) { if ($fails) { 'FAIL' } elseif ($blk) { 'NEM TELJES (BLOCKED/SKIP/NOT_RUN – nem PASS)' } elseif ($Uat) { 'PASS' } elseif ($Fast) { 'FAST_GATE_PASS' } else { 'PASS' } }
 function Write-Report {
   $fails = @($results | Where-Object { $_.Status -eq 'FAIL' }).Count
-  $blk = @($results | Where-Object { $_.Status -in 'BLOCKED', 'BLOCKED_DEPENDENCY', 'SKIP' }).Count
-  $pass = @($results | Where-Object { $_.Status -eq 'PASS' }).Count
-  $overall = if ($fails) { 'FAIL' } elseif ($blk) { 'NEM TELJES (BLOCKED/SKIP – nem PASS)' } else { 'PASS' }
+  $blk = @($results | Where-Object { $_.Status -in (Get-BlockingStatuses) }).Count
+  $pass = @($results | Where-Object { $_.Status -in 'PASS', 'REUSED' }).Count
+  $oos = @($results | Where-Object { $_.Status -eq 'OUT_OF_SCOPE' }).Count; $cln = @($results | Where-Object { $_.Status -eq 'CLEANUP_FAIL' }).Count
+  $overall = Get-Overall $fails $blk
   $os = try { (Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).Caption + ' ' + (Get-CimInstance Win32_OperatingSystem).Version } catch { [Environment]::OSVersion.VersionString }
   $dv = Exec 'docker' @('version', '--format', '{{.Server.Version}}') 30
   $res = Get-OwnResources
@@ -375,7 +385,8 @@ function Write-Report {
     '- Bizonyítékkategória: LOCAL-WINDOWS (nem hosztolt; production-bizonyítékként nem fogadható el)', '',
     '| Lépés | Eredmény | Részletek |', '|---|---|---|')
   foreach ($r in $results) { $lines += "| $($r.Name) | $($r.Status) | $($r.Detail -replace '\|', '/') |" }
-  $lines += @('', "Összesítés: **$overall** · PASS: $pass · FAIL: $fails · BLOCKED/BLOCKED_DEPENDENCY/SKIP: $blk (ezek NEM PASS)", '')
+  $lines += @('', "Összesítés: **$overall** · PASS/REUSED: $pass · FAIL: $fails · BLOCKED/BLOCKED_DEPENDENCY/SKIP/NOT_RUN: $blk (ezek NEM PASS) · OUT_OF_SCOPE: $oos · CLEANUP_FAIL: $cln", '')
+  if ($Fast) { $lines += @('> **FAST_RELEASE_GATE** – csak a RELEASE_CRITICAL tesztek és előfeltételeik futottak. Ez NEM teljes regressziós PASS; a teljes regresszió külön mód (a `-Fast` nélkül).', '') }
   if (@($script:Sources).Count) {
     $lines += @('## Referenciaforrások (sources-report.json)', '', '| Forrás | Állapot | SHA256 | Megjegyzés |', '|---|---|---|---|')
     foreach ($x in $script:Sources) { $lines += "| $($x.name) | $($x.status) | $(if ($x.sha256) { $x.sha256 } else { '–' }) | $("$($x.detail)" -replace '\|', '/') |" }
@@ -395,7 +406,7 @@ function Write-Report {
     "- Karantén (adatvesztésmentes, .vk-test-env\quarantine): $(if (@($script:Quarantined).Count) { @($script:Quarantined) -join '; ' } else { 'nem volt szükség' })",
     '- Naplók: master-logs\ (relatív a repó .vk-test-env mappájához); E2E: e2e-report.md, master-logs\e2e.log')
   [IO.File]::WriteAllLines((Join-Path $script:Base 'master-report.md'), $lines, $Utf8Bom)
-  $j = [ordered]@{ run_id = $script:RunId; commit = $ExpectedHead; started = $script:RunStart.ToString('o'); finished = (Get-Date).ToString('o'); overall = $overall
+  $j = [ordered]@{ run_id = $script:RunId; commit = $ExpectedHead; mode = $(if ($Uat) { 'UAT' } elseif ($Fast) { 'FAST_RELEASE_GATE' } else { 'FULL' }); started = $script:RunStart.ToString('o'); finished = (Get-Date).ToString('o'); overall = $overall
     results = @($results | ForEach-Object { [ordered]@{ name = $_.Name; status = $_.Status; detail = $_.Detail } }); own_containers = $res.Containers; own_processes = $res.Processes
     repo_node_modules = @{ before = $nmRepoBefore; after = $nmAfter }; quarantine = @($script:Quarantined) }
   [IO.File]::WriteAllText((Join-Path $script:Base 'master-report.json'), ($j | ConvertTo-Json -Depth 5), $Utf8Bom)
@@ -540,9 +551,14 @@ if ($Uat) {
   # UAT-KAPU (szigorú): csak befagyasztott RC-n és csak akkor, ha UGYANERRE a commitra a teljes automatizált futás
   # minden lépése PASS volt (nincs FAIL, BLOCKED, BLOCKED_DEPENDENCY vagy SKIP), és az RC_FREEZE.json nyitott kritikus tétel nélkül
   # FROZEN_RC. Az UAT nem hibakereső alkalom és nem helyettesíti a fejlesztői tesztelést.
-  $why = Test-UatGate $Wt
-  if ($why) { Add-Result 'UAT-kapu' 'BLOCKED' $why; throw "UAT-kapu zárva: $why" }
-  Add-Result 'UAT-kapu' 'PASS' 'befagyasztott RC, azonos commiton teljes PASS'
+  if ($Explore) {
+    # F31: felfedező tulajdonosi kipróbálás – a kapu nem fut; az eredmény SOHA nem elfogadási bizonyíték (NOT_RUN → nem PASS, kilépés 3)
+    Add-Result 'UAT-kapu' 'NOT_RUN' 'FELFEDEZŐ mód (-Explore): a kapu kihagyva – ez a kipróbálás NEM elfogadási és NEM release-bizonyíték'
+  } else {
+    $why = Test-UatGate $Wt
+    if ($why) { Add-Result 'UAT-kapu' 'BLOCKED' $why; throw "UAT-kapu zárva: $why" }
+    Add-Result 'UAT-kapu' 'PASS' 'befagyasztott RC, azonos commiton teljes PASS vagy FAST_RELEASE_GATE PASS'
+  }
   # UAT – egyetlen tulajdonosi elfogadási alkalom: saját stack, migrációk, szintetikus szerepkörök, next start, böngésző.
   # A gyermekfolyamat a konzolt örökli (a kérdések láthatók, a válaszok beírhatók); az automatizált tesztek NEM futnak.
   $q = { param($x) if ($x -match '[\s"]') { '"' + ($x -replace '"', '\"') + '"' } else { $x } }
@@ -553,70 +569,76 @@ if ($Uat) {
   if (Test-Path -LiteralPath $ur) { Copy-Item -Force -LiteralPath $ur -Destination (Join-Path $script:Base 'uat-report.md') }
   Add-Result 'UAT – tulajdonosi elfogadás (helyi, szintetikus)' $(switch ($p.ExitCode) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "kilépési kód $($p.ExitCode) · jegyzőkönyv: .vk-test-env\uat-report.md · ez NEM automatizált tesztbizonyíték"
 } else {
-  # 4–5. referenciaforrások: (-FetchOnet) hivatalos O*NET 31.0, majd keresés – az eredeti repó .vk-test-env\reference mappájában is
-  $srcDir = Join-Path $script:Base 'reference\sources'
-  if ($FetchOnet) {
-    $log = Join-Path $Logs 'fetch-onet.log'
-    $rc = Invoke-Native 'node' @('scripts/vk-test-env/fetch-onet.mjs', "--dest=$srcDir") $Wt 1800 $log 'O*NET letöltés'
-    Add-Result 'F8 O*NET 31.0 hivatalos beszerzés (CC BY 4.0)' $(switch ($rc) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "$(Last-Match $log 'O\*NET') · master-logs\fetch-onet.log"
-  }
-  $log = Join-Path $Logs 'sources.log'; $srcRep = Join-Path $script:Base 'sources-report.json'
-  $rc = Invoke-Native 'powershell.exe' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Wt 'scripts\vk-test-env\find-reference-sources.ps1'), '-RepoRoot', $Repo, '-Report', $srcRep) $Wt 600 $log 'forráskeresés'
-  $srcStatus = switch ($rc) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }
-  Add-Result 'F8 referenciaforrások (keresés + ellenőrzés)' $srcStatus "$(Last-Match $log 'F8 forrásállapot') · master-logs\sources.log"
-  $sr = $null; try { $sr = Get-Content $srcRep -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
-  if ($sr) { $script:Sources = @($sr.sources) }
-  # 6. v0.6 valódi forrásokból: v0.5 (ZIP vagy feldolgozott JSON) + O*NET 31.0; családok→SOC: crosswalk-v06.json, ennek
-  #    hiányában a v0.5 csomag forráskövetéséből (source_occupation_codes – dokumentált forrás, nem kitalált érték)
-  if ($sr -and $sr.pipeline_ready) {
-    $v05 = @($script:Sources | Where-Object { $_.id -eq 'v05' })[0]; $on = @($script:Sources | Where-Object { $_.id -eq 'onet' })[0]
-    $work = Join-Path $script:Base 'reference\v06-work'; New-Item -ItemType Directory -Force -Path $work | Out-Null
-    if ($v05.status -eq 'PROCESSED') { $baseJson = $v05.path } else {
-      $x = Join-Path $work 'v05'; Expand-Archive -LiteralPath $v05.path -DestinationPath $x -Force
-      $baseJson = @(Get-ChildItem $x -Recurse -Filter 'vk-reference-data-v1.json')[0].FullName
-    }
-    $onetDir = Join-Path $work 'onet31'; Expand-Archive -LiteralPath $on.path -DestinationPath $onetDir -Force
-    $od = @(Get-ChildItem $onetDir -Recurse -Filter 'Work Context.txt')[0].DirectoryName
-    $env:VK_ONET_DIR = $od   # a worktree-ben futó E2E-futtató is a hivatalos, kibontott O*NET 31.0-t lássa (F25.1)
-    # F25.1: valódi O*NET 31.0 forráskompatibilitás (stabil Element ID, 31.0 név, skála, tartomány, horgonyok – minden hiba
-    # egyetlen futásban; forras-preflight a pipeline-ban is). FAIL esetén a pipeline úgyis megállna – a pontos lista a naplóban.
-    $log = Join-Path $Logs 'onet-real-compat.log'
-    $rcc = Invoke-Native 'node' @('scripts/vk-test-env/onet-real-regression.mjs', "--onet-dir=$od", "--out=$(Join-Path $script:Base 'reference\onet-real-compat.json')") $Wt 600 $log 'O*NET 31.0 forráskompatibilitás'
-    Add-Result 'F25.1 O*NET 31.0 forráskompatibilitás (valódi fájl)' $(switch ($rcc) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "$(Last-Match $log 'FORRÁSKOMPATIBILITÁS|BLOCKED') · master-logs\onet-real-compat.log"
-    $cwFile = Join-Path $script:Base 'reference\crosswalk-v06.json'; $cw = if (Test-Path $cwFile) { $cwFile } else { 'from-base' }
-    $date = (Get-Date).ToString('yyyy-MM-dd'); $hashes = @(); $rc = 0
-    foreach ($k in 1, 2) {   # kétszeri futtatás: bájtazonos kimenet = reprodukálható
-      $o = Join-Path $script:Base "reference\v06-out$k"; $log = Join-Path $Logs "v06-$k.log"
-      # a pipeline a végső forrásfeloldással kezd (hash, O*NET-provenance, licenc, séma): 3 = BLOCKED pontos okkal, 1 = FAIL
-      $rc = Invoke-Native 'node' @('scripts/vk-test-env/reference-pipeline-v06.mjs', "--base=$baseJson", "--onet-dir=$od", "--onet-zip=$($on.path)", "--crosswalk=$cw", '--version=0.6.0', "--date=$date", "--out=$o") $Wt 900 $log "v0.6 pipeline ($k)"
-      if ($rc -ne 0) { break }
-      $hashes += (Get-FileHash (Join-Path $o 'vk-reference-data-v0.6.0.json') -Algorithm SHA256).Hash
-    }
-    if ($rc -eq 3) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'BLOCKED' "$(Last-Match $log 'F8 forrásfeloldás') · master-logs\$(Split-Path -Leaf $log)" }
-    elseif ($rc -ne 0) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'FAIL' "$(Last-Match $log '(FORRÁS-ELŐELLENŐRZÉS.*FAIL|F8 forrásfeloldás: FAIL|STOP|SCHEMA|hiba)') · master-logs\$(Split-Path -Leaf $log)" }
-    elseif ($hashes[0] -ne $hashes[1]) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'FAIL' "nem reprodukálható: $($hashes[0].Substring(0,12)) ≠ $($hashes[1].Substring(0,12))" }
-    else {
-      $script:V06 = Join-Path $script:Base 'reference\v06-out1\vk-reference-data-v0.6.0.json'
-      # a böngészős/DB-lépések a worktree-ben is lássák (gitignore-olt másolat)
-      $wtRef = Join-Path $Wt '.vk-test-env\reference\v06-out1'; New-Item -ItemType Directory -Force -Path $wtRef | Out-Null; Copy-Item -Force (Join-Path $script:Base 'reference\v06-out1\*') $wtRef
-      Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'PASS' "vk-reference-data-v0.6.0.json · SHA256 $($hashes[0]) · kétszer futtatva bájtazonos · séma PASS · családok→SOC: $(if ($cw -eq 'from-base') { 'v0.5 forráskövetéséből' } else { 'crosswalk-v06.json' }) · $(Last-Match (Join-Path $Logs 'v06-1.log') 'csomag-sha256') · NEM VALIDÁLT (szakértői validáció szükséges)"
-      # lefedettségi jelentés v0.5 → v0.6 (determinisztikus, offline; kimenet: reference\audit-v05-v06)
-      $log = Join-Path $Logs 'coverage-v05-v06.log'
-      $rc = Invoke-Native 'node' @('scripts/vk-test-env/reference-coverage-audit.mjs', '--compare', "--v05=$baseJson", "--v06=$($script:V06)", "--out=$(Join-Path $script:Base 'reference\audit-v05-v06')") $Wt 600 $log 'lefedettség v0.5→v0.6'
-      Add-Result 'F8 lefedettségi jelentés v0.5 → v0.6' $(switch ($rc) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "$(Last-Match $log 'LEFEDETTSÉG|BLOCKED') · master-logs\coverage-v05-v06.log"
-    }
+  if ($Fast) {
+    # F31: FAST_RELEASE_GATE – a referenciaadat-feldolgozás (O*NET, v0.6, lefedettség) REGRESSION/DIAGNOSTIC: ebben a kiadási
+    # módban a referenciaadat-import productionben TILOS, így a telepítést nem érinti; a teljes mód változatlanul futtatja
+    Add-Result 'Referenciaadat-feldolgozás (O*NET, v0.6, lefedettség)' 'OUT_OF_SCOPE' 'FAST_RELEASE_GATE: REGRESSION – nem futott (nem PASS); a teljes regresszió futtatja'
   } else {
-    # pontos, tulajdonosnak érthető ok a Node-oldali forrásfeloldásból (hiányzó forrás → BLOCKED, sérült → FAIL; hamis PASS nincs)
-    $v05 = @($script:Sources | Where-Object { $_.id -eq 'v05' -and $_.path })[0]; $on = @($script:Sources | Where-Object { $_.id -eq 'onet' -and $_.path })[0]
-    $ra = @('scripts/vk-test-env/reference-pipeline-v06.mjs', '--resolve-sources', "--report=$(Join-Path $script:Base 'reference-resolve.json')")
-    if ($v05) { $ra += $(if ($v05.path -like '*.zip') { "--base-zip=$($v05.path)" } else { "--base=$($v05.path)" }) }
-    if ($on) { $ra += "--onet-zip=$($on.path)" }
-    $log = Join-Path $Logs 'resolve-sources.log'
-    $rc = Invoke-Native 'node' $ra $Wt 300 $log 'forrásfeloldás'
-    $why = Last-Match $log 'F8 forrásfeloldás'; if ($rc -eq 0) { $why = "a forráskereső nem jelölte használhatónak a bemenetet (lásd sources-report.json) · $why" } elseif (-not $why) { $why = 'hiányzó vagy hibás bemenet: v0.5 és/vagy O*NET 31.0 – lásd sources-report.json' }
-    Add-Result 'F8.4 v0.6 csomag valódi forrásokból' $(if ($rc -eq 1) { 'FAIL' } else { 'BLOCKED' }) "$why · mesterséges érték nem készül · master-logs\resolve-sources.log"
-  }
+    # 4–5. referenciaforrások: (-FetchOnet) hivatalos O*NET 31.0, majd keresés – az eredeti repó .vk-test-env\reference mappájában is
+    $srcDir = Join-Path $script:Base 'reference\sources'
+    if ($FetchOnet) {
+      $log = Join-Path $Logs 'fetch-onet.log'
+      $rc = Invoke-Native 'node' @('scripts/vk-test-env/fetch-onet.mjs', "--dest=$srcDir") $Wt 1800 $log 'O*NET letöltés'
+      Add-Result 'F8 O*NET 31.0 hivatalos beszerzés (CC BY 4.0)' $(switch ($rc) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "$(Last-Match $log 'O\*NET') · master-logs\fetch-onet.log"
+    }
+    $log = Join-Path $Logs 'sources.log'; $srcRep = Join-Path $script:Base 'sources-report.json'
+    $rc = Invoke-Native 'powershell.exe' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Wt 'scripts\vk-test-env\find-reference-sources.ps1'), '-RepoRoot', $Repo, '-Report', $srcRep) $Wt 600 $log 'forráskeresés'
+    $srcStatus = switch ($rc) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }
+    Add-Result 'F8 referenciaforrások (keresés + ellenőrzés)' $srcStatus "$(Last-Match $log 'F8 forrásállapot') · master-logs\sources.log"
+    $sr = $null; try { $sr = Get-Content $srcRep -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
+    if ($sr) { $script:Sources = @($sr.sources) }
+    # 6. v0.6 valódi forrásokból: v0.5 (ZIP vagy feldolgozott JSON) + O*NET 31.0; családok→SOC: crosswalk-v06.json, ennek
+    #    hiányában a v0.5 csomag forráskövetéséből (source_occupation_codes – dokumentált forrás, nem kitalált érték)
+    if ($sr -and $sr.pipeline_ready) {
+      $v05 = @($script:Sources | Where-Object { $_.id -eq 'v05' })[0]; $on = @($script:Sources | Where-Object { $_.id -eq 'onet' })[0]
+      $work = Join-Path $script:Base 'reference\v06-work'; New-Item -ItemType Directory -Force -Path $work | Out-Null
+      if ($v05.status -eq 'PROCESSED') { $baseJson = $v05.path } else {
+        $x = Join-Path $work 'v05'; Expand-Archive -LiteralPath $v05.path -DestinationPath $x -Force
+        $baseJson = @(Get-ChildItem $x -Recurse -Filter 'vk-reference-data-v1.json')[0].FullName
+      }
+      $onetDir = Join-Path $work 'onet31'; Expand-Archive -LiteralPath $on.path -DestinationPath $onetDir -Force
+      $od = @(Get-ChildItem $onetDir -Recurse -Filter 'Work Context.txt')[0].DirectoryName
+      $env:VK_ONET_DIR = $od   # a worktree-ben futó E2E-futtató is a hivatalos, kibontott O*NET 31.0-t lássa (F25.1)
+      # F25.1: valódi O*NET 31.0 forráskompatibilitás (stabil Element ID, 31.0 név, skála, tartomány, horgonyok – minden hiba
+      # egyetlen futásban; forras-preflight a pipeline-ban is). FAIL esetén a pipeline úgyis megállna – a pontos lista a naplóban.
+      $log = Join-Path $Logs 'onet-real-compat.log'
+      $rcc = Invoke-Native 'node' @('scripts/vk-test-env/onet-real-regression.mjs', "--onet-dir=$od", "--out=$(Join-Path $script:Base 'reference\onet-real-compat.json')") $Wt 600 $log 'O*NET 31.0 forráskompatibilitás'
+      Add-Result 'F25.1 O*NET 31.0 forráskompatibilitás (valódi fájl)' $(switch ($rcc) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "$(Last-Match $log 'FORRÁSKOMPATIBILITÁS|BLOCKED') · master-logs\onet-real-compat.log"
+      $cwFile = Join-Path $script:Base 'reference\crosswalk-v06.json'; $cw = if (Test-Path $cwFile) { $cwFile } else { 'from-base' }
+      $date = (Get-Date).ToString('yyyy-MM-dd'); $hashes = @(); $rc = 0
+      foreach ($k in 1, 2) {   # kétszeri futtatás: bájtazonos kimenet = reprodukálható
+        $o = Join-Path $script:Base "reference\v06-out$k"; $log = Join-Path $Logs "v06-$k.log"
+        # a pipeline a végső forrásfeloldással kezd (hash, O*NET-provenance, licenc, séma): 3 = BLOCKED pontos okkal, 1 = FAIL
+        $rc = Invoke-Native 'node' @('scripts/vk-test-env/reference-pipeline-v06.mjs', "--base=$baseJson", "--onet-dir=$od", "--onet-zip=$($on.path)", "--crosswalk=$cw", '--version=0.6.0', "--date=$date", "--out=$o") $Wt 900 $log "v0.6 pipeline ($k)"
+        if ($rc -ne 0) { break }
+        $hashes += (Get-FileHash (Join-Path $o 'vk-reference-data-v0.6.0.json') -Algorithm SHA256).Hash
+      }
+      if ($rc -eq 3) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'BLOCKED' "$(Last-Match $log 'F8 forrásfeloldás') · master-logs\$(Split-Path -Leaf $log)" }
+      elseif ($rc -ne 0) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'FAIL' "$(Last-Match $log '(FORRÁS-ELŐELLENŐRZÉS.*FAIL|F8 forrásfeloldás: FAIL|STOP|SCHEMA|hiba)') · master-logs\$(Split-Path -Leaf $log)" }
+      elseif ($hashes[0] -ne $hashes[1]) { Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'FAIL' "nem reprodukálható: $($hashes[0].Substring(0,12)) ≠ $($hashes[1].Substring(0,12))" }
+      else {
+        $script:V06 = Join-Path $script:Base 'reference\v06-out1\vk-reference-data-v0.6.0.json'
+        # a böngészős/DB-lépések a worktree-ben is lássák (gitignore-olt másolat)
+        $wtRef = Join-Path $Wt '.vk-test-env\reference\v06-out1'; New-Item -ItemType Directory -Force -Path $wtRef | Out-Null; Copy-Item -Force (Join-Path $script:Base 'reference\v06-out1\*') $wtRef
+        Add-Result 'F8.4 v0.6 csomag valódi forrásokból' 'PASS' "vk-reference-data-v0.6.0.json · SHA256 $($hashes[0]) · kétszer futtatva bájtazonos · séma PASS · családok→SOC: $(if ($cw -eq 'from-base') { 'v0.5 forráskövetéséből' } else { 'crosswalk-v06.json' }) · $(Last-Match (Join-Path $Logs 'v06-1.log') 'csomag-sha256') · NEM VALIDÁLT (szakértői validáció szükséges)"
+        # lefedettségi jelentés v0.5 → v0.6 (determinisztikus, offline; kimenet: reference\audit-v05-v06)
+        $log = Join-Path $Logs 'coverage-v05-v06.log'
+        $rc = Invoke-Native 'node' @('scripts/vk-test-env/reference-coverage-audit.mjs', '--compare', "--v05=$baseJson", "--v06=$($script:V06)", "--out=$(Join-Path $script:Base 'reference\audit-v05-v06')") $Wt 600 $log 'lefedettség v0.5→v0.6'
+        Add-Result 'F8 lefedettségi jelentés v0.5 → v0.6' $(switch ($rc) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "$(Last-Match $log 'LEFEDETTSÉG|BLOCKED') · master-logs\coverage-v05-v06.log"
+      }
+    } else {
+      # pontos, tulajdonosnak érthető ok a Node-oldali forrásfeloldásból (hiányzó forrás → BLOCKED, sérült → FAIL; hamis PASS nincs)
+      $v05 = @($script:Sources | Where-Object { $_.id -eq 'v05' -and $_.path })[0]; $on = @($script:Sources | Where-Object { $_.id -eq 'onet' -and $_.path })[0]
+      $ra = @('scripts/vk-test-env/reference-pipeline-v06.mjs', '--resolve-sources', "--report=$(Join-Path $script:Base 'reference-resolve.json')")
+      if ($v05) { $ra += $(if ($v05.path -like '*.zip') { "--base-zip=$($v05.path)" } else { "--base=$($v05.path)" }) }
+      if ($on) { $ra += "--onet-zip=$($on.path)" }
+      $log = Join-Path $Logs 'resolve-sources.log'
+      $rc = Invoke-Native 'node' $ra $Wt 300 $log 'forrásfeloldás'
+      $why = Last-Match $log 'F8 forrásfeloldás'; if ($rc -eq 0) { $why = "a forráskereső nem jelölte használhatónak a bemenetet (lásd sources-report.json) · $why" } elseif (-not $why) { $why = 'hiányzó vagy hibás bemenet: v0.5 és/vagy O*NET 31.0 – lásd sources-report.json' }
+      Add-Result 'F8.4 v0.6 csomag valódi forrásokból' $(if ($rc -eq 1) { 'FAIL' } else { 'BLOCKED' }) "$why · mesterséges érték nem készül · master-logs\resolve-sources.log"
+    }
 
+  }
   # unit + TypeScript
   Checkpointed 'Karrier unit-regresszió' {
     $log = Join-Path $Logs 'unit.log'
@@ -630,6 +652,9 @@ if ($Uat) {
     if ($st -eq 'FAIL') { $det += " · sikertelen: $(if ($bad.Count) { $bad -join ' ¦ ' } else { 'lásd napló' })" }
     Add-Result 'Karrier unit-regresszió' $st "$det · master-logs\unit.log"; $st
   }
+  if ($Fast) {
+    Add-Result 'TypeScript + ESLint (külön lépés)' 'OUT_OF_SCOPE' 'FAST_RELEASE_GATE: a next build (E2E-szakasz) típusellenőrzése és lint-hibaellenőrzése fedi; a külön lépés a teljes módban fut'
+  } else {
   Checkpointed 'TypeScript' {
     $log = Join-Path $Logs 'tsc.log'
     $rc = Invoke-Native 'node' @('node_modules/typescript/bin/tsc', '--noEmit', '-p', '.') $Wt 1200 $log 'tsc'
@@ -644,11 +669,16 @@ if ($Uat) {
     $st = if ($rc -eq 0 -and $errs -eq 0) { 'PASS' } else { 'FAIL' }
     Add-Result 'ESLint (next lint)' $st "kilépési kód $rc · hiba: $errs · figyelmeztetés: $warn · master-logs\lint.log"; $st
   }
+  }
+  # F31: Védett Család / Védett Útvonal alapszintű non-regresszió (mindkét módban): production-diff 0 + saját tesztek a production-alapvonalhoz mérve
+  $log = Join-Path $Logs 'protected-modules.log'
+  $rc = Invoke-Native 'node' @('scripts/vk-release/protected-modules-check.mjs') $Wt 900 $log 'védett modulok'
+  Add-Result 'Védett Család + Védett Útvonal érintetlenség' $(if ($rc -eq 0) { 'PASS' } else { 'FAIL' }) "$(Last-Match $log 'VÉDETT MODULOK') · master-logs\protected-modules.log"
 
   # 7–15. helyi Docker-Supabase + build + E2E/axe/CSP – a meglévő futtató (saját ellenőrzőpontjaival)
   $log = Join-Path $Logs 'e2e.log'
   $e2eArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Wt 'scripts\vk-test-env\run-e2e-windows.ps1'))
-  if ($Fresh) { $e2eArgs += '-Fresh' }; if ($Keep) { $e2eArgs += '-Keep' }; if (@($Only).Count) { $e2eArgs += @('-Only', ($Only -join ',')) }
+  if ($Fresh) { $e2eArgs += '-Fresh' }; if ($Keep) { $e2eArgs += '-Keep' }; if (@($Only).Count) { $e2eArgs += @('-Only', ($Only -join ',')) }; if ($Fast) { $e2eArgs += '-Fast' }
   # F28: a futásazonosítót a master adja (a végső jelentés a gyermek leállítása után is ebből készül); a csoportrekordok és az
   # archivált bizonyítékok a repó .vk-test-env mappájában vannak (a worktree újraépítése nem semmisíti meg őket)
   $script:E2ERunId = [guid]::NewGuid().ToString('N')
@@ -664,7 +694,7 @@ if ($Uat) {
   if (Test-Path $rep) {
     Copy-Item -Force $rep (Join-Path $script:Base 'e2e-report.md')
     foreach ($row in (Get-Content $rep -Encoding UTF8 | Where-Object { $_ -match '^\| (?!Lépés|---)' })) {
-      $c = $row.Trim('|').Split('|'); if ($c.Count -ge 2) { $s = $c[1].Trim(); $st = if ($s -match '^PASS') { 'PASS' } elseif ($s -match '^SKIP') { 'SKIP' } elseif ($s -match '^BLOCKED_DEPENDENCY') { 'BLOCKED_DEPENDENCY' } elseif ($s -match '^BLOCKED') { 'BLOCKED' } else { 'FAIL' }; Add-Result ('E2E: ' + $c[0].Trim()) $st $s }
+      $c = $row.Trim('|').Split('|'); if ($c.Count -ge 2) { $s = $c[1].Trim(); $st = if ($s -match '^PASS') { 'PASS' } elseif ($s -match '^REUSED') { 'REUSED' } elseif ($s -match '^OUT_OF_SCOPE') { 'OUT_OF_SCOPE' } elseif ($s -match '^NOT_RUN') { 'NOT_RUN' } elseif ($s -match '^INTERRUPTED') { 'INTERRUPTED' } elseif ($s -match '^UAT mód') { 'UAT_MODE' } elseif ($s -match '^SKIP') { 'SKIP' } elseif ($s -match '^BLOCKED_DEPENDENCY') { 'BLOCKED_DEPENDENCY' } elseif ($s -match '^BLOCKED') { 'BLOCKED' } else { 'FAIL' }; Add-Result ('E2E: ' + $c[0].Trim()) $st $s; if ($s -match 'CLEANUP_FAIL') { Add-Result ('E2E cleanup: ' + $c[0].Trim()) 'CLEANUP_FAIL' 'lezárási időkorlát – a fenti üzleti eredmény megőrizve; a saját folyamatfát a futtató zárta le' } }
     }
     foreach ($j in 'karrier-browser-e2e.json', 'f11-f13-db.json', 'internal-results.json') { $p = Join-Path $Wt ".vk-test-env\$j"; if (Test-Path $p) { Copy-Item -Force $p (Join-Path $script:Base $j) } }
     # F25.5: a tesztcsoportok BELSŐ FAIL/SKIP/BLOCKED eredményei külön, kötelező lépésként (a futtatói PASS ezt nem fedheti el)
@@ -694,10 +724,11 @@ if ($Uat) {
 $nmEnd = if (Test-Path (Join-Path $Repo 'node_modules')) { @(Get-ChildItem -Force (Join-Path $Repo 'node_modules')).Count } else { -1 }
 if ($nmEnd -ne $nmRepoBefore) { Add-Result 'eredeti repó node_modules érintetlen' 'FAIL' "bejegyzésszám $nmRepoBefore → $nmEnd"; Write-Report }
 $fails = @($results | Where-Object { $_.Status -eq 'FAIL' }).Count
-$blk = @($results | Where-Object { $_.Status -in 'BLOCKED', 'BLOCKED_DEPENDENCY', 'SKIP' }).Count
+$blk = @($results | Where-Object { $_.Status -in (Get-BlockingStatuses) }).Count
 Write-Host ''
 if ($fails -or $blk) { Write-Diag }
 if ($fails) { Write-Host "ÖSSZESÍTÉS: FAIL ($fails) – jelentés: $(Join-Path $script:Base 'master-report.md')" -ForegroundColor Red; exit 1 }
 if ($blk) { Write-Host "ÖSSZESÍTÉS: NEM TELJES – nincs FAIL, de $blk lépés BLOCKED/SKIP (nem PASS) – jelentés: $(Join-Path $script:Base 'master-report.md')" -ForegroundColor Yellow; exit 3 }
-Write-Host "ÖSSZESÍTÉS: minden lépés PASS – jelentés: $(Join-Path $script:Base 'master-report.md')" -ForegroundColor Green
+if ($Fast) { Write-Host "ÖSSZESÍTÉS: FAST_RELEASE_GATE PASS (NEM teljes regresszió) – jelentés: $(Join-Path $script:Base 'master-report.md')" -ForegroundColor Green }
+else { Write-Host "ÖSSZESÍTÉS: minden lépés PASS – jelentés: $(Join-Path $script:Base 'master-report.md')" -ForegroundColor Green }
 exit 0

@@ -18,7 +18,7 @@ projekt konténereihez/folyamataihoz nem nyúl; a saját stacket a végén leál
 Kimenet: .vk-test-env\e2e-report.md (commit, lépésenként PASS/FAIL/SKIP). Kilépési kód: 0 = minden PASS.
 #>
 [CmdletBinding()]
-param([switch]$Keep, [switch]$Fresh, [switch]$DevServer, [switch]$Uat, [string[]]$Only = @(), [switch]$NoReuse)
+param([switch]$Keep, [switch]$Fresh, [switch]$DevServer, [switch]$Uat, [string[]]$Only = @(), [switch]$NoReuse, [switch]$Fast)
 # F28: -Only <azonosító,...>: csak a megadott tesztcsoportok (és az infrastruktúra) futnak; a többi NOT_RUN.
 #      -NoReuse: a bizonyítékalapú újrafelhasználás kikapcsolása (minden csoport fut).
 if ($env:VK_E2E_DEV_SERVER -eq "1") { $DevServer = [switch]$true }
@@ -148,7 +148,7 @@ function Step([string]$name, [scriptblock]$body, [switch]$Independent, [string]$
   }
   # F28: -Only – a kiválasztáson kívüli TESZTcsoport nem fut (NOT_RUN); az infrastruktúra mindig fut
   $gid = Group-Id $name
-  if (@($Only).Count -and $Independent -and $gid -notin $Only) { [void]$Results.Add(@($name, 'NOT_RUN (kiválasztáson kívül)')); Write-Host ("{0,-58} NOT_RUN (kiválasztáson kívül)" -f $name) -ForegroundColor DarkGray; return }
+  if (@($Only).Count -and $Independent -and $gid -notin $Only) { $oos = if ($Fast) { 'OUT_OF_SCOPE (FAST_RELEASE_GATE – nem futott, nem PASS)' } else { 'NOT_RUN (kiválasztáson kívül)' }; [void]$Results.Add(@($name, $oos)); Write-Host ("{0,-58} {1}" -f $name, $oos) -ForegroundColor DarkGray; return }
   # F28: bizonyítékalapú újrafelhasználás – csak azonos ujjlenyomatú, sértetlen, belsőleg tiszta korábbi PASS (e2e-groups.mjs)
   if ($Independent -and -not $NoReuse -and -not $Fresh) {
     $d = Capture "node scripts/vk-test-env/e2e-groups.mjs reuse --dir=`"$EvDir`" --run-id=$RunId --commit=$Head --name=`"$name`""
@@ -159,6 +159,9 @@ function Step([string]$name, [scriptblock]$body, [switch]$Independent, [string]$
   $sw = [Diagnostics.Stopwatch]::StartNew()
   try { $ok = [bool](& $body) } catch { $why = $_.Exception.Message }
   $res = if ($script:GroupInterrupted -and -not $ok) { 'INTERRUPTED (gép felfüggesztve)' } elseif ($script:GroupTimedOut) { 'TIMEOUT' } elseif ($ok) { 'PASS' } elseif ($why) { "FAIL – $why" } else { 'FAIL' }
+  # F31: a lezárási (böngésző/erőforrás) időtúllépés KÜLÖN státusz – a már lefutott ellenőrzések PASS-át nem írja felül
+  $glogC = Join-Path $Logs ("e2e-" + (Lf $name) + '.log')
+  if ($ok -and (Test-Path -LiteralPath $glogC) -and (Select-String -LiteralPath $glogC -Pattern '^VK_CLEANUP_FAIL' -Quiet)) { $res = 'PASS · CLEANUP_FAIL (lezárási időkorlát; üzleti eredmény megőrizve)' }
   if ($script:GroupTimedOut) { $ok = $false }
   # F28: atomi csoportrekord azonnal a csoport után (a későbbi megszakítás nem semmisíti meg)
   $st = if ($res -match '^(PASS|TIMEOUT|INTERRUPTED)') { $Matches[1] } else { 'FAIL' }
@@ -196,6 +199,14 @@ $env:VK_E2E_NO_REUSE = if ($NoReuse -or $Fresh) { '1' } else { '0' }   # F30: az
 $cat = Capture 'node scripts/vk-test-env/e2e-groups.mjs catalog'
 if ($cat[0] -ne 0) { Write-Host 'HIBA: a tesztcsoport-katalógus nem olvasható (e2e-groups.mjs)' -ForegroundColor Red; exit 2 }
 $script:Catalog = @("$($cat[1])" | ConvertFrom-Json); $script:CatalogCount = $script:Catalog.Count
+# F31: -Fast = FAST_RELEASE_GATE – csak a RELEASE_CRITICAL csoportok + előfeltételeik (e2e-groups.mjs fast-ids); a többi OUT_OF_SCOPE
+if ($Fast) {
+  if (@($Only).Count) { Write-Host 'HIBA: a -Fast és az -Only együtt nem adható meg' -ForegroundColor Red; exit 2 }
+  $fi = Capture 'node scripts/vk-test-env/e2e-groups.mjs fast-ids'
+  if ($fi[0] -ne 0 -or -not "$($fi[1])".Trim()) { Write-Host 'HIBA: a gyors kapu kiválasztása nem olvasható (e2e-groups.mjs fast-ids)' -ForegroundColor Red; exit 2 }
+  $Only = @("$($fi[1])".Trim() -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+  Write-Host "FAST_RELEASE_GATE: $(@($Only).Count) RELEASE_CRITICAL/előfeltétel csoport (ez NEM teljes regresszió)" -ForegroundColor Cyan
+}
 $bad = @($Only | Where-Object { $_ -and $_ -notin @($script:Catalog | ForEach-Object { $_.id }) })
 if ($bad.Count) { Write-Host "HIBA: ismeretlen csoportazonosító(k) az -Only-ban: $($bad -join ', ')" -ForegroundColor Red; exit 2 }
 Write-Host ("Futás {0} · katalógus: {1} csoport{2}{3}" -f $RunId, $script:CatalogCount, $(if (@($Only).Count) { " · csak: $($Only -join ', ')" } else { '' }), $(if ($NoReuse -or $Fresh) { ' · újrafelhasználás KI' } else { ' · bizonyítékalapú újrafelhasználás BE' }))
@@ -502,10 +513,11 @@ try {
   $commit = (Invoke-VkCapture "git -C `"$Root`" rev-parse HEAD" $Root 60).Out.Trim()
   $lines = @('# Védett Karrier – böngészős E2E (natív Windows, helyi Docker)', '', "Futás: $((Get-Date).ToUniversalTime().ToString('s'))Z  ·  commit: $commit", "Futásazonosító: $RunId  ·  kezdés: $($RunStart.ToUniversalTime().ToString('s'))Z", "Hatókör: $Scope", '',
     'Cél: helyi Docker (nem hosztolt; production-bizonyítékként nem fogadható el) · bizonyítékkategória: LOCAL-DOCKER-E2E', '',
+    "Mód: $(if ($Fast) { 'FAST_RELEASE_GATE – csak RELEASE_CRITICAL + előfeltételek (NEM teljes regresszió)' } elseif (@($Only).Count) { 'részleges (-Only)' } else { 'teljes regresszió' })", '',
     '| Lépés | Eredmény |', '|---|---|') + ($Results | ForEach-Object { "| $($_[0]) | $($_[1]) |" }) + @('',
     "Böngésző: $(if ($env:E2E_BROWSER_CHANNEL) { 'rendszer Microsoft Edge (msedge)' } else { "Playwright $PwVersion Chromium" })",
     "Folytatott lépések (korábbi PASS, azonos commit és saját DB-konténer): $(if ($Resumed.Count) { $Resumed -join '; ' } else { 'nincs' })", '',
-    "Összesítés: $(if ($Uat) { 'UAT MÓD – automatizált tesztek nem futottak (nem tesztbizonyíték); jegyzőkönyv: uat-report.md' } elseif ($Failed) { 'FAIL' } elseif ($Blocked) { 'NEM TELJES (BLOCKED_DEPENDENCY – nem PASS)' } else { 'PASS' })", '', "## Időmérés (E2E-szerver: next $Mode)", '') + $Times
+    "Összesítés: $(if ($Uat) { 'UAT MÓD – automatizált tesztek nem futottak (nem tesztbizonyíték); jegyzőkönyv: uat-report.md' } elseif ($Failed) { 'FAIL' } elseif ($Blocked) { 'NEM TELJES (BLOCKED_DEPENDENCY – nem PASS)' } elseif ($Fast) { 'FAST_RELEASE_GATE PASS (NEM teljes regresszió)' } else { 'PASS' })", '', "## Időmérés (E2E-szerver: next $Mode)", '') + $Times
   # Hibarészletek (nem táblázatsor – a bizonyíték-értékelő csak a táblázatot olvassa): szintetikus helyi adatok
   $det = New-Object System.Collections.ArrayList
   foreach ($vp in 'desktop', 'mobile') {
@@ -544,7 +556,7 @@ try {
     if (Test-Path $nd) { Mask-File $nd; $lines += @('', '## next dev napló (utolsó releváns sorok, maszkolva)', '') + @(Get-Content $nd -Tail 400 -Encoding UTF8 | Where-Object { $_ -match 'rror|Unhandled|failed|GET /|POST /' } | Select-Object -Last 25 | ForEach-Object { "    $_" }) }
   }
   # F28: végső, katalógusalapú jelentés (a futás minden csoportja: PASS/REUSED/FAIL/TIMEOUT/BLOCKED/SKIP/NOT_RUN)
-  $fin = Capture "node scripts/vk-test-env/e2e-groups.mjs report --dir=`"$EvDir`" --run-id=$RunId --out=`"$(Join-Path $Base 'e2e-final.json')`" --md=`"$(Join-Path $Base 'e2e-final.md')`" --uat=$(if ($Uat) { '1' } else { '0' })"
+  $fin = Capture "node scripts/vk-test-env/e2e-groups.mjs report --dir=`"$EvDir`" --run-id=$RunId --out=`"$(Join-Path $Base 'e2e-final.json')`" --md=`"$(Join-Path $Base 'e2e-final.md')`" --fast=$(if ($Fast) { '1' } else { '0' }) --uat=$(if ($Uat) { '1' } else { '0' })"
   $lines += @('', '## Végső csoportjelentés (e2e-final.json / e2e-final.md)', '', "$($fin[1])".Trim())
   if ($fin[0] -ne 0 -and -not $Uat) { $script:Failed = $true; $Failed = $true }   # nem szigorú teljes PASS → nem lehet 0 a kilépési kód
 $lines | Set-Content -Encoding UTF8 (Join-Path $Base 'e2e-report.md')

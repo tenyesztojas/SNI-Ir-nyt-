@@ -133,23 +133,39 @@
         $rc = Invoke-Ps (Join-Path $dir 'master-runner-worktree.test.ps1') @('-Runner', $runner) 900
         if ($rc -ne 0) { throw "STOP: a worktree-önteszt sikertelen (kód $rc) – a master runner NEM indult" }
 
-        # 4–15. Teljes automatizált futás: izolált stack, v0.5 felderítés, O*NET 31.0 (hivatalos, CC BY 4.0), valódi v0.6, licenc,
-        #        import, Docker-integráció, referencia-E2E, biztonság, böngészős regresszió, UAT-füstpróba, RC_FREEZE-integritás
-        $rc = Invoke-Ps $runner @('-Repo', $repo, '-ExpectedHead', $head, '-Bundle', $bundle, '-FetchOnet')
-        $report = Join-Path $repo '.vk-test-env\master-report.md'
+        # 4. F31: alapértelmezés a FAST_RELEASE_GATE (RELEASE_CRITICAL tesztek + előfeltételek; NEM teljes regresszió).
+        #    Teljes regresszió (minden csoport, O*NET, v0.6): futtatás előtt $env:VK_FULL = '1'
+        $full = "$env:VK_FULL" -eq '1'
+        $report = Join-Path $repo '.vk-test-env\master-report.md'; $diag = Join-Path $repo '.vk-test-env\diag'
+        if ($full) {
+            Write-Host 'TELJES REGRESSZIÓ indul (több óra lehet) – VK_FULL=1' -ForegroundColor Cyan
+            $rc = Invoke-Ps $runner @('-Repo', $repo, '-ExpectedHead', $head, '-Bundle', $bundle, '-FetchOnet')
+        } else {
+            Write-Host 'FAST_RELEASE_GATE indul (becslés: 30–40 perc; a kritikus biztonsági, adatizolációs, hozzájárulási, törlési, megosztási, munkáltatói, admin-, funkciókapu-, migrációs, akadálymentességi és CSP-tesztek + Védett Család/Útvonal érintetlenség)' -ForegroundColor Cyan
+            $rc = Invoke-Ps $runner @('-Repo', $repo, '-ExpectedHead', $head, '-Bundle', $bundle, '-Fast')
+        }
         $gate = Get-VkUatGate $rc
+        $label = if ($full) { 'Teljes regresszió' } else { 'FAST_RELEASE_GATE' }
         if ($gate -eq 'HIBA') { Write-Host "HIBA: a futtató nem numerikus kilépési kódot adott ($rc) – UAT NEM indul" -ForegroundColor Red; return }
-        if ($gate -eq 'NEM_TELJES') { Write-Host "NEM TELJES: nincs FAIL, de BLOCKED/SKIP lépés van (ez NEM PASS) – UAT NEM indul. Jelentés: $report · diagnosztika: $(Join-Path $repo '.vk-test-env\diag')" -ForegroundColor Yellow; return }
-        if ($gate -ne 'UAT') { Write-Host "FAIL (kilépési kód $rc) – UAT NEM indul. Jelentés: $report · diagnosztika: $(Join-Path $repo '.vk-test-env\diag')" -ForegroundColor Red; return }
-        Write-Host "Automatizált futás: minden lépés PASS – $report" -ForegroundColor Green
+        $explore = $false
+        if ($gate -ne 'UAT') {
+            $what = if ($gate -eq 'NEM_TELJES') { 'NEM TELJES (nincs FAIL, de BLOCKED/SKIP/NOT_RUN/INTERRUPTED lépés – nem PASS)' } else { "FAIL (kilépési kód $rc)" }
+            Write-Host "$label`: $what – elfogadási UAT NEM indul. Jelentés: $report · diagnosztika: $diag" -ForegroundColor $(if ($gate -eq 'NEM_TELJES') { 'Yellow' } else { 'Red' })
+            Write-Host 'Kérlek, küldd el a diagnosztikai ZIP-et. Kipróbálhatod a felületet felfedező módban is: ez NEM elfogadás és NEM release-bizonyíték.' -ForegroundColor Yellow
+            $a = Read-Host 'Felfedező kipróbálás indítása? (igen/nem)'
+            if ("$a".Trim().ToLowerInvariant() -ne 'igen') { return }
+            $explore = $true
+        } else { Write-Host "$label`: PASS – $report$(if (-not $full) { ' (NEM teljes regressziós PASS)' })" -ForegroundColor Green }
 
-        # 16. Tulajdonosi UAT – automatikusan indul (szigorú kapu: azonos commit, teljes PASS, RC_FREEZE, referenciaadat a futásból igazolva)
-        Write-Host "UAT indul (45–60 perc). Ellenőrzőlista: $(Join-Path $dir 'OWNER_UAT_CHECKLIST.md')" -ForegroundColor Cyan
-        $rc = Invoke-PsInteractive $runner @('-Repo', $repo, '-ExpectedHead', $head, '-Bundle', $bundle, '-Uat')
+        # 5. Tulajdonosi UAT (izolált saját stack, szintetikus fiókok; 20–30 perc). Elfogadási kapu: azonos commit + gyors kapu vagy teljes PASS.
+        Write-Host "UAT indul (20–30 perc)$(if ($explore) { ' – FELFEDEZŐ MÓD, nem elfogadás' }). Ellenőrzőlista: $(Join-Path $dir 'OWNER_UAT_CHECKLIST.md')" -ForegroundColor Cyan
+        $ua = @('-Repo', $repo, '-ExpectedHead', $head, '-Bundle', $bundle, '-Uat'); if ($explore) { $ua += '-Explore' }
+        $rc = Invoke-PsInteractive $runner $ua
         $uat = Join-Path $repo '.vk-test-env\uat-report.md'
-        # 17. Összegzés
-        if ($rc -eq 0) { Write-Host "UAT: ELFOGADVA – jegyzőkönyv: $uat · jelentés: $report (ez NEM production-telepítési engedély; szakmai és jogi jóváhagyás külön)" -ForegroundColor Green }
+        # 6. Összegzés
+        if ($explore) { Write-Host "FELFEDEZŐ kipróbálás vége (kód $rc) – NEM elfogadás. Jegyzőkönyv: $uat" -ForegroundColor Yellow }
+        elseif ($rc -eq 0) { Write-Host "UAT: ELFOGADVA – jegyzőkönyv: $uat · jelentés: $report (ez NEM production-telepítési engedély; szakmai és jogi jóváhagyás külön)" -ForegroundColor Green }
         elseif ($rc -eq 3) { Write-Host "UAT: NEM ELFOGADVA / ZÁRT KAPU – $uat · $report" -ForegroundColor Yellow }
-        else { Write-Host "UAT: hiba (kód $rc) – $report · diagnosztika: $(Join-Path $repo '.vk-test-env\diag')" -ForegroundColor Red }
+        else { Write-Host "UAT: hiba (kód $rc) – $report · diagnosztika: $diag" -ForegroundColor Red }
     } finally { Restore-VkQuickEdit $qeOrig; [Console]::OutputEncoding = $prevEnc }
 }

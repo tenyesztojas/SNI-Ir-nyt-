@@ -173,6 +173,22 @@ try {
   Ok ((Test-UatGate $gw) -match 'belső eredménye') 'UAT-kapu: belső eredmény-lépés hiányában zárva, még ha minden más PASS is'
   & $wr @{ commit = $c2; overall = 'PASS'; results = @(@{ name = 'x'; status = 'PASS' }, $intOk) + $refOk }
   Ok ((Test-UatGate $gw) -eq '') 'UAT-kapu: minden feltétel teljesül → nyitva'
+  # F31: REUSED (bizonyítékkal átvett PASS) és CLEANUP_FAIL (külön lezárási jelzés) nem zárja a kaput; OUT_OF_SCOPE teljes módban igen
+  & $wr @{ commit = $c2; overall = 'PASS'; results = @(@{ name = 'x'; status = 'REUSED' }, @{ name = 'c'; status = 'CLEANUP_FAIL' }, $intOk) + $refOk }
+  Ok ((Test-UatGate $gw) -eq '') 'F31 UAT-kapu: REUSED + CLEANUP_FAIL mellett nyitva (teljes mód)'
+  & $wr @{ commit = $c2; overall = 'PASS'; results = @(@{ name = 'x'; status = 'OUT_OF_SCOPE' }, $intOk) + $refOk }
+  Ok ((Test-UatGate $gw) -match 'nem PASS') 'F31 UAT-kapu: teljes módban OUT_OF_SCOPE lépés mellett zárva'
+  # F31: gyors kiadási kapu (FAST_RELEASE_GATE) mint elfogadási alap – csak FAST_GATE_PASS, azonos commit, belső eredmény PASS
+  & $wr @{ commit = $c2; mode = 'FAST_RELEASE_GATE'; overall = 'PASS'; results = @(@{ name = 'x'; status = 'PASS' }, $intOk) }
+  Ok ((Test-UatGate $gw) -match 'nem PASS') 'F31 UAT-kapu: gyors módban csak FAST_GATE_PASS nyit (a PASS felirat nem elég)'
+  & $wr @{ commit = $c2; mode = 'FAST_RELEASE_GATE'; overall = 'FAST_GATE_PASS'; results = @(@{ name = 'x'; status = 'FAIL' }, $intOk) }
+  Ok ((Test-UatGate $gw) -match 'nem PASS') 'F31 UAT-kapu: gyors módban FAIL lépés mellett zárva'
+  & $wr @{ commit = $c2; mode = 'FAST_RELEASE_GATE'; overall = 'FAST_GATE_PASS'; results = @(@{ name = 'x'; status = 'PASS' }, @{ name = 'r'; status = 'OUT_OF_SCOPE' }) }
+  Ok ((Test-UatGate $gw) -match 'belső eredménye') 'F31 UAT-kapu: gyors módban belső eredmény nélkül zárva'
+  & $wr @{ commit = $c1; mode = 'FAST_RELEASE_GATE'; overall = 'FAST_GATE_PASS'; results = @(@{ name = 'x'; status = 'PASS' }, $intOk) }
+  Ok ((Test-UatGate $gw) -match 'más commitra') 'F31 UAT-kapu: gyors kapu más commitra nem számít'
+  & $wr @{ commit = $c2; mode = 'FAST_RELEASE_GATE'; overall = 'FAST_GATE_PASS'; results = @(@{ name = 'x'; status = 'PASS' }, @{ name = 'r'; status = 'OUT_OF_SCOPE' }, @{ name = 'u'; status = 'REUSED' }, $intOk) }
+  Ok ((Test-UatGate $gw) -eq '') 'F31 UAT-kapu: FAST_GATE_PASS (OUT_OF_SCOPE + REUSED) azonos commiton → nyitva'
   Remove-Item -Force $mr
 
   # I–J. idegen munkaterületek
