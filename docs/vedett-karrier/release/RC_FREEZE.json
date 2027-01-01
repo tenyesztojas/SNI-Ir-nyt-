@@ -2,10 +2,10 @@
  "status": "FROZEN_RC",
  "scope": "Védett Karrier 1.0 (F8–F45) – PUBLIC LAUNCH Release Candidate (helyi/CI bizonyítékokkal; production telepítési engedélyt NEM jelent)",
  "frozen_commit_rule": "a befagyasztott commit az, amely ezt a fájlt bevezeti; minden későbbi változás új RC-t igényel",
- "parent_commit": "cb2f09c4a27807aa6af2d9ddb3ead71efb628b26",
+ "parent_commit": "888d439905ce1c74b01f72c1255f75683533dcc7",
  "production_base_commit": "0a57e17a65cead2ac80b9f82a557ed6786d29d18",
  "branch": "claude/wizardly-ritchie-cqikhn",
- "generated_at": "2027-01-01T08:42:35.600Z",
+ "generated_at": "2027-01-01T17:39:17.125Z",
  "migration_manifest": {
   "order": [
    {
@@ -177,6 +177,11 @@
     "id": "test-launch-mode",
     "path": "supabase/test-env/karrier/97_local_launch_mode.sql",
     "sha256": "1c7d392bbec5688b35b8f29ebb5f69c2c296eacc7a01610efdf6b672b98cfc1e"
+   },
+   {
+    "id": "test-platform-admin",
+    "path": "supabase/test-env/karrier/98_local_platform_admin_minimal.sql",
+    "sha256": "33a120859c1e498c38fee399c4c29179150f1c33a3c2f6ce446de8c208260044"
    }
   ],
   "excluded": [
@@ -684,12 +689,34 @@
    "status": "NOT_RUN",
    "note": "tulajdonosi futás az F30 RC-n; nincs PASS-állítás"
   },
-  "hosted_supabase": "NINCS – B-03, helyi bizonyíték nem helyettesíti"
+  "hosted_supabase": "NINCS – B-03, helyi bizonyíték nem helyettesíti",
+  "f32_uat_nav_check": {
+   "category": "LINUX-LOCAL",
+   "commit": "888d439 (F32)",
+   "method": "űrlapos belépés, első lépés a fejléc menüjéből, kattintásos navigáció (valódi Chromium, 1280x900)",
+   "before_fix": {
+    "pass": 10,
+    "fail": 23,
+    "not_testable": 2
+   },
+   "after_fix": {
+    "pass": 33,
+    "fail": 0,
+    "not_testable": 2
+   },
+   "not_testable": [
+    "R2 Védett Útvonal tényleges útvonaltervezés (nincs helyi MOTIS/BKK)",
+    "X2 szakértői döntés valódi adattal (D3)"
+   ],
+   "unit": "1066/1066 PASS",
+   "protected_modules": "PASS (diff 0, új FAIL 0)",
+   "windows_native": "NEM futott – a tulajdonos gépén igazolandó"
+  }
  },
  "open_critical_items": [],
  "reference_data_processed": "a tulajdonosi futás igazolja (master-report: F8.4 + v0.6 import + v0.5/v0.6 referencia-E2E PASS) – a UAT-kapu ezt a futásból ellenőrzi",
  "external_blockers": [
-  "B-01 natív Windows + UAT",
+  "B-01 natív Windows + UAT (a 69467e1 UAT NEM ELFOGADVA – F32 javítás után új UAT szükséges)",
   "B-17 F38 határeset a tulajdonosi gépen",
   "B-02 v0.6 + szakértői validáció",
   "B-03 hosztolt bizonyíték",
@@ -734,7 +761,7 @@
   "__tests__/vedett-karrier/vk-compat-properties-w3.test.ts": "086e308ce010e6ac962301180dfa26241eba5dc8fad35e7af7e036f9ff657e90",
   "__tests__/vedett-karrier/vk-cutover-f1-2.test.ts": "7d33269e673a08bc7d71b903e85dfe381b23b2fb5c35a47bff7d1d969290a10e",
   "__tests__/vedett-karrier/vk-discovery-f17-f18.test.ts": "358bdf0f6ba5e9d7f7e67009e0a26a64aac9b60abc2c86c6283f3a73760d7091",
-  "__tests__/vedett-karrier/vk-e2e-groups-f28.test.ts": "38dc4b97c96152546b96860a8be79cc10576abab9353b461167c625e792bde2b",
+  "__tests__/vedett-karrier/vk-e2e-groups-f28.test.ts": "3e0194f35e20d81fab57015c5d76cdbb6ce0fa2c004f2d10bd6093bf81590385",
   "__tests__/vedett-karrier/vk-e2e-infra-retry.test.ts": "efbe1160850b752aeb0b52a736243b9e9b13e4c74d856349d164e0f4dbfbf0c3",
   "__tests__/vedett-karrier/vk-employer-lifecycle-f12.test.ts": "062fd0189c362fd31707de7034da5172b51585bc8c59a4399c0fbe5f984e079e",
   "__tests__/vedett-karrier/vk-employer-quality-f12.test.ts": "0d101587405c37f2ef24c58eed6beaa2f45912117877e8779e9cc000942246d3",
@@ -744,8 +771,9 @@
   "__tests__/vedett-karrier/vk-esm-chain-f11.test.ts": "5333abc41a5792ca563af51f430f3bd58a69c7eed32bf5571073b052b372c0e4",
   "__tests__/vedett-karrier/vk-f1-3-registration-gate.test.ts": "014ef051305436d6abf821cde2cacea0283b3447e0f4999472e6c45a4b3b7df9",
   "__tests__/vedett-karrier/vk-f16-route-inventory.test.ts": "b5655bce1b75e62cc82e33606b9f2a723b8ed0b90ad52d6e2dfddbd99e1a2d40",
-  "__tests__/vedett-karrier/vk-f30-runner.test.ts": "a9c821f6396ba4624352948cd5c28d5f8a8f18f38c14310eeb9b7b5b3e7c3866",
-  "__tests__/vedett-karrier/vk-f31-fast-gate.test.ts": "94ab2cf0b07c404bd09c996110e41c36943f4935a81b0e4503eec6290cc78054",
+  "__tests__/vedett-karrier/vk-f30-runner.test.ts": "6ff7fbdd616f8ed15813790f41b7dfc5b836b5ff6f42c521d48b002df7df033f",
+  "__tests__/vedett-karrier/vk-f31-fast-gate.test.ts": "863b9051017b5827a0d4e220733f8221dbcc0824820bee059b5cba84ec451386",
+  "__tests__/vedett-karrier/vk-f32-uat-nav.test.ts": "7ca03c8eb9ff9add30bcc37a9a13aeff1f6e325ab5770ba468552e2fd1437001",
   "__tests__/vedett-karrier/vk-f39-launch-gate.test.ts": "f7c895a0963f2aef883f3d467f83805a489b62d986dfffc0c30b33ce4ecddf5d",
   "__tests__/vedett-karrier/vk-f41-safe-log.test.ts": "bd56135a7996f4050fd7de21b881d0d03d02fb47d350a3ee65c9b3028e1e2a4a",
   "__tests__/vedett-karrier/vk-f43-ops.test.ts": "a2e75137af0b398b16b0b7a20c2f1891235ca60ab41ec2206ad9149c7fd629c7",
@@ -1035,7 +1063,7 @@
   "app/vedett-karrier/munkaprofil/error.tsx": "84a7808d0776fdd174ab59acd3b2ea2706f4047ca846cce1fd75354e6a79bf19",
   "app/vedett-karrier/munkaprofil/page.tsx": "7675a7f1b3001142ce8a24db43dda4622778c5c573ac472543d9b0fc57117504",
   "app/vedett-karrier/not-found.tsx": "46f5161330e104b39bc8084994e6aabccf2267ee8965de31004673701807db83",
-  "app/vedett-karrier/page.tsx": "d907e174ef1a4d4d2cfdb1dd47242fe851406c28aa36d9c8ed55c3ff24a1dd8d",
+  "app/vedett-karrier/page.tsx": "98b2df12dabc6bf9326c5c42100f49c80d438ed17441db9575011fb0e9e4c81c",
   "app/vedett-karrier/pilot/error.tsx": "77d6d6f5f1d2c65c74fdd859f33a36f6d760df8c117defed25a134ae7a1573fb",
   "app/vedett-karrier/pilot/page.tsx": "b5428f64936b209a2cb5a9ce00285d141f38cebb543b938d6064669ac7279095",
   "app/vedett-karrier/preferencialap/PreferenceDocumentViewer.tsx": "aacf14eca3e46183df71ae08f060133677939aa3e4d166148fdf6de2076960cd",
@@ -1226,7 +1254,7 @@
   "scripts/vk-release/alt-evidence.mjs": "b520669ffc2d40d96e0b94ab1798a4a955740c674b20cfaef2663d5b9f28ad89",
   "scripts/vk-release/build-karrier-single-tx.mjs": "74abe2f75bac238b06f16f3b7db26186602b24bfa70867f1e2ee30f66a8a0b9b",
   "scripts/vk-release/build-launch-delta-tx.mjs": "a20eaf6da7231d36266ed53e8a136a108bba40b898adb4d07563628dbaca05a8",
-  "scripts/vk-release/build-rc-package.sh": "ff56d2c895edeb9ed2fde3450015ae84c57153a1e29e5f85c8267f23ef3eb554",
+  "scripts/vk-release/build-rc-package.sh": "b9070d54d08c68eb0e782bb1b7ca2c25468c8876b8d69490542c946d7063efd5",
   "scripts/vk-release/dep-gate.mjs": "12f975cec4822267a976b7406e5d60750350ba48e3e9cd84461f8770b1321517",
   "scripts/vk-release/evidence-scope.mjs": "4dec98158edcc93eb8f339d769b45a41980d11c1179b6d874a0dec93e6162f20",
   "scripts/vk-release/find-bash.mjs": "6f55de0ccc8426d3a9c98e3587a84e67c80e291a79c59c04959050a57bb63b1a",
@@ -1238,7 +1266,7 @@
   "scripts/vk-release/protected-modules-check.mjs": "a08171437b60df18cbd948363da1d2ea9f47fb8528ddaf695aa77c8c6bdc70e0",
   "scripts/vk-release/push-ff.mjs": "d94bf24beaea5bf03229c854e9889dbd32698c6d03ab47849a623b6556cff2a1",
   "scripts/vk-release/rc-freeze.mjs": "374db0dd7a1c3409286d52a89461476dadd7c1d311b5dcc3837bcc0453faa105",
-  "scripts/vk-release/rc-launch-template.ps1": "526745c7465ac00c2bcf8ab7a68d6eb87e5b3b3409f4fe9a9d18a61dcdf7483d",
+  "scripts/vk-release/rc-launch-template.ps1": "324aaf4b839108a23175aa7fc212d3d45d2adb50a8c3ac0d2e0e4a1bd6ab0ccb",
   "scripts/vk-release/readiness.mjs": "cdf5fa873626d640cb95eb7f4824068788e6b1161a1b234f2a60f1250a492f91",
   "scripts/vk-release/readiness.ps1": "9b1ccaf9eea796444bf3c180011e04301e258e7d3ef20d29d412d44b9641d004",
   "scripts/vk-release/release-check.mjs": "4d81131ace8e6c58d40ffffcba22ce83a59b1ca9a7ce6716d8fa143eaa3e9627",
@@ -1270,7 +1298,7 @@
   "scripts/vk-test-env/discovery-db-test.mjs": "6427c87a0be689ab0a09a239e2acb04b08ad5e2dd9fd4c7a7afdff65894d1f7c",
   "scripts/vk-test-env/discovery-fixtures.mjs": "f472c89c8f94ce8c87e5b0f64422d213aa1295ba3b065bb6d1507725bbbdabf1",
   "scripts/vk-test-env/discovery-request-count.mjs": "903d52c33d98f59e28430397530331fa1ddba289f40a4dbe9d70ebca9cd253d8",
-  "scripts/vk-test-env/e2e-groups.mjs": "69e81553959378f592968eb36fd25dcd9c0af433db384511be1f5c124ca9e4c3",
+  "scripts/vk-test-env/e2e-groups.mjs": "699c0ae40728ef343817e92a39217469519ef43e5642da0b8196891539cc8ad3",
   "scripts/vk-test-env/f11-f13-db-test.mjs": "b8fd68ef4975197a8a8b51dcb6c425e629af1f91f67dd3425015c77fde75b4b1",
   "scripts/vk-test-env/f12-scenario-units.mjs": "58627a68be1f51eea518a33202d45a9c9868805de5cc7a05f3e59e3c762fdb13",
   "scripts/vk-test-env/f16-flow-e2e.mjs": "6d7c5dc1e2e0e717c0ab7bdd2eb921184c7bfdd05809898e5d9a77b949181b63",
@@ -1288,7 +1316,7 @@
   "scripts/vk-test-env/legacy-sunset-http-test.mjs": "6aae1401e382e0c6766ca413ff90c7a148c807f75c7540e818140c1b011f0ae0",
   "scripts/vk-test-env/lib/paths.mjs": "28f410c5bd73d6c9caf48b08520b8a4b21bcc3def8d4a72fad77334b711f06a1",
   "scripts/vk-test-env/load-local.mjs": "a4f965172ff353ff31ca8338ebbc0eac0088da4c7c340648e5cacf6fea5b80bf",
-  "scripts/vk-test-env/manifest.mjs": "aca754350193c14dad7d6c830c390ec87cfdeed0c87a73bb2f5f1875235992d2",
+  "scripts/vk-test-env/manifest.mjs": "f342418094db98ca140f131d232f3752cbdc518f857baaac186ed4bc694f2496",
   "scripts/vk-test-env/memory-profile-f21.mjs": "a4b52df94f8bfe7d8f6651ca17a692f806f6cc765c8d10d878847903d736c75d",
   "scripts/vk-test-env/onet-real-regression.mjs": "1a189cefbf75c2fa007734015f49851e3638895e4ce68c41ee7f6b1196b3daa9",
   "scripts/vk-test-env/onet-synthetic.mjs": "1bbb6792e3bca172c8302a9b3239a4e54f56a5a6684c894249a76b94854dcb4d",
@@ -1312,7 +1340,7 @@
   "scripts/vk-test-env/render/register.mjs": "36afd040086633c5ccbeb3b00dbe763ef9dfc4158c9c900034487a458e5504e6",
   "scripts/vk-test-env/render/tsx-loader.mjs": "698a1d4b18aaec4ce703636e31bb6a3c717c785a6518eeb9d34050ecd07444aa",
   "scripts/vk-test-env/retention-cleanup.mjs": "665becb77eb24e15f0758644de6711ecb89839228ff07ae000ce9af1695873dc",
-  "scripts/vk-test-env/run-e2e-windows.ps1": "a52498bde928ca02fba03391c3d9a9960cf96ebf8f742bdcd61e973b287844bc",
+  "scripts/vk-test-env/run-e2e-windows.ps1": "d5835a285cb4a9762fafe4ed79c24a9a1c060dc1ace067ad57899b6e40689298",
   "scripts/vk-test-env/run-local-docker.sh": "73da136370780a02d1a78893939651b0c5c12b8f43a5b2b14d4fd852a6c1347e",
   "scripts/vk-test-env/run-parity-windows.ps1": "a5b6d7a36673a5dbd0d7059a22e8e174b6e32906aada85cd9a1e7d3d0b24c6f0",
   "scripts/vk-test-env/security-negative-f21.mjs": "b31d900333e73488362cc1689f4a4317b2c320280f3f52725bd83c418a51925a",
@@ -1321,7 +1349,8 @@
   "scripts/vk-test-env/test/master-runner-worktree.test.ps1": "f6e1766883e0568c619e79afc28b768da75b03375a3bd929ab3f3a53b4aeb887",
   "scripts/vk-test-env/test/pw-bounds-faults.mjs": "40d8530090d8f61d68c29f39d4997eca5d9afd9033f3bd266489064b3d7480a6",
   "scripts/vk-test-env/test/vkproc-faults.test.ps1": "05222b29abb03c565de806c4927a6224783008b0504c95e54f4ee8cd66fea8fc",
-  "scripts/vk-test-env/uat-setup.mjs": "1cf992f24414e18bfd7358a8c6c65ed1cde45e0adc77ca13342c1c7e60383498",
+  "scripts/vk-test-env/uat-nav-check.mjs": "cafc50aa0c074062880654fb5832dc236fbd6271b048d377cc0def14dc3fa970",
+  "scripts/vk-test-env/uat-setup.mjs": "ab0576bc3d809f0b1af0eb24c124ae2b3a96371d473086c7c3a63cbae875ae38",
   "scripts/vk-test-env/uat-smoke.mjs": "8e343eff0e53127767df851f5e6d50bb06c388eb605620befe1a155f26dfe89b",
   "scripts/vk-test-env/unit-run.mjs": "a03fc72da6fea999d8fe971f5276a83f952e231512d9ef6441814d99f68e7528",
   "scripts/vk-test-env/validation-a11y-local.mjs": "46096f8c7dae93ed66c73a90a03726a992f90a08b12c067536090a4e18cb0df1",
@@ -1330,7 +1359,7 @@
   "scripts/vk-test-env/validation-http-smoke.mjs": "9d4048c71fd6c24eb0116695720398bc3a02ad9295a496a763566735f457d900",
   "scripts/vk-test-env/validation-workspace-db-test-f9.mjs": "61679b44a159edc5f22bb564eef5a1d07558f133f17ed38302392d0bc69636e1",
   "scripts/vk-test-env/validation-workspace-e2e-f9.mjs": "fff91019d2b33ab7c3a82b51ca168eedcbef79723d8e3d53bd37289ea2c93367",
-  "scripts/vk-test-env/vk-master-runner.ps1": "7cc289ba3301e36f35c7ac2e641e05320bb28fc16d844caeef813cde4dcccaba",
+  "scripts/vk-test-env/vk-master-runner.ps1": "aaca218b3103fff8e065bb7c8d33fb2b3e57d61dd20f096f14d8a830dd088b04",
   "scripts/vk-test-env/w1-launch-mode-browser-smoke.mjs": "bae660d327b008f27fc67d7531c159e4f76f2fb140a7a9bf42241b7adc81d6fa",
   "scripts/vk-test-env/w1-launch-mode-db-test.mjs": "cc69f2af6c34c5fdbf036f92af0b3d703c2a2e12794909a3f55f0cf0b8b1be6b",
   "scripts/vk-test-env/w1-rls-audit.mjs": "3a97644a171b30daf4418f7c6f2c4ef2e81c936e14b88a9538cc20c7fe678e86",
@@ -1424,7 +1453,8 @@
   "supabase/test-env/karrier/95_local_feature_flags.sql": "703f60c15885a2c9ab31e0cbe77c2810d0179ddb5f1bb12a2dc9da6ff3872e91",
   "supabase/test-env/karrier/96_local_platform_home_minimal.sql": "972c2372f79f631c97dacce78bc4c7649d4a189ae06bf84f7276af55e0aa4c23",
   "supabase/test-env/karrier/97_local_launch_mode.sql": "1c7d392bbec5688b35b8f29ebb5f69c2c296eacc7a01610efdf6b672b98cfc1e",
-  "supabase/test-env/karrier/MANIFEST.json": "76af822a0aa1f62021152f85df31dfa4f779418aa5c47bd03b4b88781adf5ea8",
+  "supabase/test-env/karrier/98_local_platform_admin_minimal.sql": "33a120859c1e498c38fee399c4c29179150f1c33a3c2f6ce446de8c208260044",
+  "supabase/test-env/karrier/MANIFEST.json": "a3ff4001f829b52719160b17053315b05b2117a692739798318efdbe484ea78f",
   "supabase/test-env/karrier/local/_supabase_platform_stub.sql": "847dd0752aeed0d65479755d46012dbae1740a2f1429d8468d5374d6603e05eb",
   "tsconfig.json": "25897991b03c7e4975d876f442dd0399d1ac3f08ef9b87912c995472e0175dde"
  }
