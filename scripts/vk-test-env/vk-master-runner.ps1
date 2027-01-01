@@ -324,7 +324,7 @@ function Test-UatGate($wt) {
   if ("$($j.commit)" -ne $ExpectedHead) { return "a legutóbbi teljes futás más commitra vonatkozik ($($j.commit))" }
   # F31: elfogadási alap a teljes futás (PASS) VAGY a gyors kiadási kapu (FAST_GATE_PASS) – mindkettő azonos commiton;
   # REUSED = bizonyítékkal átvett PASS; CLEANUP_FAIL = külön lezárási jelzés; OUT_OF_SCOPE csak gyors kapunál megengedett
-  $fastBase = "$($j.mode)" -eq 'FAST_RELEASE_GATE'
+  $fastBase = (@($j.PSObject.Properties.Name) -contains 'mode') -and "$($j.mode)" -eq 'FAST_RELEASE_GATE'   # régi (mode nélküli) jelentés: teljes mód (Set-StrictMode)
   $okSt = @('PASS', 'REUSED', 'CLEANUP_FAIL'); if ($fastBase) { $okSt += 'OUT_OF_SCOPE' }
   $bad = @($j.results | Where-Object { $_.status -notin $okSt -and $_.name -notlike 'UAT*' })
   if ("$($j.overall)" -ne $(if ($fastBase) { 'FAST_GATE_PASS' } else { 'PASS' }) -or $bad.Count) { return "a teljes futás nem PASS (nem PASS lépés: $($bad.Count); pl. $(if ($bad.Count) { $bad[0].name + ' = ' + $bad[0].status } else { $j.overall }))" }
