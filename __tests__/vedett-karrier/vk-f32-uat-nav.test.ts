@@ -66,8 +66,10 @@ test('F32.6 Védett Útvonal menüpont: a meglévő kapcsoló CSAK a helyi UAT-f
   const ps = read('scripts/vk-test-env/run-e2e-windows.ps1')
   assert.match(ps, /if \(\$Uat\) \{ \$env:VEDETT_ROUTE_ENABLED = 'true' \}/)
   assert.match(ps, /'VK_PERSONAL_FEATURES_OPEN', 'VEDETT_ROUTE_ENABLED',/)   // a futás végén törlődik
-  assert.match(ps, /Step 'UAT: menünavigációs előellenőrzés \(fejléc-menü, kattintással\)' \{ \(Run-Cmd 'uat-nav-check'/)
-  assert.ok(ps.indexOf("uat-nav-check") < ps.indexOf('if (-not $script:Failed) { Invoke-Uat }'), 'sikertelen menüellenőrzés után nem indul UAT')
+  assert.match(ps, /Step 'UAT: menünavigációs előellenőrzés \(fejléc-menü, kattintással\)' \{\n\s*if \(\(Run-Cmd 'uat-nav-check'/)
+  // F32.1: elfogadási módban sikertelen menüellenőrzés után nem indul UAT; kivétel csak -Explore + elszigetelt funkcióhiba (F32.1d)
+  const gate = 'if (-not $script:Failed -or ($Explore -and -not $preNav -and @($script:UatMarked).Count)) { Invoke-Uat }'
+  assert.ok(ps.includes(gate) && ps.indexOf("uat-nav-check") < ps.indexOf(gate), 'sikertelen menüellenőrzés után (elfogadási mód) nem indul UAT')
   assert.match(read('lib/vedett-route/config.ts'), /process\.env\.VEDETT_ROUTE_ENABLED === "true"/)   // a kapcsoló logikája változatlan
 })
 

@@ -35,6 +35,24 @@ $ProdBase = '0a57e17a65cead2ac80b9f82a557ed6786d29d18'
 $Deny = @('swrhxhbjkrbjrhlcepjb', 'csyjctsgmmxubibwrapv')
 $results = New-Object System.Collections.ArrayList
 function Mask([string]$t) { if (-not $t) { return $t }; $t = $t -replace 'eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{5,}', 'eyJ***'; $t = $t -replace '(postgres(ql)?://[^:/@\s]+:)[^@\s]+@', '$1***@'; $t = $t -replace '("?E2E_[A-Z0-9_]*PASSWORD"?\s*[:=]\s*)"?[^\s",]+', '$1***'; $t -replace '(sb_(secret|publishable)_)[A-Za-z0-9_\-]+', '$1***' }
+# F32.1: a korábban (teljes futásban) előállított VALÓDI v0.6 csomag újrafelhasználása a UAT szakértői kötegéhez – újragenerálás
+# nélkül, csak igazolt integritással: (1) a pipeline SHA256SUMS-a minden fájlra egyezik, (2) a kétszeri futás (v06-out1/out2)
+# JSON-ja bájtazonos, (3) a csomag verziója 0.6.0. Bármely eltérésnél a csomag NEM használható (nincs csendes tartalék).
+function Resolve-UatPackage([string]$base) {
+  $d1 = Join-Path $base 'reference\v06-out1'; $d2 = Join-Path $base 'reference\v06-out2'; $f = 'vk-reference-data-v0.6.0.json'
+  $j1 = Join-Path $d1 $f; $j2 = Join-Path $d2 $f; $sums = Join-Path $d1 'SHA256SUMS'
+  if (-not (Test-Path -LiteralPath $j1)) { return [pscustomobject]@{ Status = 'N/A'; Path = $null; Detail = "nincs korábban előállított valódi v0.6 csomag ($j1) – a UAT a szintetikus F8-csomagot használja, ha van" } }
+  if (-not (Test-Path -LiteralPath $sums)) { return [pscustomobject]@{ Status = 'FAIL'; Path = $null; Detail = 'a valódi v0.6 csomag mellől hiányzik a SHA256SUMS – integritás nem igazolható, nem használom' } }
+  foreach ($l in @(Get-Content -LiteralPath $sums -Encoding UTF8 | Where-Object { $_ -match '^[0-9a-f]{64}\s+\S' })) {
+    $h, $n = $l -split '\s+', 2; $fp = Join-Path $d1 $n.Trim()
+    if (-not (Test-Path -LiteralPath $fp) -or (Get-FileHash -LiteralPath $fp -Algorithm SHA256).Hash -ne $h.ToUpperInvariant()) { return [pscustomobject]@{ Status = 'FAIL'; Path = $null; Detail = "SHA256SUMS eltérés: $($n.Trim()) – nem használom" } }
+  }
+  $h1 = (Get-FileHash -LiteralPath $j1 -Algorithm SHA256).Hash
+  if (-not (Test-Path -LiteralPath $j2) -or (Get-FileHash -LiteralPath $j2 -Algorithm SHA256).Hash -ne $h1) { return [pscustomobject]@{ Status = 'FAIL'; Path = $null; Detail = 'a kétszeri futás (v06-out1/out2) nem bájtazonos vagy hiányzik – nem használom' } }
+  try { $v = (Get-Content -LiteralPath $j1 -Raw -Encoding UTF8 | ConvertFrom-Json).dataset.version } catch { $v = $null }
+  if ("$v" -ne '0.6.0') { return [pscustomobject]@{ Status = 'FAIL'; Path = $null; Detail = "a csomag verziója nem 0.6.0 ($v) – nem használom" } }
+  [pscustomobject]@{ Status = 'PASS'; Path = $j1; Detail = "meglévő valódi v0.6 csomag, SHA256 $h1 · SHA256SUMS egyezik · kétszeri futás bájtazonos · NEM generáltam újra" }
+}
 function Add-Result($name, $status, $detail) { [void]$results.Add([pscustomobject]@{ Name = $name; Status = $status; Detail = (Mask "$detail") }); Write-Host ("[{0}] {1,-7} {2} {3}" -f (Get-Date -Format HH:mm:ss), $status, $name, (Mask "$detail")) }
 # MINDEN natív parancs ezen megy át (Process API): PS 5.1 alatt az `& exe 2>$null` + ErrorActionPreference=Stop
 # a natív stderr-t NativeCommandError-rá alakítja és megszakít (7b2a6d6 Windows-futás: `git worktree remove` nem létező worktree-n).
@@ -564,6 +582,10 @@ if ($Uat) {
   $q = { param($x) if ($x -match '[\s"]') { '"' + ($x -replace '"', '\"') + '"' } else { $x } }
   $ua = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Wt 'scripts\vk-test-env\run-e2e-windows.ps1'), '-Uat')
   if ($Fresh) { $ua += '-Fresh' }
+  if ($Explore) { $ua += '-Explore' }   # F32.1: elszigetelt, nem biztonsági funkcióhiba mellett is kipróbálható (jelölve, NEM elfogadás)
+  $pk = Resolve-UatPackage $script:Base
+  Add-Result 'UAT: valódi v0.6 csomag (meglévő, integritás)' $pk.Status $pk.Detail
+  if ($pk.Path) { $env:VK_UAT_PACKAGE = $pk.Path } else { Remove-Item Env:VK_UAT_PACKAGE -ErrorAction SilentlyContinue }
   $p = Start-Process -FilePath 'powershell.exe' -ArgumentList (($ua | ForEach-Object { & $q $_ }) -join ' ') -WorkingDirectory $Wt -NoNewWindow -Wait -PassThru
   $ur = Join-Path $Wt '.vk-test-env\uat-report.md'
   if (Test-Path -LiteralPath $ur) {
@@ -576,7 +598,8 @@ if ($Uat) {
     }
     Copy-Item -Force -LiteralPath $ur -Destination $dst
   }
-  Add-Result 'UAT – tulajdonosi elfogadás (helyi, szintetikus)' $(switch ($p.ExitCode) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "kilépési kód $($p.ExitCode) · jegyzőkönyv: .vk-test-env\uat-report.md · ez NEM automatizált tesztbizonyíték"
+  if ($Explore) { Add-Result 'UAT – FELFEDEZŐ kipróbálás (NEM elfogadás)' 'NOT_RUN' "kilépési kód $($p.ExitCode) · visszajelzés: .vk-test-env\uat-report.md · tulajdonosi és technikai elfogadás NEM történt" } else {
+  Add-Result 'UAT – tulajdonosi elfogadás (helyi, szintetikus)' $(switch ($p.ExitCode) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "kilépési kód $($p.ExitCode) · jegyzőkönyv: .vk-test-env\uat-report.md · ez NEM automatizált tesztbizonyíték" }
 } else {
   if ($Fast) {
     # F31: FAST_RELEASE_GATE – a referenciaadat-feldolgozás (O*NET, v0.6, lefedettség) REGRESSION/DIAGNOSTIC: ebben a kiadási

@@ -13,6 +13,7 @@
  * - user_note privát, nem kerül megjelenítésre
  */
 
+import { Suspense } from 'react'
 import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '../../../../lib/supabase/server'
@@ -233,7 +234,13 @@ export default async function KompatibilitasPage(props: Props) {
     important:  'Számodra különösen fontos',
   }
 
+  // F32.1 / B-14 (#418): tartalék nélküli Suspense-határ – ugyanaz a bizonyított javítás, mint az F9 szakértői felületen
+  // (W2-F12-F9.md). Az oldal nagy RSC-folyamot ad (a Flight a nagy elemeket később érkező sorokba szervezi ki), és a fában
+  // next/link kliens-hivatkozások vannak. Lassabb kliensen a hidratálás a még fel nem dolgozott sor miatt felfüggeszt, majd a
+  // host-elemet a hidratálási kurzor visszaállítása nélkül újrajátssza → #418. A határon belüli tartalom külön menetben
+  // hidratálódik, amikor a folyam már feldolgozott. A szerver továbbra is a teljes tartalmat rendereli (nincs töltőképernyő).
   return (
+    <Suspense>
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-3xl mx-auto px-4 py-8">
         <KarrierFlowNav current="lehetosegek" sub="Kompatibilitási Térkép" />
@@ -468,5 +475,6 @@ export default async function KompatibilitasPage(props: Props) {
 
       </div>
     </div>
+    </Suspense>
   )
 }

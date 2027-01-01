@@ -84,3 +84,25 @@ megnézni. **Natív Windows-futás: NEM történt** – ezt csak a tulajdonos g�
 - Helyi fixture (98): idempotens (kétszeri alkalmazás hibátlan); az `apply-db` terv a manifest 35. lépéseként listázza.
 - Nem futott (indokolt): teljes E2E-regresszió – a termékkódban egyetlen oldal (Karrier kezdőlap) kapott egy
   feltételes linket; a DB-migrációk nem változtak (RLS/F21 változatlan).
+
+## F32.1 – S9 React #418 (B-14), felfedező UAT-folytatás, v0.6 csomag
+
+**Bemenet.** A tulajdonosi 69baab5 Windows-futás menüellenőrzése: 32 PASS, 1 FAIL (S9 uat-kitoltott – Kompatibilitási térkép – Minified React error #418), 2 NOT_TESTABLE. A hivatkozott diagnosztikai ZIP ebben a munkamenetben **nem érkezett meg**; a lenti elemzés a kódból, a helyi production buildből és az F9-es bizonyított #418-gyökérokból készült.
+
+**Reprodukció (helyi, production build, valódi Chromium, uat-kitoltott fiók).** Asztali és Pixel 7 nézet; hu-HU/Europe/Budapest, UTC, en-US/New_York; mind a 4 lehetőség; hideg (goto), meleg (reload) és menüből (soft) navigálás; késleltetett JS-chunkok (0–1500 ms) + 6× CPU-lassítás; lassított dokumentumfolyam (20/60 kB/s). **Eredmény: 0 hiba** – a #418 Linux Chromiumon nem reprodukálódott. A tulajdonos gépén a böngésző a rendszer-Edge (E2E_BROWSER_CHANNEL=msedge) – ez itt nem futtatható.
+
+**Gyökérok (valószínűsített, nem reprodukált – ezt nem jelöljük bizonyítottnak).** Ugyanaz a mintázat, mint az F9 szakértői felületen (4cd3f86, W2-F12-F9.md): a kompatibilitási oldal nagy RSC-folyamot ad (248 kB HTML, 74 Flight-sor, 119 lusta hivatkozás), a fában next/link kliens-hivatkozások vannak, és a tartalom NEM volt Suspense-határban. Lassabb kliensen (Windows + Edge, hideg gyorsítótár) a hidratálás egy még fel nem dolgozott sor miatt felfüggeszt, majd a host-elemet a kurzor visszaállítása nélkül újrajátssza → #418. Időbeli (verseny-) hiba, ezért nem determinisztikus. Az oldalon nincs idő-, locale- vagy véletlenfüggő renderelés (ellenőrizve).
+
+**Javítás.** `app/vedett-karrier/kompatibilitas/[jobRoleId]/page.tsx`: a fő ág tartalma tartalék nélküli `<Suspense>`-határban – azonos a bizonyított F9-javítással. A szerver továbbra is a teljes tartalmat rendereli (nincs töltőképernyő); nincs `suppressHydrationWarning`, a hibaüzenet nincs elnyelve. Regressziós teszt: vk-f321-hydration-explore.test.ts.
+
+**B-14 kapcsolat.** A B-14 ugyanez a hibaosztály (#418, nagy RSC-folyam + kliens-hivatkozás Suspense-határ nélkül). Az F9 a szakértői oldalon zárta; a kompatibilitási oldal kimaradt. A B-14 a kompatibilitási oldalra **nem zárható** a tulajdonosi Edge-futás bizonyítéka nélkül.
+
+**Diagnosztika.** A menüellenőrzés a pageerror mellé az oldal útvonalát is rögzíti (melyik oldalon keletkezett a menüúton), és mobilnézetben is futtatható (`--viewport=mobile`: hamburger-menü, a süti-ablak semleges bezárása, ahogy a felhasználó tenné).
+
+**Felfedező UAT.** `-Explore` módban legfeljebb két elszigetelt, nem biztonsági funkcióhiba nem akadályozza a többi funkció kipróbálását. A menülépés FAIL marad (a futás nem PASS), a hibás funkció a konzolon és a jegyzőkönyvben jelölt, és az eredmény „FELFEDEZŐ KIPRÓBÁLÁS – NEM elfogadás”. Belépési vagy jogosultsági hiba esetén a UAT nem indul. Elfogadási módban (kapuval) változatlanul blokkol.
+
+**v0.6 csomag hiánya.** Két ok: (1) UAT módban a futtató az F8-csomaglépést csak a UAT-blokk UTÁN érné el (és UAT-ban a független lépések nem futnak), így a `f8-synthetic\out\…v0.6.0.json` friss worktree-ben nem létezett; (2) a valódi v0.6 csomagot a master csak teljes módban állítja elő (gyors/UAT módban a referenciaszakasz OUT_OF_SCOPE). Javítás: a master a korábban előállított valódi csomagot (`.vk-release\reference\v06-out1`) **újragenerálás nélkül** adja át a UAT-nak, kizárólag igazolt integritással (SHA256SUMS minden fájlra, v06-out1/out2 bájtazonos, verzió 0.6.0). Bármely eltérésnél nem használja, és ezt FAIL-ként jelenti. Csendes tartalék nincs.
+
+**Saját ellenőrzőhiba az F32 menüellenőrzésben (hamis PASS, javítva).** Az N1 „Bevezetés és hozzájárulás” asztali PASS-át a süti-ablak szövege adta („…a hozzájárulásoddal…”). Új fióknál a hozzájárulási oldal első lépése a belépési nyilatkozat („Védett Karrier – mielőtt elkezded”), amelyben a „hozzájárul” szó nem szerepel. A termék helyesen működött; az elvárás volt hibás. Javítás (szigorítás): a tartalomellenőrzés a süti-ablak szövegét minden útvonalon kizárja, az N1 pedig az oldal saját címét várja. A 69baab5-ös Windows-futás N1-PASS-a ezért nem tekinthető bizonyítéknak.
+
+**Mobil menüellenőrzés (`--viewport=mobile`).** Az első mobilfuttatások a két bezárható platformablak (süti-hozzájárulás; PWA-telepítési ajánló, 2,5 mp késleltetéssel) takarása miatt kattintási időtúllépéseket adtak. A Playwright locator-handler csak akkor zárja be őket, ha útban vannak, semleges választással („Csak szükséges sütik”, „Most nem”). A termék viselkedése nem változott.

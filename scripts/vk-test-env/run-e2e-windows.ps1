@@ -18,7 +18,7 @@ projekt konténereihez/folyamataihoz nem nyúl; a saját stacket a végén leál
 Kimenet: .vk-test-env\e2e-report.md (commit, lépésenként PASS/FAIL/SKIP). Kilépési kód: 0 = minden PASS.
 #>
 [CmdletBinding()]
-param([switch]$Keep, [switch]$Fresh, [switch]$DevServer, [switch]$Uat, [string[]]$Only = @(), [switch]$NoReuse, [switch]$Fast)
+param([switch]$Keep, [switch]$Fresh, [switch]$DevServer, [switch]$Uat, [string[]]$Only = @(), [switch]$NoReuse, [switch]$Fast, [switch]$Explore)
 # F28: -Only <azonosító,...>: csak a megadott tesztcsoportok (és az infrastruktúra) futnak; a többi NOT_RUN.
 #      -NoReuse: a bizonyítékalapú újrafelhasználás kikapcsolása (minden csoport fut).
 if ($env:VK_E2E_DEV_SERVER -eq "1") { $DevServer = [switch]$true }
@@ -225,6 +225,8 @@ function Invoke-Uat {
   Write-Host ''; Write-Host '=== TULAJDONOSI ELFOGADÁSI TESZT (UAT) ===' -ForegroundColor Green
   Write-Host "Alkalmazás: $url  (helyi, szintetikus adatok)"; Write-Host "Fiókok és jelszavak: $acc"; Write-Host "Ellenőrzőlista: $list"
   Write-Host "Menünavigációs előellenőrzés (melyik funkció érhető el a menüből, mi NOT_TESTABLE): $(Join-Path $Base 'uat-nav-check.md')"
+  if (@($script:UatMarked).Count) { Write-Host "FIGYELEM – ismert, jelölt funkcióhiba (ezt ne fogadd el; a többi kipróbálható): $($script:UatMarked -join '; ')" -ForegroundColor Yellow }
+  if ($Explore) { Write-Host 'FELFEDEZŐ MÓD: a válaszok rögzülnek, de ez NEM tulajdonosi és NEM technikai elfogadás.' -ForegroundColor Yellow }
   try { Start-Process $url } catch { Write-Host "A böngésző nem nyílt meg automatikusan – nyisd meg: $url" }
   try { Start-Process notepad.exe -ArgumentList "`"$acc`"" } catch {}
   $q = @(
@@ -248,9 +250,11 @@ function Invoke-Uat {
   $accepted = -not @($ans | Where-Object { $_.A -ne 'I' }).Count
   $commit = (Exec-Git @('-C', $Root, 'rev-parse', 'HEAD')).Trim()
   $lines = @('# Védett Karrier – tulajdonosi elfogadási jegyzőkönyv (UAT, helyi)', '', "- Commit: $commit", "- Futásazonosító: $RunId", "- Időpont: $((Get-Date).ToString('s'))",
-    "- Környezet: helyi Docker-Supabase (project_id $ProjectId), next start ($url), szintetikus fiókok – NEM production", '',
+    "- Környezet: helyi Docker-Supabase (project_id $ProjectId), next start ($url), szintetikus fiókok – NEM production",
+    "- Mód: $(if ($Explore) { 'FELFEDEZŐ – NEM elfogadás' } else { 'elfogadási UAT' })",
+    "- Ismert, jelölt funkcióhiba: $(if (@($script:UatMarked).Count) { $script:UatMarked -join '; ' } else { 'nincs' })", '',
     '| # | Kérdés | Válasz | Megjegyzés |', '|---|---|---|---|') + ($ans | ForEach-Object { "| $($_.No) | $($_.Q) | $(@{ I = 'igen'; R = 'részben'; N = 'nem' }[$_.A]) | $("$($_.Note)" -replace '\|', '/') |" }) + @('',
-    "Eredmény: $(if ($accepted) { 'ELFOGADVA (tulajdonosi UAT)' } else { 'NEM ELFOGADVA – a „részben”/„nem” válaszok javítást igényelnek' })", '',
+    "Eredmény: $(if ($Explore) { 'FELFEDEZŐ KIPRÓBÁLÁS – NEM elfogadás (a válaszok visszajelzésként rögzítve)' } elseif ($accepted -and -not @($script:UatMarked).Count) { 'ELFOGADVA (tulajdonosi UAT)' } else { 'NEM ELFOGADVA – a „részben”/„nem” válaszok vagy a jelölt funkcióhiba javítást igényelnek' })", '',
     'A tulajdonosi elfogadás NEM production-telepítési engedély; a jogi, szakértői és production-kapuk változatlanok.')
   # F32: a korábbi UAT-jegyzőkönyv NEM íródik felül – időbélyeges néven megmarad (pl. a sikertelen 69467e1-es UAT)
   $prevUat = Join-Path $Base 'uat-report.md'
@@ -398,15 +402,31 @@ try {
   }
   if ($Uat) {
     Step 'UAT: szintetikus szerepkörök (helyi)' {
-      $pkg = Join-Path $Root '.vk-test-env\f8-synthetic\out\vk-reference-data-v0.6.0.json'
+      # F32.1: a szakértői köteg forrása. Elsőként a master által ELLENŐRZÖTT, korábban előállított valódi v0.6 csomag
+      # (VK_UAT_PACKAGE: SHA256SUMS + kétszeri bájtazonos futás igazolva – nem generáljuk újra); ha nincs, a worktree
+      # szintetikus F8-csomagja. (UAT módban az F8-lépés csak a UAT UTÁN futna, ezért korábban mindig hiányzott.)
+      $pkg = if ($env:VK_UAT_PACKAGE -and (Test-Path -LiteralPath $env:VK_UAT_PACKAGE)) { $env:VK_UAT_PACKAGE } else { Join-Path $Root '.vk-test-env\f8-synthetic\out\vk-reference-data-v0.6.0.json' }
       $pa = if (Test-Path -LiteralPath $pkg) { " --package=`"$pkg`"" } else { '' }
+      Write-Host "    szakértői köteg forrása: $(if ($pa) { $pkg } else { 'nincs v0.6 csomag – szakértői köteg nem készül' })"
       (Run-Cmd 'uat-setup' "node --import ./scripts/vk-test-env/render/register.mjs scripts/vk-test-env/uat-setup.mjs$pa" 600) -eq 0
     }
     Step 'UAT: automatikus füstpróba (minden szerepkör, valódi böngésző)' { (Run-Cmd 'uat-smoke' 'node scripts/vk-test-env/uat-smoke.mjs' 600) -eq 0 }
     # F32: a füstpróba közvetlen URL-eket nyit – a tulajdonos viszont a MENÜBŐL keres. Ez a lépés a /belepes űrlapon jelentkezik be, és
     # csak kattintással (első lépés a fejléc menüjéből) jut el minden funkcióhoz; ha bármi nem érhető el, a UAT nem indul.
-    Step 'UAT: menünavigációs előellenőrzés (fejléc-menü, kattintással)' { (Run-Cmd 'uat-nav-check' 'node scripts/vk-test-env/uat-nav-check.mjs' 900) -eq 0 }
-    if (-not $script:Failed) { Invoke-Uat }   # technikai hibával a tulajdonos nem kezd UAT-ot
+    $preNav = $script:Failed; $script:UatMarked = @()
+    Step 'UAT: menünavigációs előellenőrzés (fejléc-menü, kattintással)' {
+      if ((Run-Cmd 'uat-nav-check' 'node scripts/vk-test-env/uat-nav-check.mjs' 900) -eq 0) { return $true }
+      # F32.1: FELFEDEZŐ módban egy (legfeljebb két) elszigetelt, nem biztonsági funkcióhiba nem akadályozza a többi funkció
+      # kipróbálását – a lépés FAIL marad (a futás nem PASS), a hibás funkció a UAT-ban és a jegyzőkönyvben jelölt.
+      $nj = Join-Path $Base 'uat-nav-check.json'
+      if ($Explore -and (Test-Path -LiteralPath $nj)) {
+        $nr = Get-Content -LiteralPath $nj -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($nr.explore_may_continue) { $script:UatMarked = @($nr.failed_functions); throw "elszigetelt funkcióhiba: $($script:UatMarked -join '; ') – felfedező UAT folytatódik (jelölt, NEM elfogadás)" }
+      }
+      $false
+    }
+    # technikai hibával a tulajdonos nem kezd UAT-ot; kivétel: felfedező mód + kizárólag a menüellenőrzés elszigetelt funkcióhibája
+    if (-not $script:Failed -or ($Explore -and -not $preNav -and @($script:UatMarked).Count)) { Invoke-Uat }
   }
   foreach ($vp in 'desktop', 'mobile') {
     Step "E2E munkaltatoi folyamat ($vp)" -Independent {
