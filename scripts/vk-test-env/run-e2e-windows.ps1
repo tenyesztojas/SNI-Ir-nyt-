@@ -224,6 +224,7 @@ function Invoke-Uat {
   $url = $env:E2E_BASE_URL; $acc = Join-Path $Base 'uat-accounts.local.md'; $list = Join-Path $Root 'docs\vedett-karrier\launch\OWNER_UAT_CHECKLIST.md'
   Write-Host ''; Write-Host '=== TULAJDONOSI ELFOGADÁSI TESZT (UAT) ===' -ForegroundColor Green
   Write-Host "Alkalmazás: $url  (helyi, szintetikus adatok)"; Write-Host "Fiókok és jelszavak: $acc"; Write-Host "Ellenőrzőlista: $list"
+  Write-Host "Menünavigációs előellenőrzés (melyik funkció érhető el a menüből, mi NOT_TESTABLE): $(Join-Path $Base 'uat-nav-check.md')"
   try { Start-Process $url } catch { Write-Host "A böngésző nem nyílt meg automatikusan – nyisd meg: $url" }
   try { Start-Process notepad.exe -ArgumentList "`"$acc`"" } catch {}
   $q = @(
@@ -251,7 +252,14 @@ function Invoke-Uat {
     '| # | Kérdés | Válasz | Megjegyzés |', '|---|---|---|---|') + ($ans | ForEach-Object { "| $($_.No) | $($_.Q) | $(@{ I = 'igen'; R = 'részben'; N = 'nem' }[$_.A]) | $("$($_.Note)" -replace '\|', '/') |" }) + @('',
     "Eredmény: $(if ($accepted) { 'ELFOGADVA (tulajdonosi UAT)' } else { 'NEM ELFOGADVA – a „részben”/„nem” válaszok javítást igényelnek' })", '',
     'A tulajdonosi elfogadás NEM production-telepítési engedély; a jogi, szakértői és production-kapuk változatlanok.')
-  [IO.File]::WriteAllLines((Join-Path $Base 'uat-report.md'), $lines, (New-Object System.Text.UTF8Encoding $true))
+  # F32: a korábbi UAT-jegyzőkönyv NEM íródik felül – időbélyeges néven megmarad (pl. a sikertelen 69467e1-es UAT)
+  $prevUat = Join-Path $Base 'uat-report.md'
+  if (Test-Path -LiteralPath $prevUat) {
+    $keep = Join-Path $Base ("uat-report-{0}.md" -f (Get-Item -LiteralPath $prevUat).LastWriteTime.ToString('yyyyMMdd-HHmmss'))
+    if (-not (Test-Path -LiteralPath $keep)) { Move-Item -LiteralPath $prevUat -Destination $keep } else { Move-Item -LiteralPath $prevUat -Destination ($keep -replace '\.md$', "-$RunId.md") }
+    Write-Host "Korábbi UAT-jegyzőkönyv megőrizve: $keep"
+  }
+  [IO.File]::WriteAllLines($prevUat, $lines, (New-Object System.Text.UTF8Encoding $true))
   Write-Host "Jegyzőkönyv: $(Join-Path $Base 'uat-report.md')"
   if (-not $accepted) { $script:Blocked = $true }
 }
@@ -353,6 +361,9 @@ try {
     $env:NEXT_PUBLIC_SUPABASE_URL = $env:VK_TEST_SUPABASE_URL; $env:NEXT_PUBLIC_SUPABASE_ANON_KEY = $env:VK_TEST_ANON_KEY
     $env:SUPABASE_SERVICE_ROLE_KEY = $env:VK_TEST_SERVICE_ROLE_KEY; $env:NEXT_PUBLIC_SITE_URL = "http://localhost:$($script:DevPort)"
     $env:VK_EMPLOYER_REGISTRATION_OPEN = 'true'; $env:VK_PERSONAL_FEATURES_OPEN = 'true'   # CSAK ebben a helyi folyamatban
+    # F32: UAT-ban a Védett Útvonal fejléc-menüpontja is látszódjon (meglévő kapcsoló, CSAK ebben a helyi folyamatban; productionben
+    # nem változik). Az automatizált E2E-csoportok feltételei változatlanok, ezért csak -Uat módban.
+    if ($Uat) { $env:VEDETT_ROUTE_ENABLED = 'true' }
     if ($Mode -eq 'start') {
       # meglévő, dokumentált kapcsoló: memóriás limiter (mint `next dev` alatt), helyi Upstash nincs; a production kapu változatlan
       $env:RATE_LIMIT_ENV = 'development'
@@ -392,6 +403,9 @@ try {
       (Run-Cmd 'uat-setup' "node --import ./scripts/vk-test-env/render/register.mjs scripts/vk-test-env/uat-setup.mjs$pa" 600) -eq 0
     }
     Step 'UAT: automatikus füstpróba (minden szerepkör, valódi böngésző)' { (Run-Cmd 'uat-smoke' 'node scripts/vk-test-env/uat-smoke.mjs' 600) -eq 0 }
+    # F32: a füstpróba közvetlen URL-eket nyit – a tulajdonos viszont a MENÜBŐL keres. Ez a lépés a /belepes űrlapon jelentkezik be, és
+    # csak kattintással (első lépés a fejléc menüjéből) jut el minden funkcióhoz; ha bármi nem érhető el, a UAT nem indul.
+    Step 'UAT: menünavigációs előellenőrzés (fejléc-menü, kattintással)' { (Run-Cmd 'uat-nav-check' 'node scripts/vk-test-env/uat-nav-check.mjs' 900) -eq 0 }
     if (-not $script:Failed) { Invoke-Uat }   # technikai hibával a tulajdonos nem kezd UAT-ot
   }
   foreach ($vp in 'desktop', 'mobile') {
@@ -502,7 +516,7 @@ try {
   $Failed = $true; Write-Host "MEGSZAKÍTVA: $($_.Exception.Message)" -ForegroundColor Red
 } finally {
   if ($script:Dev) { try { $script:Dev.Kill('futás vége'); [void]$script:Dev.WaitGone(30000) } finally { $script:Dev.Dispose() } }   # csak a saját job (korlátos)
-  foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'VK_W3_SERVER_LOG', 'VK_E2E_RUN_ID', 'VK_E2E_COMMIT', 'VK_E2E_SCOPE', 'E2E_TIMEOUT_SCALE', 'VK_HTTP_GATE', 'VK_CHROMIUM_PATH', 'NEXT_PUBLIC_SITE_URL', 'RATE_LIMIT_ENV', 'VK_APP_URL')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+  foreach ($v in $SecretEnv + @('VK_EMPLOYER_REGISTRATION_OPEN', 'VK_PERSONAL_FEATURES_OPEN', 'VEDETT_ROUTE_ENABLED', 'E2E_BASE_URL', 'E2E_VIEWPORT', 'VK_W3_SERVER_LOG', 'VK_E2E_RUN_ID', 'VK_E2E_COMMIT', 'VK_E2E_SCOPE', 'E2E_TIMEOUT_SCALE', 'VK_HTTP_GATE', 'VK_CHROMIUM_PATH', 'NEXT_PUBLIC_SITE_URL', 'RATE_LIMIT_ENV', 'VK_APP_URL')) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
   if ($StackUp -and -not $Keep -and -not $Failed) { Remove-Item -Force -ErrorAction SilentlyContinue $StatePath }   # leállított stackre nem lehet folytatni
   if ($StackUp -and $Failed -and -not $Keep) {
     # hiba után a saját stack fut tovább, hogy az újraindítás a kész lépéseket folytathassa (más projekt erőforrását nem érinti)

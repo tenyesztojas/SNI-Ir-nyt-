@@ -566,7 +566,16 @@ if ($Uat) {
   if ($Fresh) { $ua += '-Fresh' }
   $p = Start-Process -FilePath 'powershell.exe' -ArgumentList (($ua | ForEach-Object { & $q $_ }) -join ' ') -WorkingDirectory $Wt -NoNewWindow -Wait -PassThru
   $ur = Join-Path $Wt '.vk-test-env\uat-report.md'
-  if (Test-Path -LiteralPath $ur) { Copy-Item -Force -LiteralPath $ur -Destination (Join-Path $script:Base 'uat-report.md') }
+  if (Test-Path -LiteralPath $ur) {
+    # F32: a repó korábbi UAT-jegyzőkönyve (pl. a sikertelen 69467e1-es UAT) NEM íródik felül – időbélyeges néven megmarad
+    $dst = Join-Path $script:Base 'uat-report.md'
+    if (Test-Path -LiteralPath $dst) {
+      $keep = Join-Path $script:Base ("uat-report-{0}.md" -f (Get-Item -LiteralPath $dst).LastWriteTime.ToString('yyyyMMdd-HHmmss'))
+      if (Test-Path -LiteralPath $keep) { $keep = $keep -replace '\.md$', ('-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.md') }
+      Move-Item -LiteralPath $dst -Destination $keep
+    }
+    Copy-Item -Force -LiteralPath $ur -Destination $dst
+  }
   Add-Result 'UAT – tulajdonosi elfogadás (helyi, szintetikus)' $(switch ($p.ExitCode) { 0 { 'PASS' } 3 { 'BLOCKED' } default { 'FAIL' } }) "kilépési kód $($p.ExitCode) · jegyzőkönyv: .vk-test-env\uat-report.md · ez NEM automatizált tesztbizonyíték"
 } else {
   if ($Fast) {

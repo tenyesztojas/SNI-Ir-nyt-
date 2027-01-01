@@ -27,7 +27,7 @@ test('F31.1 minden tesztcsoport pontosan egy kockázati szintet kap; az infra el
     if (g.kind === 'infra') assert.equal(g.tier, 'INFRA', g.id)
     else assert.ok(G.TIERS.includes(g.tier), `${g.id}: ${g.tier}`)
   }
-  assert.equal(G.CATALOG.length, 57, 'a katalógus csoportszáma nem csökkenhet (teljes regresszió változatlan)')
+  assert.equal(G.CATALOG.length, 58, 'a katalógus csoportszáma nem csökkenhet (teljes regresszió változatlan; F32: +1 csak -Uat módú infra-lépés)')
 })
 
 test('F31.2 a gyors kapu lefedi a kötelező kockázati területeket', () => {

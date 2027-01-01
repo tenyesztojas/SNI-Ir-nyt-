@@ -1,9 +1,22 @@
 # Védett Karrier 1.0 – tulajdonosi elfogadási ellenőrzőlista (20–30 perc)
 
-A Windows-indító a **FAST_RELEASE_GATE** PASS-a után `-Uat` módban megnyitja a böngészőt a saját, izolált helyi
-szerveren, **szintetikus fiókokkal** (`.vk-test-env/uat-accounts.local.md`; nem production-fiókok). SQL, Docker vagy
-parancssori lépés nincs. Csak emberi megítélést igénylő kérdések – a gépi ellenőrzéseket a gyors kapu már elvégezte.
-Ha a gyors kapu nem PASS, az indító felajánlja a **felfedező** kipróbálást: ugyanez a lista, de az eredmény NEM elfogadás.
+**F32 óta az indító alapból UAT-KIPRÓBÁLÁST indít:** saját, izolált helyi szerver, szintetikus adatok, a böngésző a
+telepítés és a **menünavigációs előellenőrzés** után nyílik meg (kb. 15–25 perc). Ez felfedező mód: az eredmény NEM
+elfogadás és NEM release-bizonyíték. Elfogadási UAT-hoz az indítás előtt: `$env:VK_GATE = '1'` (előtte FAST_RELEASE_GATE).
+SQL, Docker vagy parancssori lépés nincs.
+
+**Minden funkció a menüből érhető el** – a fejléc „Védett Karrier”, „Védett Útvonal” és (adminnak) „Admin” menüpontjából,
+onnan kattintással. Hogy mi érhető el és mi nem kipróbálható helyben (NOT_TESTABLE), azt a
+`.vk-test-env/uat-nav-check.md` mutatja. A fiókok és jelszavak: `.vk-test-env/uat-accounts.local.md` (helyi, nem production):
+
+| Fiók | Mire való |
+|---|---|
+| `uat-uj-felhasznalo` | friss munkakereső: bevezetés és hozzájárulás |
+| `uat-kitoltott` | munkakereső kitöltött profillal, képességekkel, mentett lehetőséggel: Iránytű, kompatibilitás, preferencialap, adatok törlése |
+| `uat-munkaltato` | jóváhagyott munkáltató: 3 aktív munkakör + lehetőség, 1 piszkozat munkakör, 1 piszkozat lehetőség, 1 moderációra visszatartott lehetőség |
+| `uat-munkaltato-fuggo` | jóváhagyásra váró munkáltató (az admin jóváhagyhatja) |
+| `uat-admin` | admin: Admin → „Védett Karrier – munkáltatók”, onnan a teljes Karrier-admin |
+| `uat-szakerto` | szintetikus szakértő: Védett Karrier → „Szakértői validáció” |
 
 | Idő | Blokk | Mit nézz meg | Kérdés |
 |---|---|---|---|

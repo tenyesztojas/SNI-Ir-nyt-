@@ -25,6 +25,7 @@ Forrás: `scripts/vk-test-env/e2e-groups.mjs` (`tier` mező – egyetlen igazsá
 | app-server | next start (sajat folyamat, szabad port, helyi kulcsok) | INFRA | mindig |  | 676 |
 | uat-roles | UAT: szintetikus szerepkörök (helyi) (csak -Uat módban) | INFRA | mindig |  |  |
 | uat-smoke-early | UAT: automatikus füstpróba (minden szerepkör, valódi böngésző) (csak -Uat módban) | INFRA | mindig |  |  |
+| uat-nav-early | UAT: menünavigációs előellenőrzés (fejléc-menü, kattintással) (csak -Uat módban; F32) | INFRA | mindig |  |  |
 | employer-desktop | E2E munkaltatoi folyamat (desktop) | RELEASE_CRITICAL | IGEN | alap munkáltatói folyamat (asztali) + automatikus mentés DB-ellenőrzéssel | 110 |
 | employer-mobile | E2E munkaltatoi folyamat (mobile) | RELEASE_CRITICAL | IGEN | alap munkáltatói folyamat (mobil) | 110 |
 | legacy-urls | F2 regi VedettMunka URL-ek (HTTP) | RELEASE_CRITICAL | IGEN | régi VédettMunka-URL-ek nem szivárognak / átirányítás | 15 |

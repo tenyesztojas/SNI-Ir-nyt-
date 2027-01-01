@@ -21,6 +21,7 @@ import { loadOnboardingProgress } from '@/lib/vedett-karrier/onboarding/data'
 import { loadLatestPublicOpportunities } from '@/lib/vedett-karrier/landing/data'
 import { currentLandingCta, HOW_IT_WORKS, NOT_DOING, PRIVACY_SUMMARY, FAQ, KARRIER_CONTACT_EMAIL } from '@/lib/vedett-karrier/landing/content'
 import { karrierPublicMetadata } from '@/lib/vedett-karrier/seo'
+import { getValidationAccess } from '@/lib/vedett-karrier/validation/data'
 import OnboardingProgress from '@/components/vedett-karrier/OnboardingProgress'
 
 export const dynamic = 'force-dynamic'
@@ -41,9 +42,11 @@ export default async function VedettKarrierLanding(props: { searchParams?: Promi
   const cta = currentLandingCta()   // a kapuállapot (isKarrierPersonalOpen) csak a szöveget igazítja; az oldal nyilvános
   const open = cta.open
   const user = await getCurrentUser()
-  const [progress, latest] = await Promise.all([
+  const [progress, latest, validation] = await Promise.all([
     user && open ? loadOnboardingProgress(user.id) : Promise.resolve(null),
     loadLatestPublicOpportunities(3),
+    // F32: a kijelölt szakértő a menüből is elérje a munkaterületét (ugyanaz a szerveroldali ellenőrzés + központi kapu, mint az oldalon)
+    user ? getValidationAccess() : Promise.resolve(null),
   ])
 
   return (
@@ -65,6 +68,12 @@ export default async function VedettKarrierLanding(props: { searchParams?: Promi
         <p role="status" className="mt-6 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
           Elmentettük a válaszaidat. Bármikor visszajöhetsz, és ott folytathatod, ahol abbahagytad.
         </p>
+      )}
+
+      {validation?.isExpert && (
+        <nav aria-label="Szakértői munkaterület" className="mt-6 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+          Kijelölt szakértőként: <Link href="/vedett-karrier/szakertoi-validacio" className="font-semibold text-teal-800 underline">Szakértői validáció</Link>
+        </nav>
       )}
 
       {/* ── KÉT BELÉPÉSI ÚT ───────────────────────────────────── */}

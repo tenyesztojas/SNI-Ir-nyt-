@@ -369,6 +369,16 @@
         "test-feature-flags"
       ],
       "sha256": "1c7d392bbec5688b35b8f29ebb5f69c2c296eacc7a01610efdf6b672b98cfc1e"
+    },
+    {
+      "order": 35,
+      "id": "test-platform-admin",
+      "path": "supabase/test-env/karrier/98_local_platform_admin_minimal.sql",
+      "kind": "csak helyi teszt/UAT: a platform /admin kezdőlapjának üres technikai táblái (reviews, reports, pwa_stats – a repó production-definíciói, F32)",
+      "depends_on": [
+        "test-platform-home"
+      ],
+      "sha256": "33a120859c1e498c38fee399c4c29179150f1c33a3c2f6ce446de8c208260044"
     }
   ],
   "included_in_atomic": [

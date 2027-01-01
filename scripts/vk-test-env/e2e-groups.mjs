@@ -59,6 +59,8 @@ export const CATALOG = [
   // F30: csak -Uat módban futnak (a tulajdonosi UAT előkészítése); technikai futásban N/A – NEM NOT_RUN (19c79d1: 2 hamis NOT_RUN)
   G('uat-roles', 'UAT: szintetikus szerepkörök (helyi)', { kind: 'infra', deps: ['app-server'], mode: 'uat' }),
   G('uat-smoke-early', 'UAT: automatikus füstpróba (minden szerepkör, valódi böngésző)', { kind: 'infra', deps: ['uat-roles'], mode: 'uat' }),
+  // F32: menüből (fejléc, kattintással) elérhető-e minden funkció – a közvetlen URL-es füstpróba ezt nem bizonyította
+  G('uat-nav-early', 'UAT: menünavigációs előellenőrzés (fejléc-menü, kattintással)', { kind: 'infra', deps: ['uat-smoke-early'], mode: 'uat' }),
   G('employer-desktop', 'E2E munkaltatoi folyamat (desktop)', { deps: ['app-server', 'employer-b'], reuse: false, tier: 'RELEASE_CRITICAL' }),   // több parancsból álló csoport: mindig fut
   G('employer-mobile', 'E2E munkaltatoi folyamat (mobile)', { deps: ['app-server', 'employer-b'], reuse: false, tier: 'RELEASE_CRITICAL' }),
   G('legacy-urls', 'F2 regi VedettMunka URL-ek (HTTP)', { deps: ['app-server'], tier: 'RELEASE_CRITICAL' }),

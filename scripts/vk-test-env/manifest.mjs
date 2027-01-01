@@ -51,6 +51,7 @@ const STEPS = [
   { id: 'test-feature-flags', path: 'supabase/test-env/karrier/95_local_feature_flags.sql', kind: 'csak helyi teszt: funkciókapcsolók nyitása (productionben tilos)', depends_on: ['f5-legal-consent'] },
   { id: 'test-platform-home', path: 'supabase/test-env/karrier/96_local_platform_home_minimal.sql', kind: 'csak helyi teszt: a platform kezdőoldalának (/) üres technikai táblái (categories, places, programs – a repó production-definíciói)', depends_on: ['base'] },
   { id: 'test-launch-mode', path: 'supabase/test-env/karrier/97_local_launch_mode.sql', kind: 'csak helyi teszt: üzemmód PUBLIC_LAUNCH, hogy a régi kapcsolók érvényesüljenek (productionben tilos)', depends_on: ['f39-launch-mode', 'test-feature-flags'] },
+  { id: 'test-platform-admin', path: 'supabase/test-env/karrier/98_local_platform_admin_minimal.sql', kind: 'csak helyi teszt/UAT: a platform /admin kezdőlapjának üres technikai táblái (reviews, reports, pwa_stats – a repó production-definíciói, F32)', depends_on: ['test-platform-home'] },
 ]
 
 const INCLUDED_IN_ATOMIC = [

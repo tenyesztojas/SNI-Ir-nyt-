@@ -15,14 +15,14 @@ const R = await import('../../scripts/e2e/_infra-retry.mjs')
 test('F30.4: a csak -Uat módban futó csoportok technikai futásban N/A, nem NOT_RUN; -Uat módban NOT_RUN, ha nem futottak', () => {
   const dir = mkdtempSync(join(tmpdir(), 'vk-f30-'))
   const tech = G.report({ dir, runId: 'r1' })
-  const uatRows = tech.rows.filter((r: any) => r.id === 'uat-roles' || r.id === 'uat-smoke-early')
-  assert.equal(uatRows.length, 2)
+  const uatRows = tech.rows.filter((r: any) => ['uat-roles', 'uat-smoke-early', 'uat-nav-early'].includes(r.id))   // F32: + menünavigációs előellenőrzés
+  assert.equal(uatRows.length, 3)
   assert.ok(uatRows.every((r: any) => r.status === 'N/A' && /csak -Uat módban/.test(r.note)))
-  assert.equal(tech.counts['N/A'], 2)
+  assert.equal(tech.counts['N/A'], 3)
   const uat = G.report({ dir, runId: 'r1', uat: true })
   assert.ok(uat.rows.filter((r: any) => r.id.startsWith('uat-')).every((r: any) => r.status === 'NOT_RUN'))
   // a többi csoport továbbra is NOT_RUN, ha nem futott – kötelező teszt nem tűnik el
-  assert.equal(tech.counts.NOT_RUN, G.CATALOG.length - 2)
+  assert.equal(tech.counts.NOT_RUN, G.CATALOG.length - 3)
   assert.equal(tech.strict_pass, false)
 })
 

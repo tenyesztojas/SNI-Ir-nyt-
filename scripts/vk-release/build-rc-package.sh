@@ -16,7 +16,7 @@ cp scripts/vk-test-env/vk-master-runner.ps1 scripts/vk-test-env/_quickedit.ps1 s
 for f in RELEASE_READINESS.md BLOCKERS.md RC_FREEZE.json MASTER_DEVELOPMENT_STATE.json REQUIREMENTS_TRACEABILITY_MATRIX.md; do cp "docs/vedett-karrier/release/$f" "$O/pkg/"; done
 for f in OWNER_UAT_CHECKLIST.md OWNER_DECISION_PACKET.md PRODUCTION_DEPLOYMENT_PLAN.md PRODUCTION_ROLLBACK_PLAN.md; do cp "docs/vedett-karrier/launch/$f" "$O/pkg/"; done
 cp docs/vedett-karrier/launch/PUBLIC_LAUNCH_1_0_LEZARAS.md "$O/pkg/"
-cp docs/vedett-karrier/launch/LAUNCH_STAGE_DECISIONS.md docs/vedett-karrier/release/F31_FAST_RELEASE_GATE.md docs/vedett-karrier/release/TEST_RISK_CLASSIFICATION.md "$O/pkg/"
+cp docs/vedett-karrier/launch/LAUNCH_STAGE_DECISIONS.md docs/vedett-karrier/release/F31_FAST_RELEASE_GATE.md docs/vedett-karrier/release/TEST_RISK_CLASSIFICATION.md docs/vedett-karrier/release/F32_UAT_ROOT_CAUSE.md "$O/pkg/"
 ( cd "$O/pkg"; sha256sum $(ls) > ../sums.tmp; mv ../sums.tmp SHA256SUMS.txt )
 # F29: először a ZIP készül el, utána az indító – így a külső indítóblokk a TELJES ZIP SHA256-át is tartalmazza, és a
 # kicsomagolás ELŐTT ellenőrzi (az indító ezért nincs a ZIP-ben: a saját csomagjának hash-ét nem tartalmazhatná)

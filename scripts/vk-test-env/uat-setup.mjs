@@ -6,10 +6,15 @@
  *
  * Fiókok (@uat.invalid, nem production, nem valódi személy):
  *   uat-uj-felhasznalo      – friss munkakereső: a hozzájárulási és bevezető folyamatot a tulajdonos maga járja végig
- *   uat-kitoltott           – munkakereső hozzájárulással és részben kitöltött munkaprofillal (kompatibilitás, preferencialap)
- *   uat-munkaltato          – jóváhagyott munkáltató telephellyel, egy aktív (részben kitöltött) és egy piszkozat munkakörrel
+ *   uat-kitoltott           – munkakereső hozzájárulással, kitöltött munkaprofillal, képességekkel, érdeklődéssel, mentett lehetőséggel
+ *   uat-munkaltato          – jóváhagyott munkáltató: 3 aktív munkakör aktív lehetőséggel, 1 piszkozat munkakör, 1 piszkozat
+ *                             lehetőség, 1 moderációra visszatartott lehetőség (admin-indoklással)
+ *   uat-munkaltato-fuggo    – jóváhagyásra VÁRÓ munkáltató (az admin a UAT-ban hagyja jóvá vagy utasítja el)
  *   uat-szakerto            – szintetikus szakértő; ha van --package, egy validálandó tétel-köteg is készül
  *   uat-admin               – adminisztrátor
+ * F32: minden UAT-fiók megkapja a meglévő pilot-hozzáférést (profiles.pilot_access: vedettmunka, vedett_route_beta) – ettől
+ * jelenik meg a fejlécben a „Védett Karrier” / „Védett Útvonal” menüpont (productionben ugyanez a mechanizmus, ott nem változik);
+ * a helyi stacken a pilot-kapcsoló (vk_settings.pilot_enabled) is nyílik. Csak helyi cél (_guard), productionben tilos.
  * Idempotens: a korábbi uat-*@uat.invalid fiókokat (és csak azokat) újra létrehozza. A jelszavak véletlenszerűek, és
  * KIZÁRÓLAG a gitignore-olt .vk-test-env/uat-accounts.local.md fájlba kerülnek – konzolra, naplóba nem.
  * Kilépés: 0 kész, 1 hiba, 2 megtagadva (nem helyi cél).
@@ -55,28 +60,54 @@ try {
 
   const adm = await mkUser('admin', 'Adminisztrátor'); await db.query(`update profiles set role='admin' where id=$1`, [adm.id])
 
+  // F32: több állapotú, egyértelműen szintetikus munkáltatói adat (a discovery-fixtures.mjs mintái szerint)
   const emp = await mkUser('munkaltato', 'Munkáltató (jóváhagyott)')
   must(await emp.c.rpc('vk_record_legal_event', { p_event_type: 'employer_terms_accepted' }), 'munkáltatói feltételek')
   const reg = must(await emp.c.from('vk_employers').insert({ owner_user_id: emp.id, organization_name: 'UAT Szintetikus Kft.', contact_email: 'kapcsolat@uat.invalid' }).select('id').single(), 'munkáltató')
   must(await adm.c.rpc('vk_admin_set_employer_status', { p_employer_id: reg.id, p_new_status: 'approved' }), 'jóváhagyás')
-  const wp = must(await emp.c.from('vk_employer_workplaces').insert({ vk_employer_id: reg.id, name_hu: 'UAT telephely – iroda' }).select('id').single(), 'telephely')
-  const mkRole = async (t) => must(await emp.c.from('vk_job_roles').insert({ vk_employer_id: reg.id, workplace_id: wp.id, title_hu: t }).select('id').single(), 'munkakör').id
-  const activeRole = await mkRole('UAT adminisztratív munkatárs'); await mkRole('UAT raktári munkatárs (piszkozat)')
+  const wp = must(await emp.c.from('vk_employer_workplaces').insert({ vk_employer_id: reg.id, name_hu: 'UAT telephely – iroda', city: 'Szintetikusváros' }).select('id').single(), 'telephely')
   const valOf = (s, i) => s.value_type === 'ordinal' ? { ordinal_value: 1 + (i % 5) } : s.value_type === 'categorical' ? { categorical_value: s.categorical_options[i % s.categorical_options.length] }
     : s.value_type === 'boolean' ? { boolean_value: i % 2 === 0 } : { frequency_value: s.frequency_options[i % s.frequency_options.length] }
-  must(await emp.c.from('job_role_env_values').insert(SUBS.slice(0, 40).map((s, i) => ({ job_role_id: activeRole, sub_dimension_code: s.code, data_source: 'SELF_REPORTED', ...valOf(s, i) }))), 'környezeti adatok')
-  must(await emp.c.from('vk_job_role_env_unknowns').insert(SUBS.slice(40, 44).map((s, i) => ({ job_role_id: activeRole, sub_dimension_code: s.code, reason: i % 2 ? 'varies' : 'dont_know' }))), 'bizonytalan válaszok')
-  must(await emp.c.from('vk_job_roles').update({ status: 'active', published_at: new Date().toISOString() }).eq('id', activeRole), 'aktiválás')
+  const ROLES = [
+    { title: 'UAT adminisztratív munkatárs (szintetikus)', family: 'admin-strukturalt', employment: 'part_time', from: 0, n: 40, shift: 0 },
+    { title: 'UAT csendes adatrögzítő (szintetikus)', family: 'adatbevitel-adatkezeles', employment: 'part_time', from: 0, n: 30, shift: 3 },
+    { title: 'UAT raktári összekészítő (szintetikus)', family: 'keszlet-logisztika', employment: 'full_time', from: 5, n: 35, shift: 1 },
+  ]
+  const opps = []
+  for (const [k, r] of ROLES.entries()) {
+    const id = must(await emp.c.from('vk_job_roles').insert({ vk_employer_id: reg.id, workplace_id: wp.id, title_hu: r.title, job_family_slug: r.family, employment_type: r.employment }).select('id').single(), 'munkakör').id
+    must(await emp.c.from('job_role_env_values').insert(SUBS.slice(r.from, r.from + r.n).map((s, i) => ({ job_role_id: id, sub_dimension_code: s.code, data_source: 'SELF_REPORTED', ...valOf(s, i + r.shift) }))), 'környezeti adatok')
+    must(await emp.c.from('vk_job_role_env_unknowns').insert(SUBS.slice(44, 47).map((s, i) => ({ job_role_id: id, sub_dimension_code: s.code, reason: i % 2 ? 'varies' : 'dont_know' }))), 'bizonytalan válaszok')
+    must(await emp.c.from('vk_job_roles').update({ status: 'active', published_at: new Date().toISOString() }).eq('id', id), 'aktiválás')
+    const o = must(await emp.c.from('vk_opportunities').insert({ vk_employer_id: reg.id, job_role_id: id, description_hu: `Szintetikus UAT-lehetőség ${k + 1} – nem valódi állás.`, application_method: 'EXTERNAL_URL', application_url: 'https://example.invalid/uat' }).select('id').single(), 'lehetőség')
+    must(await emp.c.from('vk_opportunities').update({ status: 'active' }).eq('id', o.id), 'lehetőség aktiválása'); opps.push({ id: o.id, roleId: id })
+  }
+  must(await emp.c.from('vk_job_roles').insert({ vk_employer_id: reg.id, workplace_id: wp.id, title_hu: 'UAT ügyfélszolgálati munkatárs (piszkozat, szintetikus)' }).select('id').single(), 'piszkozat munkakör')
+  must(await emp.c.from('vk_opportunities').insert({ vk_employer_id: reg.id, job_role_id: opps[0].roleId, title_override_hu: 'UAT piszkozat lehetőség (szintetikus)', description_hu: 'Szintetikus piszkozat – a munkáltató közzéteheti.', application_method: 'EMAIL', application_email: 'jelentkezes@uat.invalid' }).select('id').single(), 'piszkozat lehetőség')
+  must(await adm.c.rpc('vk_admin_moderation_hold', { p_kind: 'opportunity', p_target: opps[2].id, p_reason: 'UAT: a leírásból hiányzik a munkaidő – kérjük, egészítsd ki (szintetikus moderációs példa).' }), 'moderációs visszatartás')
+
+  const pend = await mkUser('munkaltato-fuggo', 'Munkáltató (jóváhagyásra vár)')
+  must(await pend.c.rpc('vk_record_legal_event', { p_event_type: 'employer_terms_accepted' }), 'függő: feltételek')
+  must(await pend.c.from('vk_employers').insert({ owner_user_id: pend.id, organization_name: 'UAT Várakozó Bt. (szintetikus)', contact_email: 'varakozo@uat.invalid' }).select('id').single(), 'függő munkáltató')
 
   await mkUser('uj-felhasznalo', 'Munkakereső – friss fiók (bevezetés, hozzájárulás)')
-  const user = await mkUser('kitoltott', 'Munkakereső – hozzájárulással, részben kitöltött profillal')
+  const user = await mkUser('kitoltott', 'Munkakereső – hozzájárulással, kitöltött profillal')
   for (const e of ['terms_accepted', 'privacy_acknowledged', 'age_18_confirmed', 'personalization_consent_given']) must(await user.c.rpc('vk_record_legal_event', { p_event_type: e }), e)
   const cp = must(await user.c.from('career_profiles').insert({ user_id: user.id }).select('id').single(), 'munkaprofil')
   const hi = SUBS.filter((s) => s.comparison_type === 'HIGHER_IS_MORE_DEMANDING').slice(0, 8)
   must(await user.c.from('career_profile_dimensions').insert(hi.map((s, i) => ({ career_profile_id: cp.id, sub_dimension_code: s.code, preferred_max_value: 2 + (i % 2), acceptable_max_value: 4, importance_level: i % 3 ? 'medium' : 'high' }))), 'profil-dimenziók')
+  const skillIds = (await db.query(`select id from skills where code = any($1)`, [['data-entry', 'attention-to-detail', 'rule-following', 'file-management', 'word-processing', 'internet-search']])).rows
+  if (skillIds.length) must(await user.c.from('user_skills').insert(skillIds.map((s, i) => ({ user_id: user.id, skill_id: s.id, proficiency: 'basic', is_confident: true, enjoys_it: i % 2 === 0 }))), 'képességek')
+  const fam = (await db.query(`select id from job_families where slug = any($1)`, [['admin-strukturalt', 'adatbevitel-adatkezeles']])).rows
+  if (fam.length) must(await user.c.from('career_interests').insert(fam.map((f) => ({ user_id: user.id, job_family_id: f.id, interest_level: 'interested', has_experience: false }))), 'érdeklődés')
+  must(await user.c.from('vk_saved_opportunities').insert({ user_id: user.id, opportunity_id: opps[0].id }), 'mentett lehetőség')
 
+  // F32: pilot-hozzáférés a fejléc-menüpontokhoz (meglévő mechanizmus) + helyi pilot-kapcsoló; csak a saját UAT-fiókok
+  await db.query(`update profiles set pilot_access = array['vedettmunka','vedett_route_beta'] where id in (select id from auth.users where email like 'uat-%@uat.invalid')`)
+  await db.query(`update vk_settings set enabled = true where key = 'pilot_enabled'`)
   const expert = await mkUser('szakerto', 'Szakértő (szintetikus)')
   await db.query(`insert into vk_validation_experts (user_id, competences) values ($1,'{environment}')`, [expert.id])
+  await db.query(`update profiles set pilot_access = array['vedettmunka','vedett_route_beta'] where id = $1`, [expert.id])
   let batch = 'nincs (nem volt v0.6 csomag)'
   if (pkgFile && existsSync(pkgFile)) {
     const { itemsFromPackage } = await import('./validation-batch-import.mjs')
